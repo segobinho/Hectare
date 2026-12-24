@@ -1,33 +1,82 @@
 # hectare-core
 
-Modelo de dados do Hectare. Todas as outras partes do projeto usam este crate.
+Modelo de dados do Hectare: a árvore de arquivos, com os totais de cada pasta. Todas as outras partes do projeto usam este crate.
 
 ## Regras
 
 - Não acessa disco, sistema operacional nem interface.
-- Nenhuma soma estoura em silêncio: o resultado que não cabe em 64 bits vira `None`.
+- Nenhuma soma estoura em silêncio: o resultado que não cabe vira erro ou `None`.
+- A pasta-mãe vem antes dos filhos, e os filhos de uma pasta ficam em posições vizinhas.
+- O total de uma pasta é a soma dos filhos, no disco e no tamanho lógico.
+- Uma pasta que não foi lida por completo marca a si mesma e as que estão acima dela.
+- Um lote recusado não altera a árvore.
 
 ## Como funciona
 
-Por enquanto há um tipo:
+1. A varredura cria um `TreeBuilder` e pede a `DirIds` um número para cada pasta que encontra.
+2. Cada pasta lida vira um `Batch`, com todo o conteúdo dela. O lote de uma pasta só é aceito depois do lote em que ela aparece.
+3. `finish` escolhe o nome que recebe o tamanho de cada arquivo com vários nomes, calcula os totais e devolve uma `Tree`.
+4. A `Tree` só permite consulta. Para remover ou reler, `edit` reabre a construção, e `finish` calcula tudo de novo.
 
-- `ByteSize`: quantidade de bytes, com soma verificada e texto legível.
+| Arquivo | Conteúdo |
+| --- | --- |
+| `size.rs` | `ByteSize`, com soma verificada e texto legível |
+| `node.rs` | dados de cada item (32 bytes) e de cada pasta (24 bytes) |
+| `names.rs`, `ext.rs` | nomes em sequência e extensões sem repetição |
+| `store.rs` | os vetores que formam a árvore |
+| `batch.rs`, `builder.rs` | lotes, construção e alteração |
+| `hardlinks.rs`, `aggregate.rs` | arquivos com vários nomes e totais |
+| `tree.rs`, `sort.rs` | consulta e ordem |
 
 ## Decisões
+
+**Árvore**
+
+- **A varredura numera as pastas.** Assim, uma thread envia o lote e segue para as subpastas sem esperar resposta.
+- **Um lote traz a pasta inteira.** É o que mantém os filhos vizinhos.
+- **Alterar refaz a soma inteira.** Há um só caminho para construir e alterar, sem ajustes parciais que possam errar. Se a atualização ao vivo pedir mais velocidade, a Etapa 13 revê.
+- **Entre os nomes de um arquivo, o primeiro em ordem de caminho recebe o tamanho.** O resultado não depende da ordem da varredura. Os outros nomes mostram zero e ficam marcados com `is_shared`. Se o primeiro sair, o seguinte recebe.
+- **As consultas não expõem os vetores.** O armazenamento pode mudar sem afetar quem usa.
+- **Data em segundos, em 32 bits.** Vale até 2106. Fora disso, o item fica sem data.
+- **Extensões com até 16 bytes e 65.534 diferentes.** Cabem em 2 bytes por item. O texto mais longo depois do ponto é tratado como parte do nome, e as extensões que passam da quantidade viram `Extension::Other`.
+
+**Tamanhos**
 
 - **Múltiplos de 1024 com os símbolos KB, MB e GB.** É o que o Windows Explorer mostra, então os números podem ser comparados. Os símbolos KiB e MiB seriam mais exatos, mas pouca gente os reconhece.
 - **Uma casa decimal, arredondada para o mais próximo.** O Explorer mostra três algarismos significativos e corta o resto, então a última casa pode diferir.
 - **Aritmética só com inteiros.** Ponto flutuante perde exatidão em valores grandes.
 - **O separador decimal fica para a interface.** `HumanSize` entrega as partes separadas, e cada idioma monta o texto.
 
+**Dependências**
+
+- `thiserror` escreve o código repetitivo dos erros.
+- Só nos testes: `proptest` gera casos aleatórios, `criterion` mede tempo e `hectare-testkit` traz a soma de referência.
+
 ## Como testar
 
 ```
 cargo test -p hectare-core
+cargo test -p hectare-core --release --test large -- --ignored
+cargo bench -p hectare-core
 ```
+
+O segundo comando constrói árvores de 5 e 10 milhões de itens e usa cerca de 1 GB de memória.
 
 As propriedades rodam com 1.000 casos aleatórios. Para fechar uma etapa, use 100 mil, com a variável `PROPTEST_CASES=100000`.
 
+Medições da Etapa 1, em um Ryzen 5 5600X com Windows 11, para comparar com as próximas:
+
+| Medida | Resultado | Meta |
+| --- | --- | --- |
+| Memória de 1 milhão de itens | 54,4 MB | 64 MB |
+| Somar 1 milhão de itens | 11,4 ms | 25 ms |
+| Receber os lotes de 1 milhão de itens | 74 ms | |
+| Ordenar 100 mil itens por tamanho | 14,6 ms | |
+| Pico de memória ao construir 10 milhões de itens | 933 MB, 1,7 vez a árvore | |
+
 ## Limites conhecidos
 
-A árvore de arquivos chega na Etapa 1.
+- Os nomes têm um teto de 4 GiB, que chega perto de 220 milhões de itens.
+- Os vetores dobram de tamanho quando enchem, o que explica o pico de memória. A meta de pico é da Etapa 3.
+- Um lote usa 80 bytes por item, mais o nome. Uma pasta com 1 milhão de arquivos vira um lote de cerca de 100 MB. O plano da Etapa 2 trata esse limite.
+- O espaço de itens removidos não é reaproveitado. `Tree::memory` informa quanto é, e a compactação chega na Etapa 13.

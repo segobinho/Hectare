@@ -2,7 +2,7 @@
 
 Analisador de armazenamento em Rust, com interface em [GPUI](https://github.com/zed-industries/gpui). Mostra o que ocupa espaço no disco e ajuda a liberar.
 
-**Situação:** em desenvolvimento, na Etapa 0 de 16. Ainda não há programa para usar.
+**Situação:** em desenvolvimento, na Etapa 1 de 16. Ainda não há programa para usar.
 
 ## Objetivos
 
@@ -23,7 +23,7 @@ cargo test
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `shared/core` | modelo de dados |
+| `shared/core` | árvore de arquivos e somas |
 | `shared/testkit` | ferramentas de teste |
 | `docs/organizacao.md` | como as pastas são organizadas |
 | `docs/planejamento` | pesquisa, arquitetura, testes e etapas |

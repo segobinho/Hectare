@@ -13,8 +13,11 @@ repository = "https://github.com/segobinho/hectare"
 publish = false
 
 [workspace.dependencies]
+criterion = { version = "0.8", default-features = false }
+hectare-testkit = { path = "shared/testkit" }
 proptest = { version = "1.12", default-features = false, features = ["std"] }
 serde_json = "1.0"
+thiserror = "2.0"
 
 [workspace.lints.rust]
 missing_docs = "warn"

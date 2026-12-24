@@ -9,11 +9,16 @@ Ferramentas usadas só nos testes do Hectare.
 ## Como funciona
 
 - `architecture`: lê os crates do projeto com `cargo metadata` e confere as regras de `docs/organizacao.md`. Ele verifica a pasta de cada crate, as dependências permitidas, o uso do GPUI e se existe um `README.md`.
+- `reference`: árvore simples e lenta, que calcula o resultado esperado. É a segunda opinião dos testes.
+- `generator`: árvores aleatórias pequenas e alterações, para os testes de propriedades.
+- `large`: árvores de milhões de itens, geradas pasta por pasta.
 
 ## Decisões
 
 - **Regras em um teste comum.** Rodam junto com `cargo test`, sem ferramenta extra para instalar.
-- **`serde_json` para ler a saída do Cargo.** É a única dependência, e o formato da saída é JSON.
+- **`serde_json` para ler a saída do Cargo.** O formato da saída é JSON.
+- **`proptest` no gerador.** Quando um caso falha, ele procura sozinho a menor árvore que ainda falha.
+- **A referência não usa o `hectare-core`.** Se usasse, um erro de lá poderia aparecer igual nos dois lados. A conversão fica nos testes de quem compara.
 
 ## Como testar
 
@@ -26,4 +31,4 @@ Se uma regra mudar em `docs/organizacao.md`, mude também `src/architecture.rs` 
 ## Limites conhecidos
 
 - A regra do GPUI é pelo nome da dependência: vale para todo crate que começa com `gpui`.
-- O gerador de árvores de teste chega na Etapa 1.
+- A referência percorre todas as pastas acima de cada item, então só serve para árvores pequenas.

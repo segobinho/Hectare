@@ -364,7 +364,7 @@ A árvore inteira fica em poucos vetores contínuos, com índices de 32 bits no 
 
 **Links físicos.** O mesmo arquivo com vários nomes conta uma vez só. Durante a varredura, o primeiro nome encontrado recebe o tamanho. No fim, a regra passa a ser fixa: recebe o tamanho o primeiro nome em ordem de caminho. Assim, duas varreduras do mesmo disco dão o mesmo resultado. Os outros nomes aparecem como compartilhados.
 
-**Mudanças depois da varredura.** Itens removidos são marcados como vazios. Uma pasta relida ganha um novo trecho no fim do vetor. Quando mais de 25% do vetor estiver vazio, a árvore é compactada em segundo plano.
+**Mudanças depois da varredura.** Itens removidos são marcados como vazios. Uma pasta relida ganha um novo trecho no fim do vetor. Quando mais de 25% do vetor estiver vazio, a árvore é compactada em segundo plano, a partir da Etapa 13.
 
 ## Motores de varredura
 

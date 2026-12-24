@@ -1,0 +1,219 @@
+//! Consulta da árvore pronta.
+
+use crate::{
+    ByteSize, Extension, TreeBuilder,
+    node::{EntryKind, Flags, Node, NodeId, Timestamp},
+    store::Store,
+};
+
+#[cfg(test)]
+mod tests;
+
+/// Árvore de arquivos com os totais calculados.
+///
+/// Só muda por meio de [`Tree::edit`]. Assim, várias threads podem consultá-la
+/// ao mesmo tempo sem trava.
+#[derive(Clone, Debug)]
+pub struct Tree {
+    store: Store,
+}
+
+/// Quanto a leitura de uma pasta foi até o fim.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Completeness {
+    /// A pasta e tudo abaixo dela foram lidos. Vale também para arquivos.
+    Complete,
+    /// Esta pasta foi lida, mas alguma abaixo dela não.
+    PartialBelow,
+    /// Esta pasta não foi lida por completo.
+    Partial,
+}
+
+/// Memória usada pela árvore.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MemoryUse {
+    /// Bytes reservados.
+    pub bytes: usize,
+    /// Itens guardados, contando a raiz e as posições vazias.
+    pub slots: usize,
+    /// Posições vazias, deixadas por itens removidos.
+    pub empty_slots: usize,
+}
+
+impl Tree {
+    pub(crate) const fn new(store: Store) -> Self {
+        Self { store }
+    }
+
+    /// A pasta raiz. O nome dela é o caminho completo.
+    #[must_use]
+    pub fn root(&self) -> Entry<'_> {
+        self.entry(NodeId::ROOT)
+    }
+
+    /// Procura um item. Devolve `None` se ele não existe ou foi removido.
+    #[must_use]
+    pub fn get(&self, id: NodeId) -> Option<Entry<'_>> {
+        self.store.live(id).map(|_| self.entry(id))
+    }
+
+    /// Conteúdo de uma pasta, na ordem da varredura.
+    ///
+    /// É vazio se o item não for uma pasta ou não existir.
+    pub fn children(&self, id: NodeId) -> impl Iterator<Item = Entry<'_>> {
+        self.store
+            .live(id)
+            .and_then(Node::dir)
+            .map_or(0..0, |dir| self.store.dir(dir).children())
+            .filter_map(|child| self.get(NodeId(child)))
+    }
+
+    /// Caminho completo de um item, com `separator` entre as pastas.
+    #[must_use]
+    pub fn path(&self, id: NodeId, separator: u8) -> Option<Vec<u8>> {
+        self.store.live(id)?;
+        let mut names = Vec::new();
+        let mut current = id;
+        while current != NodeId::ROOT {
+            names.push(self.store.name(current));
+            current = self.store.node(current).parent;
+        }
+        let mut path = self.store.name(NodeId::ROOT).to_vec();
+        for name in names.into_iter().rev() {
+            // A raiz pode já terminar com o separador, como em "C:\".
+            if path.last() != Some(&separator) {
+                path.push(separator);
+            }
+            path.extend_from_slice(name);
+        }
+        Some(path)
+    }
+
+    /// Memória usada e espaço vazio.
+    #[must_use]
+    pub fn memory(&self) -> MemoryUse {
+        MemoryUse {
+            bytes: self.store.memory(),
+            slots: self.store.nodes.len(),
+            empty_slots: self.store.removed,
+        }
+    }
+
+    /// Reabre a árvore para remover itens ou reler pastas.
+    ///
+    /// Os itens que continuam na árvore mantêm o mesmo [`NodeId`].
+    #[must_use]
+    pub fn edit(self) -> TreeBuilder {
+        TreeBuilder::edit(self.store)
+    }
+
+    fn entry(&self, id: NodeId) -> Entry<'_> {
+        Entry {
+            store: &self.store,
+            node: self.store.node(id),
+            id,
+        }
+    }
+}
+
+/// Um item da árvore.
+#[derive(Clone, Copy, Debug)]
+pub struct Entry<'a> {
+    store: &'a Store,
+    node: &'a Node,
+    id: NodeId,
+}
+
+impl<'a> Entry<'a> {
+    /// Posição na árvore.
+    #[must_use]
+    pub const fn id(&self) -> NodeId {
+        self.id
+    }
+
+    /// Pasta que contém o item, ou `None` na raiz.
+    #[must_use]
+    pub fn parent(&self) -> Option<NodeId> {
+        (self.id != NodeId::ROOT).then_some(self.node.parent)
+    }
+
+    /// Nome em bytes, como veio do sistema. Pode não ser UTF-8 válido.
+    #[must_use]
+    pub fn name(&self) -> &'a [u8] {
+        self.store.name(self.id)
+    }
+
+    /// Tipo do item.
+    #[must_use]
+    pub const fn kind(&self) -> EntryKind {
+        self.node.flags.kind()
+    }
+
+    /// Espaço ocupado no disco. É zero se [`Self::is_shared`].
+    ///
+    /// O total de uma pasta é sempre a soma deste valor nos filhos.
+    #[must_use]
+    pub fn disk(&self) -> ByteSize {
+        self.counted(self.node.disk)
+    }
+
+    /// Tamanho do conteúdo. É zero se [`Self::is_shared`].
+    #[must_use]
+    pub fn logical(&self) -> ByteSize {
+        self.counted(self.node.logical)
+    }
+
+    /// Data de modificação. Em pastas, a mais recente do conteúdo.
+    #[must_use]
+    pub fn modified(&self) -> Option<Timestamp> {
+        Timestamp::from_raw(match self.node.dir() {
+            Some(dir) => self.store.dir(dir).newest,
+            None => self.node.modified_raw(),
+        })
+    }
+
+    /// Extensão, só em arquivos comuns.
+    #[must_use]
+    pub fn extension(&self) -> Extension<'a> {
+        self.store.exts.get(self.node.ext)
+    }
+
+    /// Quantos itens que não são pastas existem dentro desta pasta, em
+    /// qualquer nível. Um arquivo com vários nomes conta uma vez por nome.
+    #[must_use]
+    pub fn file_count(&self) -> u32 {
+        self.node.dir().map_or(0, |dir| self.store.dir(dir).files)
+    }
+
+    /// Quantas pastas existem dentro desta, em qualquer nível.
+    #[must_use]
+    pub fn dir_count(&self) -> u32 {
+        self.node.dir().map_or(0, |dir| self.store.dir(dir).dirs)
+    }
+
+    /// Indica que o tamanho já foi contado em outro nome do mesmo arquivo.
+    #[must_use]
+    pub const fn is_shared(&self) -> bool {
+        self.node.flags.has(Flags::SHARED)
+    }
+
+    /// Indica se a leitura foi até o fim.
+    #[must_use]
+    pub const fn completeness(&self) -> Completeness {
+        if self.node.flags.has(Flags::PARTIAL) {
+            Completeness::Partial
+        } else if self.node.flags.has(Flags::PARTIAL_BELOW) {
+            Completeness::PartialBelow
+        } else {
+            Completeness::Complete
+        }
+    }
+
+    fn counted(&self, bytes: u64) -> ByteSize {
+        if self.is_shared() {
+            ByteSize::ZERO
+        } else {
+            ByteSize::new(bytes)
+        }
+    }
+}

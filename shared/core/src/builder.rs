@@ -1,0 +1,328 @@
+//! Construção e alteração da árvore.
+
+use crate::{
+    Batch, TreeError, aggregate,
+    batch::{Content, Item},
+    ext::{ExtId, ExtTable},
+    hardlinks::{self, HardLink},
+    names::NameArena,
+    node::{DirId, DirInfo, EntryKind, Flags, Node, NodeId},
+    store::Store,
+    tree::Tree,
+};
+use std::sync::{
+    Arc,
+    atomic::{AtomicU32, Ordering},
+};
+
+#[cfg(test)]
+mod tests;
+
+/// Distribui números de pasta. Pode ser clonado e usado por várias threads.
+///
+/// Os números só valem para a construção que criou este distribuidor.
+#[derive(Clone, Debug)]
+pub struct DirIds {
+    next: Arc<AtomicU32>,
+    limit: u32,
+}
+
+impl DirIds {
+    fn new(used: u32, limit: u32) -> Self {
+        Self {
+            next: Arc::new(AtomicU32::new(used)),
+            limit,
+        }
+    }
+
+    /// Reserva o número de uma pasta recém-encontrada.
+    ///
+    /// # Errors
+    ///
+    /// Falha quando a árvore já não comportaria mais pastas.
+    pub fn next(&self) -> Result<DirId, TreeError> {
+        // `Relaxed` basta: só importa que cada número saia uma vez. Quem
+        // recebe um lote de outra thread já enxerga os números usados nele.
+        self.next
+            .try_update(Ordering::Relaxed, Ordering::Relaxed, |next| {
+                (next < self.limit).then_some(next + 1)
+            })
+            .map(DirId)
+            .map_err(|_| TreeError::TooManyItems)
+    }
+
+    fn has_issued(&self, id: DirId) -> bool {
+        id.0 < self.next.load(Ordering::Relaxed)
+    }
+}
+
+/// Até onde a árvore cresce. Os testes usam valores menores.
+#[derive(Clone, Copy, Debug)]
+struct Limits {
+    items: u32,
+    name_bytes: u32,
+}
+
+impl Limits {
+    /// O maior índice de 32 bits fica livre, porque significa "nenhum".
+    const FULL: Self = Self {
+        items: u32::MAX - 1,
+        name_bytes: u32::MAX,
+    };
+}
+
+/// Monta uma árvore a partir de lotes ou altera uma que já existe.
+///
+/// ```
+/// use hectare_core::{Batch, ByteSize, Item, TreeBuilder};
+///
+/// let mut builder = TreeBuilder::new(b"C:\\")?;
+/// let docs = builder.dir_ids().next()?;
+///
+/// let mut root = Batch::new(builder.root_dir());
+/// root.push(b"docs", Item::dir(docs))?;
+/// builder.add(&root)?;
+///
+/// let mut inside = Batch::new(docs);
+/// inside.push(b"a.txt", Item::file(ByteSize::new(4096), ByteSize::new(10)))?;
+/// builder.add(&inside)?;
+///
+/// let tree = builder.finish()?;
+/// assert_eq!(tree.root().disk(), ByteSize::new(4096));
+/// # Ok::<(), hectare_core::TreeError>(())
+/// ```
+#[derive(Debug)]
+pub struct TreeBuilder {
+    store: Store,
+    ids: DirIds,
+    limits: Limits,
+    /// Reaproveitado entre lotes, para conferir números repetidos.
+    new_dirs: Vec<DirId>,
+}
+
+impl TreeBuilder {
+    /// Começa uma árvore vazia. `root_path` é o caminho completo da raiz.
+    ///
+    /// # Errors
+    ///
+    /// Recusa caminho vazio ou com mais de 2 MiB.
+    pub fn new(root_path: &[u8]) -> Result<Self, TreeError> {
+        Self::with_limits(root_path, Limits::FULL)
+    }
+
+    fn with_limits(root_path: &[u8], limits: Limits) -> Result<Self, TreeError> {
+        if root_path.is_empty() {
+            return Err(TreeError::EmptyName);
+        }
+        let mut names = NameArena::default();
+        let name = names.push(root_path)?;
+        let store = Store {
+            nodes: vec![Node::new_dir(NodeId::ROOT, name, DirId::ROOT)],
+            dirs: vec![DirInfo::unread(NodeId::ROOT)],
+            names,
+            exts: ExtTable::default(),
+            links: Vec::new(),
+            removed: 0,
+        };
+        Ok(Self::from_store(store, limits))
+    }
+
+    fn from_store(store: Store, limits: Limits) -> Self {
+        // Cabe: o número de pastas nunca passa do limite de itens.
+        let used = store.dirs.len() as u32;
+        Self {
+            store,
+            ids: DirIds::new(used, limits.items),
+            limits,
+            new_dirs: Vec::new(),
+        }
+    }
+
+    pub(crate) fn edit(store: Store) -> Self {
+        Self::from_store(store, Limits::FULL)
+    }
+
+    /// Número da pasta raiz.
+    #[must_use]
+    pub const fn root_dir(&self) -> DirId {
+        DirId::ROOT
+    }
+
+    /// Distribuidor de números para as pastas que a varredura encontrar.
+    #[must_use]
+    pub fn dir_ids(&self) -> DirIds {
+        self.ids.clone()
+    }
+
+    /// Acrescenta o conteúdo de uma pasta.
+    ///
+    /// # Errors
+    ///
+    /// Recusa lote de pasta desconhecida ou já lida, número de pasta repetido
+    /// ou de outra construção, e árvore acima dos limites. Nesses casos, nada
+    /// muda.
+    pub fn add(&mut self, batch: &Batch) -> Result<(), TreeError> {
+        let parent = self.unread_dir(batch.dir)?;
+        let (first, count) = self.room_for(batch.items.len())?;
+        let name_offset = self
+            .store
+            .names
+            .offset_for(&batch.names, self.limits.name_bytes)?;
+        self.check_new_dirs(&batch.items)?;
+
+        // Daqui em diante nada falha.
+        self.store.names.append(&batch.names);
+        if let Some(last) = self.new_dirs.last()
+            && last.index() >= self.store.dirs.len()
+        {
+            self.store.dirs.resize(last.index() + 1, DirInfo::VACANT);
+        }
+        self.store.nodes.reserve(batch.items.len());
+        for (id, (name, item)) in (first..).map(NodeId).zip(&batch.items) {
+            self.push(id, parent, name_offset + name, item);
+        }
+        self.store.dirs[batch.dir.index()].set_children(first, count);
+        let flags = &mut self.store.node_mut(parent).flags;
+        flags.set(Flags::PARTIAL, batch.incomplete);
+        Ok(())
+    }
+
+    /// Tira da árvore um item e tudo que está dentro dele.
+    ///
+    /// # Errors
+    ///
+    /// Recusa a raiz e itens que não existem ou que já saíram.
+    pub fn remove(&mut self, id: NodeId) -> Result<(), TreeError> {
+        let node = *self.store.live(id).ok_or(TreeError::UnknownItem)?;
+        if id == NodeId::ROOT {
+            return Err(TreeError::RootRemoval);
+        }
+        if let Some(dir) = node.dir() {
+            self.clear(dir);
+        }
+        self.discard(id);
+        Ok(())
+    }
+
+    /// Esvazia uma pasta para receber o conteúdo atual dela.
+    ///
+    /// Devolve o número para usar no novo lote. Se nenhum lote chegar, a pasta
+    /// fica marcada como não lida.
+    ///
+    /// # Errors
+    ///
+    /// Recusa itens que não são pastas, que não existem ou que já saíram.
+    pub fn reread(&mut self, id: NodeId) -> Result<DirId, TreeError> {
+        let node = self.store.live(id).ok_or(TreeError::UnknownItem)?;
+        let dir = node.dir().ok_or(TreeError::NotADir)?;
+        self.clear(dir);
+        self.store.dirs[dir.index()] = DirInfo::unread(id);
+        Ok(dir)
+    }
+
+    /// Calcula os totais e entrega a árvore pronta para consulta.
+    ///
+    /// Pastas que não receberam lote ficam marcadas como não lidas.
+    ///
+    /// # Errors
+    ///
+    /// Falha se a soma dos tamanhos não couber em 64 bits.
+    pub fn finish(mut self) -> Result<Tree, TreeError> {
+        hardlinks::elect(&mut self.store);
+        aggregate::aggregate(&mut self.store)?;
+        self.store.shrink();
+        Ok(Tree::new(self.store))
+    }
+
+    fn unread_dir(&self, dir: DirId) -> Result<NodeId, TreeError> {
+        let info = self.store.dirs.get(dir.index());
+        let info = info.ok_or(TreeError::UnknownDir)?;
+        let node = info.node().ok_or(TreeError::UnknownDir)?;
+        if info.is_read() {
+            return Err(TreeError::DirAlreadyRead);
+        }
+        Ok(node)
+    }
+
+    /// Confere se cabem mais `count` itens. Devolve a posição do primeiro.
+    fn room_for(&self, count: usize) -> Result<(u32, u32), TreeError> {
+        let first = self.store.nodes.len();
+        if count > (self.limits.items as usize).saturating_sub(first) {
+            return Err(TreeError::TooManyItems);
+        }
+        // Os dois cabem, porque a soma não passa do limite de 32 bits.
+        Ok((first as u32, count as u32))
+    }
+
+    /// Junta em `new_dirs`, em ordem, os números das pastas do lote e confere
+    /// se todos estão livres.
+    fn check_new_dirs(&mut self, items: &[(u32, Item)]) -> Result<(), TreeError> {
+        self.new_dirs.clear();
+        self.new_dirs
+            .extend(items.iter().filter_map(|(_, item)| match item.content {
+                Content::Dir(id) => Some(id),
+                Content::Leaf { .. } => None,
+            }));
+        self.new_dirs.sort_unstable();
+        if self.new_dirs.iter().any(|&id| !self.ids.has_issued(id)) {
+            return Err(TreeError::UnknownDir);
+        }
+        let in_use = |id: &DirId| {
+            let info = self.store.dirs.get(id.index());
+            info.is_some_and(|info| info.node().is_some())
+        };
+        let repeated = self.new_dirs.windows(2).any(|pair| pair[0] == pair[1]);
+        if repeated || self.new_dirs.iter().any(in_use) {
+            return Err(TreeError::DirIdReused);
+        }
+        Ok(())
+    }
+
+    fn push(&mut self, id: NodeId, parent: NodeId, name: u32, item: &Item) {
+        let node = match item.content {
+            Content::Dir(dir) => {
+                self.store.dirs[dir.index()] = DirInfo::unread(id);
+                Node::new_dir(parent, name, dir)
+            }
+            Content::Leaf {
+                kind,
+                disk,
+                logical,
+                modified,
+                key,
+            } => {
+                if let Some(key) = key {
+                    self.store.links.push(HardLink::new(key, id));
+                }
+                let ext = match kind {
+                    EntryKind::File => self.store.exts.intern(self.store.names.get(name)),
+                    _ => ExtId::NONE,
+                };
+                let sizes = (disk.bytes(), logical.bytes());
+                Node::new_leaf(parent, name, kind, sizes, modified, ext)
+            }
+        };
+        self.store.nodes.push(node);
+    }
+
+    /// Descarta tudo que está dentro de uma pasta, sem recursão, e libera o
+    /// número dela e os das pastas de dentro.
+    fn clear(&mut self, dir: DirId) {
+        let mut pending = vec![dir];
+        while let Some(dir) = pending.pop() {
+            for child in self.store.dir(dir).children().map(NodeId) {
+                let Some(node) = self.store.live(child) else {
+                    continue;
+                };
+                pending.extend(node.dir());
+                self.discard(child);
+            }
+            self.store.dirs[dir.index()] = DirInfo::VACANT;
+        }
+    }
+
+    fn discard(&mut self, id: NodeId) {
+        self.store.node_mut(id).flags.set(Flags::REMOVED, true);
+        self.store.removed += 1;
+    }
+}

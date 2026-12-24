@@ -7,8 +7,9 @@ targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
 yanked = "deny"
 
 [licenses]
-# Só licenças permissivas, compatíveis com MIT OR Apache-2.0.
-allow = ["Apache-2.0", "MIT"]
+# Só licenças permissivas, compatíveis com MIT OR Apache-2.0. A Unicode-3.0
+# cobre as tabelas de caracteres do `unicode-ident`, usado pelo `thiserror`.
+allow = ["Apache-2.0", "MIT", "Unicode-3.0"]
 private = { ignore = false }
 
 [bans]
