@@ -1,7 +1,9 @@
 //! Resultado da varredura em texto e em JSON.
 
 use hectare_core::{Completeness, Direction, Entry, EntryKind, SortKey, Timestamp};
-use hectare_scan::{IssueKind, Media, Operation, Progress, Scan, Volume};
+use hectare_scan::{
+    FallbackReason, IssueKind, Media, Operation, Progress, Scan, UsedEngine, Volume,
+};
 use serde_json::{Value, json};
 use std::{
     io::{self, Write},
@@ -85,6 +87,9 @@ pub(crate) fn write_text(
 }
 
 fn write_notes(output: &mut impl Write, scan: &Scan) -> io::Result<()> {
+    if let Some(reason) = scan.fallback {
+        writeln!(output, "\nVarredura pasta por pasta: {reason}.")?;
+    }
     if scan.estimates.disk {
         writeln!(output, "\nO tamanho em disco é estimado neste sistema.")?;
     }
@@ -132,6 +137,7 @@ pub(crate) fn write_json(
                 "operation": match issue.operation {
                     Operation::ListDir => "list_dir",
                     Operation::ReadItem => "read_item",
+                    Operation::ReadRecord => "read_record",
                 },
                 "kind": match issue.kind {
                     IssueKind::Denied => "denied",
@@ -144,6 +150,11 @@ pub(crate) fn write_json(
     let report = json!({
         "format": JSON_FORMAT,
         "elapsed_ms": u64::try_from(elapsed.as_millis()).unwrap_or(u64::MAX),
+        "engine": match scan.engine {
+            UsedEngine::Folders => "folders",
+            UsedEngine::Mft => "mft",
+        },
+        "fallback": scan.fallback.map(fallback_name),
         "estimated": {
             "disk": scan.estimates.disk,
             "hard_links": scan.estimates.hard_links,
@@ -208,6 +219,16 @@ pub(crate) fn write_volumes_json(output: &mut impl Write, volumes: &[Volume]) ->
     let report = json!({ "format": JSON_FORMAT, "volumes": list });
     serde_json::to_writer_pretty(&mut *output, &report)?;
     writeln!(output)
+}
+
+const fn fallback_name(reason: FallbackReason) -> &'static str {
+    match reason {
+        FallbackReason::Unsupported => "unsupported",
+        FallbackReason::NotNtfs => "not_ntfs",
+        FallbackReason::Denied => "denied",
+        FallbackReason::Read(_) => "read_failed",
+        FallbackReason::Inconsistent => "inconsistent",
+    }
 }
 
 fn entry_json(entry: &Entry<'_>) -> Value {

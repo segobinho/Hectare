@@ -1,6 +1,7 @@
 //! Opções da linha de comando.
 
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
+use hectare_scan::Engine;
 use std::{num::NonZeroUsize, path::PathBuf};
 
 /// Mostra o que ocupa espaço no disco.
@@ -37,7 +38,31 @@ pub(crate) struct ScanArgs {
     /// Quantas threads leem o disco, até 32 [padrão: duas por núcleo].
     #[arg(long, value_name = "N")]
     pub(crate) threads: Option<NonZeroUsize>,
+    /// Como varrer.
+    #[arg(long, value_enum, value_name = "MOTOR", default_value_t)]
+    pub(crate) engine: EngineArg,
     /// Quantos itens mostrar.
     #[arg(long, value_name = "N", default_value_t = 20)]
     pub(crate) top: usize,
+}
+
+#[derive(Clone, Copy, Debug, Default, ValueEnum)]
+pub(crate) enum EngineArg {
+    /// A MFT em um disco NTFS inteiro, se houver permissão. Senão, `folders`.
+    #[default]
+    Auto,
+    /// Pasta por pasta.
+    Folders,
+    /// A tabela de arquivos do NTFS, lida direto do disco. Exige administrador.
+    Mft,
+}
+
+impl From<EngineArg> for Engine {
+    fn from(engine: EngineArg) -> Self {
+        match engine {
+            EngineArg::Auto => Self::Auto,
+            EngineArg::Folders => Self::Folders,
+            EngineArg::Mft => Self::Mft,
+        }
+    }
 }

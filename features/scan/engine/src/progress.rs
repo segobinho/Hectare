@@ -75,6 +75,14 @@ impl Control {
         self.disk.fetch_add(disk, Relaxed);
     }
 
+    /// Esquece o que já foi contado, porque a varredura vai recomeçar.
+    #[cfg(windows)]
+    pub(crate) fn restart(&self) {
+        for count in [&self.items, &self.disk, &self.issues] {
+            count.store(0, Relaxed);
+        }
+    }
+
     pub(crate) fn add_issue(&self) {
         self.issues.fetch_add(1, Relaxed);
     }

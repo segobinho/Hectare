@@ -62,6 +62,7 @@ fn reads_attributes_in_order() {
         disk: 8192,
     };
     assert_eq!(extent.size, Some(size));
+    assert_eq!((extent.first_cluster, extent.initialized), (0, 5000));
     let run = runs(extent.runs).next().unwrap().unwrap();
     assert_eq!((run.start, run.clusters), (Some(9), 2));
 

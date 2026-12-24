@@ -5,7 +5,12 @@ Lê uma pasta inteira e diz quanto espaço cada parte dela ocupa. Hoje é usada 
 A lógica fica em duas partes:
 
 - `engine/` (`hectare-scan`) lê as pastas.
-- `ntfs/` (`hectare-ntfs`) interpreta os bytes da MFT, a tabela de arquivos do NTFS. Ainda não é usada pela varredura: a leitura direta do disco chega na Etapa 5.
+- `ntfs/` (`hectare-ntfs`) interpreta os bytes da MFT, a tabela de arquivos do NTFS.
+
+Há dois motores, que dão a mesma árvore:
+
+- **Comum:** abre pasta por pasta. Funciona em qualquer disco e sistema.
+- **MFT:** lê a tabela de arquivos de um volume NTFS direto do disco. Exige administrador. Se não der, o comum assume, e `Scan::fallback` diz o motivo.
 
 ## Regras
 
@@ -17,6 +22,7 @@ A lógica fica em duas partes:
 - O conteúdo dos arquivos nunca é lido. No Windows, alguns são abertos só para perguntar o tamanho.
 - Um arquivo que está na nuvem não é baixado.
 - Todo o `unsafe` fica em `sys/windows/calls.rs`, atrás de funções seguras.
+- O volume é aberto só para leitura.
 - O `hectare-ntfs` não acessa o disco, não usa `unsafe` e não confia nos dados. Um registro estragado vira um erro, sem pânico.
 
 ## Como funciona
@@ -40,6 +46,23 @@ Uma pasta enorme é enviada em partes de 128 KB, por um canal só dela. Enquanto
 | `sys/portable.rs` | leitura com a biblioteca padrão, para os outros casos |
 | `volume.rs` | lista de discos |
 | `sys/path.rs` | caminhos longos e nomes especiais do Windows |
+
+### Motor MFT
+
+1. `engine.rs` decide se a MFT pode ser usada. No modo automático, só quando a pasta escolhida é um volume inteiro.
+2. `mft/reader.rs` acha todos os pedaços da tabela, a partir do primeiro setor e do primeiro registro.
+3. `mft/pipeline.rs` lê blocos de 1 MB em até 8 threads e guarda só o que a árvore precisa. Em HD são só duas threads, e um bloco é lido por vez, na ordem do disco. Um registro gravado pela metade é relido.
+4. `mft/assemble.rs` agrupa os itens por pasta, contando quantos cada uma tem, e entrega à árvore a partir da raiz.
+
+Itens cuja pasta não existe mais ficam em `<órfãos>`. Em um disco em uso, alguns aparecem porque a pasta foi criada durante a leitura.
+
+- **A leitura não usa o cache do Windows.** Ele tomaria gigabytes da memória dos outros programas. Por isso o tempo é quase igual na primeira vez e nas seguintes.
+- **Blocos de 1 MB.** Com várias leituras ao mesmo tempo, blocos de 2 MB não foram mais rápidos em um SSD, e em um disco lento atrasavam o cancelamento.
+- **As threads leem ao mesmo tempo.** Um arquivo aberto do jeito comum atende uma leitura por vez. Por isso o volume é aberto com `FILE_FLAG_OVERLAPPED`.
+- **Achar a tabela fica em uma thread à parte.** Em um disco em uso, a primeira leitura da tabela levou até 0,8 s, e as seguintes são rápidas. Assim, cancelar não espera por ela.
+- **A posição da tabela vem dos próprios bytes do disco.** O mesmo código lê um disco de verdade e um disco simulado nos testes.
+- **Dados em blocos de memória, sem vetores que crescem.** Um vetor que dobra copia tudo e chega a ocupar o triplo.
+- **Uma tabela com mais de 1% de registros danificados não é confiável.** O motor comum assume.
 
 ## Leitor de NTFS
 
@@ -89,6 +112,14 @@ O teste de 10 milhões de itens confere a memória e roda sozinho:
 ```
 cargo test -p hectare-scan --release --lib ten_million -- --ignored --nocapture
 ```
+
+`src/mft/tests.rs` usa discos simulados: tabela fragmentada, registros danificados ou gravados pela metade, órfãos, círculos e cancelamento. O teste de memória do motor MFT roda sozinho:
+
+```
+cargo test -p hectare-scan --release --lib three_million -- --ignored --nocapture
+```
+
+`tests/engines.rs` compara os dois motores em volumes de verdade e mede os tempos. Exige administrador e roda no GitHub Actions.
 
 `tests/ntfs_images.rs` compara o leitor de NTFS com o sistema, em discos criados pelos roteiros de `tests/ntfs_images/`. Os roteiros exigem administrador e só devem rodar em uma máquina descartável. O GitHub Actions faz isso em `.github/workflows/ntfs.yml`, com registros de 1 KB e de 4 KB.
 
@@ -141,10 +172,13 @@ O cache não pôde ser esvaziado por completo, então os números do HD são apr
 ## Limites conhecidos
 
 - **Windows, fora de NTFS e ReFS:** o tamanho em disco é estimado em blocos de 4 KiB, e um arquivo com vários nomes conta em cada um deles.
-- **Windows:** fluxos extras de um arquivo não entram na conta, porque a lista só descreve o principal. O leitor de NTFS os vê, mas ainda não é usado.
+- **Windows:** fluxos extras de um arquivo não entram na conta, porque a lista só descreve o principal. O leitor de NTFS os vê, mas o motor MFT também os deixa de fora, para dar o mesmo total.
 - **Windows:** um arquivo com vários nomes que não puder ser aberto fica com o tamanho da lista, que pode ser antigo.
 - **Windows:** se os outros nomes de um arquivo estiverem fora da pasta varrida, a repetição não é percebida, e o tamanho pode ser antigo.
 - **Windows:** discos montados em uma pasta, sem letra, não aparecem na lista de discos.
+- **Windows:** o motor comum não marca como compactados alguns arquivos que o Windows compacta por fora do NTFS, porque parecem esparsos. O tamanho está certo, e o motor MFT marca.
+- **Motor MFT:** mudanças dos últimos segundos podem ainda não estar no disco. Arquivos criados ou apagados durante a leitura podem ficar de fora ou aparecer com o tamanho anterior.
+- **Motor MFT:** vê pastas que o Windows não deixa listar, como `System Volume Information`. O total pode ser maior que o do motor comum.
 - **macOS:** usa a leitura portátil e não tem lista de discos.
 - Um item cujos dados não puderam ser lidos não aparece na árvore, só nos problemas.
 - Uma leitura presa no sistema, como a de um disco de rede que não responde, atrasa o cancelamento.

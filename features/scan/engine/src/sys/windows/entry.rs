@@ -2,17 +2,13 @@
 //!
 //! O código é seguro e confere cada posição. Uma lista estragada vira um erro.
 
+use crate::sys::attributes::timestamp;
 use hectare_core::Timestamp;
 use std::{io, mem::offset_of};
 use windows_sys::Win32::Storage::FileSystem::FILE_ID_EXTD_DIR_INFO as Raw;
 
 #[cfg(test)]
 mod tests;
-
-/// Segundos entre 1601, onde o Windows começa a contar, e 1970.
-const EPOCH: i64 = 11_644_473_600;
-/// O Windows conta o tempo em centenas de nanossegundos.
-const TICKS: i64 = 10_000_000;
 
 /// Um item da lista.
 #[derive(Debug, PartialEq, Eq)]
@@ -66,7 +62,7 @@ fn first(list: &[u8]) -> Option<(Entry<'_>, Option<&[u8]>)> {
         id: u128::from_le_bytes(bytes_at(list, offset_of!(Raw, FileId))?),
         allocated: size_at(list, offset_of!(Raw, AllocationSize))?,
         logical: size_at(list, offset_of!(Raw, EndOfFile))?,
-        modified: Timestamp::from_unix(time.div_euclid(TICKS) - EPOCH),
+        modified: timestamp(time),
         name: list.get(name..name.checked_add(name_len)?)?,
     };
     if entry.name.is_empty() || !name_len.is_multiple_of(2) {

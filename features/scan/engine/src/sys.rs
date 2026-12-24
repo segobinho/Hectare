@@ -1,5 +1,7 @@
 //! Leitura de uma pasta em cada sistema.
 
+#[cfg(any(windows, test))]
+pub(crate) mod attributes;
 pub(crate) mod path;
 pub(crate) mod portable;
 
@@ -7,8 +9,8 @@ pub(crate) mod portable;
 pub(crate) mod linux;
 #[cfg(windows)]
 pub(crate) mod windows;
-#[cfg(windows)]
-mod wtf8;
+#[cfg(any(windows, test))]
+pub(crate) mod wtf8;
 
 use crate::Estimates;
 use hectare_core::{Attributes, FileKey, Timestamp};

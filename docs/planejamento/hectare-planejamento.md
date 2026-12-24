@@ -29,7 +29,7 @@ As medições deste documento usaram programas descartáveis, fora do projeto.
 
 Um teste descartável do modelo de dados guardou 1 milhão de itens com 56 MB de pico. O dua usou 76 MB e o gdu, 236 MB, no mesmo computador e com a mesma pasta. O método e os limites dessas medições estão na seção Pesquisa.
 
-A velocidade da MFT ainda não foi medida por nós, porque exige Windows. A Etapa 5 faz essa prova. Se o ganho ficar abaixo de 2 vezes, rediscutimos o uso da MFT antes de continuar.
+A Etapa 5 mediu a MFT em um SSD com 3,5 milhões de itens. Ela foi 6 vezes mais rápida que o motor comum na primeira varredura e 2,8 vezes nas seguintes, com os dados já na memória do Windows. A leitura mudou depois dessa medida, e a repetição no mesmo computador está pendente.
 
 ## Arquitetura em resumo
 
@@ -392,7 +392,7 @@ Funciona em qualquer sistema de arquivos, sem privilégio especial.
 A MFT é a tabela em que o NTFS guarda um registro por arquivo. Ler a tabela em sequência evita abrir cada pasta.
 
 1. Abre o volume (exige administrador) e obtém os trechos da MFT.
-2. Lê blocos de 4 MiB, em paralelo em SSD e em ordem no HD.
+2. Lê blocos de 1 MiB, em paralelo em SSD e em ordem no HD.
 3. Várias threads validam e interpretam os registros, em uma única passada pelo disco.
 4. Junta os registros de extensão e descarta nomes DOS.
 5. Agrupa os itens por pasta com ordenação por contagem, sem mapa de hash, e entrega a árvore na ordem exigida pelo modelo.
@@ -757,10 +757,16 @@ A etapa tem duas partes. A parte B só começa depois que você aprovar a parte 
 6. **Estratégia de implementação.** Primeiro ler de um arquivo com a imagem do volume, o que funciona no Linux. Depois trocar a origem pelo volume real e, por último, tornar a leitura paralela.
 7. **Decisões arquiteturais.** Origem dos bytes separada da montagem. Agrupamento por ordenação, sem mapa de hash. Nada de escrita no volume: ele é aberto só para leitura.
 8. **Testes.** Os dois motores no mesmo volume virtual, volume fragmentado, volume em uso durante a leitura, tabela com registros danificados e recusa de permissão.
-9. **Critérios de aceitação.** Os dois motores dão a mesma árvore em um volume parado. No disco real, diferença de até 0,1% para o WizTree, com a sobra explicada.
-10. **Desempenho.** Pelo menos 5 vezes mais rápido que o motor comum em SSD com 1 milhão de arquivos. Pico de memória de até 2 vezes a árvore.
+9. **Critérios de aceitação.** Os dois motores dão a mesma árvore em um volume parado. Em discos com registros de 4 KB, os tamanhos são os do Windows, incluindo os arquivos que ele compacta. No disco real, diferença de até 0,1% para o WizTree, com a sobra explicada.
+10. **Desempenho.** Pelo menos 5 vezes mais rápido que o motor comum em SSD com 1 milhão de arquivos. Pico de memória de até 2,3 vezes a árvore (eram 2, e o limite mudou com a sua aprovação, depois do protótipo).
 11. **Riscos e dificuldades.** O volume muda enquanto é lido. A meta de velocidade ainda é hipótese. Se o ganho ficar abaixo de 2 vezes, a etapa para e a continuidade da MFT é rediscutida com você.
 12. **Definição de concluída.** Lista comum, mais um teste no seu computador comparado com o WizTree.
+
+**Medição pendente.** O teste no computador da pessoa rodou uma vez, antes das últimas correções na leitura, na memória em HD e no cancelamento. A etapa foi fechada com a repetição pendente, por decisão da pessoa. Ela deve conferir:
+
+- varreduras repetidas de um SSD pelo menos 5 vezes mais rápidas que as do motor comum (foram 2,8);
+- pico de memória de até 2,3 vezes a árvore, também em HD (foi 2,33);
+- cancelamento em até 200 ms (foram 367 ms logo no início).
 
 ## Etapa 6: processo auxiliar com administrador
 

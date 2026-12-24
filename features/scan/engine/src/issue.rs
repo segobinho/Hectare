@@ -28,6 +28,8 @@ pub enum Operation {
     ListDir,
     /// Ler os dados de um item.
     ReadItem,
+    /// Interpretar um registro da tabela de arquivos do NTFS.
+    ReadRecord,
 }
 
 /// Tipo de um problema.

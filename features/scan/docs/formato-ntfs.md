@@ -102,7 +102,15 @@ Cada trecho começa com um byte. Os 4 bits baixos dizem quantos bytes tem a quan
 
 Nos arquivos WOF, o ponto de reanálise é `0x80000017` ([lista de tipos](https://learn.microsoft.com/en-us/windows/win32/fileio/reparse-point-tags)) e o conteúdo principal é um buraco.
 
-**Diferença conhecida.** Quando os dados de um arquivo WOF cabem no registro, o Windows informa um cluster inteiro. O Hectare informa só os bytes usados. A Etapa 5 deve arredondar, para os dois motores darem o mesmo total.
+Quando os dados de um arquivo WOF cabem no registro, o Windows informa um cluster inteiro. O leitor informa os bytes usados, e o motor MFT arredonda.
+
+## Parte gravada
+
+O campo em 56 diz até onde o valor já foi gravado (LN). Na MFT, o que vem depois é lixo de arquivos antigos, e não é lido.
+
+## Atributo que muda de sentido
+
+O número `0x40000` quer dizer `RECALL_ON_OPEN` na lista de uma pasta e `EA` na MFT ([lista de atributos](https://learn.microsoft.com/en-us/windows/win32/fileio/file-attribute-constants)). Na MFT, ele não indica um arquivo na nuvem.
 
 ## O que não é lido
 

@@ -21,7 +21,7 @@ fn sizes(allocated: u64, logical: u64, compressed: Option<u64>) -> Sizes {
         allocated,
         logical,
         compressed,
-        sparse: false,
+        ..Sizes::default()
     }
 }
 

@@ -3,7 +3,7 @@
 //! O NTFS aceita metades soltas de pares do UTF-16. O WTF-8 as guarda como se
 //! fossem caracteres comuns, e é o que a biblioteca padrão usa por dentro.
 
-#[cfg(test)]
+#[cfg(all(test, windows))]
 mod tests;
 
 /// Escreve um nome em `output`, no lugar do que havia.
@@ -23,6 +23,7 @@ pub(crate) fn encode(name: impl Iterator<Item = u16>, output: &mut Vec<u8>) {
 }
 
 /// Desfaz [`encode`]. Só aceita bytes que vieram dela ou da biblioteca padrão.
+#[cfg(windows)]
 pub(crate) fn decode(name: &[u8]) -> Vec<u16> {
     let mut units = Vec::with_capacity(name.len());
     for chunk in name.utf8_chunks() {

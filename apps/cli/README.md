@@ -3,7 +3,7 @@
 O comando `hectare`. Ele só lê opções e mostra resultados: a varredura fica em `features/scan`.
 
 ```
-hectare scan <PASTA> [--json] [--threads N] [--top N]
+hectare scan <PASTA> [--json] [--threads N] [--engine MOTOR] [--top N]
 hectare volumes [--json]
 ```
 
@@ -11,6 +11,7 @@ hectare volumes [--json]
 
 - `--json`: mostra o resultado no formato descrito abaixo.
 - `--threads N`: quantas threads leem o disco, até 32. Sem ela, usa duas por núcleo.
+- `--engine MOTOR`: como varrer. `mft` lê a tabela de arquivos do NTFS direto do disco e exige um terminal de administrador. `folders` lê pasta por pasta. `auto`, o padrão, usa a MFT em um disco NTFS inteiro, se houver permissão. Quando a MFT não pode ser usada, a varredura é feita pasta por pasta e o motivo aparece.
 - `--top N`: quantos itens da pasta mostrar, do maior para o menor. O padrão é 20.
 
 O progresso aparece na saída de erros, e só quando ela é um terminal.
@@ -30,13 +31,15 @@ O número em `format` muda quando um campo sai ou muda de sentido. Campos novos 
 | --- | --- |
 | `format` | versão do formato, hoje 1 |
 | `elapsed_ms` | duração em milissegundos |
+| `engine` | como foi feita: `mft` ou `folders` |
+| `fallback` | por que a MFT não foi usada, ou `null`: `unsupported`, `not_ntfs`, `denied`, `read_failed` ou `inconsistent` |
 | `estimated.disk` | o tamanho em disco é uma estimativa |
 | `estimated.hard_links` | arquivos com vários nomes podem contar mais de uma vez |
 | `root` | a pasta varrida, no formato de um item |
 | `entries` | os maiores itens dentro dela |
 | `issues.denied`, `issues.failed` | quantas vezes o acesso foi negado e quantas outras falhas houve |
 | `issues.vanished` | itens que sumiram durante a varredura |
-| `issues.details` | os primeiros 10 mil problemas, com `path`, `operation` (`list_dir` ou `read_item`), `kind` (`denied` ou `failed`) e `os_code` |
+| `issues.details` | os primeiros 10 mil problemas, com `path`, `operation` (`list_dir`, `read_item` ou `read_record`), `kind` (`denied` ou `failed`) e `os_code` |
 
 Cada item tem:
 

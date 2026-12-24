@@ -5,6 +5,8 @@
 param(
     [Parameter(Mandatory)] [string] $Image,
     [Parameter(Mandatory)] [string] $Letter,
+    # Recebe um disco pequeno em exFAT.
+    [Parameter(Mandatory)] [string] $ExfatLetter,
     # Registros de 4 KB no lugar de 1 KB.
     [switch] $Large
 )
@@ -12,7 +14,9 @@ $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $true
 
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'Este roteiro só roda no GitHub Actions.' }
-if (Test-Path "${Letter}:\") { throw "A unidade ${Letter}: já existe." }
+foreach ($used in $Letter, $ExfatLetter) {
+    if (Test-Path "${used}:\") { throw "A unidade ${used}: já existe." }
+}
 
 $disk = "$Image.origem.vhd"
 $root = "${Letter}:\"
@@ -126,4 +130,10 @@ if (-not (Test-Path $root)) {
     Invoke-Diskpart "select vdisk file=`"$disk`"", 'select partition 1', "assign letter=$Letter"
 }
 Enable-Wof
+
+Invoke-Diskpart "create vdisk file=`"$Image.exfat.vhd`" maximum=50 type=fixed", 'attach vdisk',
+    'create partition primary', "assign letter=$ExfatLetter"
+format.com "${ExfatLetter}:" /FS:exFAT /Q /Y /V:Outro
+[IO.File]::WriteAllBytes("${ExfatLetter}:\comum", $random)
+
 "Itens na raiz: $((Get-ChildItem $root).Count)"

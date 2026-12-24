@@ -33,7 +33,8 @@ fn describe(root: &str) -> io::Result<Volume> {
     })
 }
 
-fn media(root: &str) -> Media {
+/// Tipo do disco que começa em `root`, como `C:\`.
+pub(crate) fn media(root: &str) -> Media {
     if calls::drive_type(OsStr::new(root)) == DRIVE_REMOTE {
         return Media::Network;
     }

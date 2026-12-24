@@ -15,6 +15,8 @@ pub struct Kind(pub u32);
 impl Kind {
     /// Datas e atributos do arquivo.
     pub const STANDARD_INFORMATION: Self = Self(0x10);
+    /// Lista dos registros de um arquivo que não cabe em um só.
+    pub const ATTRIBUTE_LIST: Self = Self(0x20);
     /// Um nome e a pasta em que ele está.
     pub const FILE_NAME: Self = Self(0x30);
     /// Conteúdo. O principal não tem nome, e os fluxos extras têm.
@@ -46,8 +48,13 @@ pub enum Body<'a> {
 /// Parte de um valor que está fora do registro.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Extent<'a> {
+    /// Posição desta parte no valor, em clusters.
+    pub first_cluster: u64,
     /// Tamanho do valor inteiro. Só vem na primeira parte.
     pub size: Option<StreamSize>,
+    /// Quantos bytes do valor já foram gravados. O que vem depois é lixo no
+    /// disco. É zero nas continuações.
+    pub initialized: u64,
     /// Lista de trechos, para [`runs`](crate::runs).
     pub runs: &'a [u8],
 }
@@ -126,7 +133,16 @@ fn extent(bytes: &[u8]) -> Option<Extent<'_>> {
     } else {
         None
     };
-    Some(Extent { size, runs })
+    let initialized = match size {
+        Some(_) => size_at(bytes, 56)?,
+        None => 0,
+    };
+    Some(Extent {
+        first_cluster,
+        size,
+        initialized,
+        runs,
+    })
 }
 
 /// Os tamanhos têm sinal, mas nunca são negativos.

@@ -76,6 +76,7 @@ fn scan_with_progress(args: &ScanArgs) -> Result<Scan, ScanError> {
     let control = Control::new();
     let options = Options {
         threads: args.threads,
+        engine: args.engine.into(),
     };
     if !io::stderr().is_terminal() {
         return scan(&args.path, &options, &control);

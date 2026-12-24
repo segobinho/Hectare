@@ -10,23 +10,25 @@ use std::{
     io,
     os::windows::{
         ffi::{OsStrExt, OsStringExt},
-        io::AsRawHandle,
+        io::{AsRawHandle, FromRawHandle, OwnedHandle},
     },
     ptr,
 };
 use windows_sys::Win32::{
-    Foundation::ERROR_NO_MORE_FILES,
+    Foundation::{ERROR_IO_PENDING, ERROR_NO_MORE_FILES},
     Storage::FileSystem::{
-        FILE_INFO_BY_HANDLE_CLASS, FILE_STANDARD_INFO, FileIdExtdDirectoryInfo, FileStandardInfo,
-        GetDiskFreeSpaceExW, GetDriveTypeW, GetFileInformationByHandleEx, GetLogicalDrives,
-        GetVolumeInformationByHandleW, GetVolumeInformationW,
+        FILE_ID_INFO, FILE_INFO_BY_HANDLE_CLASS, FILE_STANDARD_INFO, FileIdExtdDirectoryInfo,
+        FileIdInfo, FileStandardInfo, GetDiskFreeSpaceExW, GetDriveTypeW,
+        GetFileInformationByHandleEx, GetLogicalDrives, GetVolumeInformationByHandleW,
+        GetVolumeInformationW, ReadFile,
     },
     System::{
-        IO::DeviceIoControl,
+        IO::{DeviceIoControl, GetOverlappedResult, OVERLAPPED},
         Ioctl::{
             DEVICE_SEEK_PENALTY_DESCRIPTOR, IOCTL_STORAGE_QUERY_PROPERTY, PropertyStandardQuery,
             STORAGE_PROPERTY_QUERY, StorageDeviceSeekPenaltyProperty,
         },
+        Threading::CreateEventW,
     },
 };
 
@@ -56,6 +58,60 @@ pub(super) fn sizes(file: &File) -> io::Result<(i64, i64)> {
     // SAFETY: é a estrutura que esta classe preenche.
     unsafe { info(file, FileStandardInfo, &mut found) }?;
     Ok((found.AllocationSize, found.EndOfFile))
+}
+
+/// Lê a partir de `offset` e espera terminar. Devolve quantos bytes vieram.
+///
+/// O arquivo precisa ter sido aberto com `FILE_FLAG_OVERLAPPED`. Sem isso, o
+/// Windows atende uma leitura por vez, mesmo que várias threads peçam.
+pub(super) fn read_at(file: &File, offset: u64, buffer: &mut [u8]) -> io::Result<usize> {
+    // SAFETY: todos os argumentos são opcionais.
+    let event = unsafe { CreateEventW(ptr::null(), 1, 0, ptr::null()) };
+    if event.is_null() {
+        return Err(io::Error::last_os_error());
+    }
+    // SAFETY: o aviso acabou de ser criado, e só esta função o conhece.
+    let event = unsafe { OwnedHandle::from_raw_handle(event) };
+    let mut state = OVERLAPPED {
+        hEvent: event.as_raw_handle(),
+        ..OVERLAPPED::default()
+    };
+    state.Anonymous.Anonymous.Offset = offset as u32;
+    state.Anonymous.Anonymous.OffsetHigh = (offset >> 32) as u32;
+    let len = u32::try_from(buffer.len()).unwrap_or(u32::MAX);
+    let mut read = 0;
+    // SAFETY: o Windows escreve em `buffer` e em `state` até a leitura acabar.
+    // Os dois continuam aqui até lá, porque a próxima chamada espera o fim.
+    let done = unsafe {
+        ReadFile(
+            file.as_raw_handle(),
+            buffer.as_mut_ptr(),
+            len,
+            ptr::null_mut(),
+            &raw mut state,
+        )
+    };
+    if done == 0 {
+        let error = io::Error::last_os_error();
+        // Qualquer outro erro diz que a leitura nem começou.
+        if error.raw_os_error() != Some(ERROR_IO_PENDING as i32) {
+            return Err(error);
+        }
+    }
+    // SAFETY: é a leitura pedida acima, e o `1` manda esperar o fim dela.
+    check(unsafe {
+        GetOverlappedResult(file.as_raw_handle(), &raw const state, &raw mut read, 1)
+    })?;
+    Ok(read as usize)
+}
+
+/// Número de uma pasta ou de um arquivo aberto no volume dele. No NTFS, é o
+/// registro e a contagem de reaproveitamentos.
+pub(super) fn file_id(file: &File) -> io::Result<u128> {
+    let mut found = FILE_ID_INFO::default();
+    // SAFETY: é a estrutura que esta classe preenche.
+    unsafe { info(file, FileIdInfo, &mut found) }?;
+    Ok(u128::from_le_bytes(found.FileId.Identifier))
 }
 
 /// # Safety

@@ -25,6 +25,7 @@ use tempfile::TempDir;
 fn scan_with(root: &Path, threads: usize) -> Scan {
     let options = Options {
         threads: NonZeroUsize::new(threads),
+        ..Options::default()
     };
     scan(root, &options, &Control::new()).unwrap()
 }

@@ -1,5 +1,6 @@
 //! Escolhas de quem varre.
 
+use crate::Engine;
 use std::{num::NonZeroUsize, thread};
 
 /// Máximo de threads. Acima disso, o disco já é o limite.
@@ -15,6 +16,8 @@ const THREADS_PER_CORE: usize = 2;
 pub struct Options {
     /// Quantas threads leem pastas, até 32. Sem valor, duas por núcleo.
     pub threads: Option<NonZeroUsize>,
+    /// Como varrer.
+    pub engine: Engine,
 }
 
 impl Options {
@@ -36,7 +39,11 @@ mod tests {
     fn the_number_asked_wins_up_to_the_maximum() {
         let ask = |threads| {
             let threads = NonZeroUsize::new(threads);
-            Options { threads }.thread_count()
+            let options = Options {
+                threads,
+                ..Options::default()
+            };
+            options.thread_count()
         };
         assert_eq!((ask(1), ask(7), ask(1000)), (1, 7, MAX_THREADS));
         let cores = std::thread::available_parallelism().unwrap().get();

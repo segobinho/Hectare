@@ -75,6 +75,40 @@ fn json_has_the_documented_fields() {
 }
 
 #[test]
+fn the_engine_can_be_chosen() {
+    let root = sample();
+    let report = |engine| {
+        let args = ["scan", "--json", "--engine", engine];
+        let (code, output, _) = hectare(&args, Some(root.path()));
+        assert_eq!(code, 0);
+        let report: Value = serde_json::from_str(&output).unwrap();
+        assert_eq!(report["root"]["logical_bytes"], 120_001);
+        report
+    };
+    for engine in ["auto", "folders"] {
+        let report = report(engine);
+        assert_eq!(report["engine"], "folders");
+        assert_eq!(report["fallback"], Value::Null);
+    }
+    // Com administrador, a MFT funciona. Sem, o motivo aparece.
+    let report = report("mft");
+    match report["fallback"].as_str() {
+        None => assert_eq!(report["engine"], "mft"),
+        Some(reason) => {
+            assert_eq!(report["engine"], "folders");
+            let expected = if cfg!(windows) {
+                "denied"
+            } else {
+                "unsupported"
+            };
+            assert_eq!(reason, expected);
+            let (_, text, _) = hectare(&["scan", "--engine", "mft"], Some(root.path()));
+            assert!(text.contains("Varredura pasta por pasta: "), "{text}");
+        }
+    }
+}
+
+#[test]
 fn volumes_are_listed() {
     let (code, output, errors) = hectare(&["volumes", "--json"], None);
     assert_eq!((code, errors.as_str()), (0, ""));

@@ -27,6 +27,8 @@ pub struct Sizes {
     pub logical: u64,
     /// Espaço de verdade, só em arquivos compactados ou esparsos.
     pub compressed: Option<u64>,
+    /// Quanto do conteúdo já foi gravado. Sem valor, todo ele.
+    pub initialized: Option<u64>,
     /// O arquivo é esparso, e não compactado.
     pub sparse: bool,
 }
@@ -122,6 +124,8 @@ impl RecordBuilder {
         bytes[32..34].copy_from_slice(&(at as u16).to_le_bytes());
         bytes[40..48].copy_from_slice(&sizes.allocated.to_le_bytes());
         bytes[48..56].copy_from_slice(&sizes.logical.to_le_bytes());
+        let initialized = sizes.initialized.unwrap_or(sizes.logical);
+        bytes[56..64].copy_from_slice(&initialized.to_le_bytes());
         bytes.extend_from_slice(runs);
         self.push(kind, bytes);
         self

@@ -8,6 +8,7 @@ use super::{
     calls::{self, Buffer},
     entry::{Entry, entries},
 };
+use crate::sys::attributes::{self, COMPRESSED, DIRECTORY, ONLINE_IN_LIST, SPARSE};
 use crate::{
     Estimates,
     sys::{DirReader, Found, Leaf, LeafKind, Links, Size, Visit, wtf8},
@@ -21,21 +22,12 @@ use std::{
     path::Path,
 };
 use windows_sys::Win32::Storage::FileSystem::{
-    FILE_ATTRIBUTE_COMPRESSED, FILE_ATTRIBUTE_DIRECTORY, FILE_ATTRIBUTE_OFFLINE,
-    FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS, FILE_ATTRIBUTE_RECALL_ON_OPEN,
-    FILE_ATTRIBUTE_REPARSE_POINT, FILE_ATTRIBUTE_SPARSE_FILE, FILE_FLAG_BACKUP_SEMANTICS,
-    FILE_FLAG_OPEN_REPARSE_POINT, FILE_LIST_DIRECTORY, FILE_READ_ATTRIBUTES, SYNCHRONIZE,
+    FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_LIST_DIRECTORY,
+    FILE_READ_ATTRIBUTES, SYNCHRONIZE,
 };
 
 #[cfg(test)]
 mod tests;
-
-/// Abrir um arquivo com uma destas marcas pode baixá-lo da nuvem.
-const ONLINE: u32 =
-    FILE_ATTRIBUTE_OFFLINE | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS | FILE_ATTRIBUTE_RECALL_ON_OPEN;
-
-/// Marca dos pontos de reanálise que levam a outro lugar.
-const NAME_SURROGATE: u32 = 0x2000_0000;
 
 /// Lê pastas de NTFS e ReFS.
 #[derive(Debug)]
@@ -118,8 +110,8 @@ impl DirReader for NativeReader {
 /// Entrega um item, com o tamanho corrigido quando a lista não basta.
 fn report(dir: &Path, entry: &Entry<'_>, name: &[u8], visit: &mut Visit<'_>) -> ControlFlow<()> {
     let has = |flags: u32| entry.attributes & flags != 0;
-    let is_dir = has(FILE_ATTRIBUTE_DIRECTORY);
-    let is_link = has(FILE_ATTRIBUTE_REPARSE_POINT) && entry.reparse_tag & NAME_SURROGATE != 0;
+    let is_dir = has(DIRECTORY);
+    let is_link = attributes::is_link(entry.attributes, entry.reparse_tag);
     if is_dir && !is_link {
         return visit(Found::Dir { name });
     }
@@ -136,22 +128,20 @@ fn report(dir: &Path, entry: &Entry<'_>, name: &[u8], visit: &mut Visit<'_>) -> 
         modified: entry.modified,
         links: Links::Unsure(FileKey(entry.id)),
         attributes: Attributes {
-            online_only: has(ONLINE),
-            compressed: has(FILE_ATTRIBUTE_COMPRESSED),
+            online_only: has(ONLINE_IN_LIST),
+            compressed: has(COMPRESSED),
         },
     };
     // Em dois casos a lista erra o espaço, e só o próprio arquivo sabe. Um
     // arquivo com conteúdo e sem espaço nenhum pode ter sido compactado pelo
     // Windows por fora do NTFS (WOF). E, nos esparsos, a lista pode mostrar o
     // espaço de quando o arquivo foi criado.
-    let sparse = has(FILE_ATTRIBUTE_SPARSE_FILE);
+    let sparse = has(SPARSE);
     let unsure = entry.logical > 0 && (entry.allocated == 0 || sparse);
-    if unsure && !is_link && !has(ONLINE) {
+    if unsure && !is_link && !has(ONLINE_IN_LIST) {
         match size_of_file(&dir.join(crate::sys::os_string(name))) {
             Ok(size) => {
                 leaf.size = size;
-                // Um arquivo compactado pelo NTFS pode não ocupar nada mesmo.
-                leaf.attributes.compressed |= size.disk > 0 && !sparse;
             }
             Err(error) => {
                 let name = Some(name);
@@ -159,10 +149,13 @@ fn report(dir: &Path, entry: &Entry<'_>, name: &[u8], visit: &mut Visit<'_>) -> 
             }
         }
     }
+    // O Windows não diz quais arquivos ele compactou por fora do NTFS, mas só
+    // eles ocupam menos que o conteúdo sem serem esparsos.
+    leaf.attributes.compressed |= !sparse && (1..leaf.size.logical).contains(&leaf.size.disk);
     visit(Found::Leaf { name, leaf })
 }
 
-fn open_dir(path: &Path) -> io::Result<File> {
+pub(super) fn open_dir(path: &Path) -> io::Result<File> {
     OpenOptions::new()
         .access_mode(FILE_LIST_DIRECTORY | SYNCHRONIZE)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)

@@ -27,7 +27,9 @@ fn a_name_is_never_outside_the_record() {
         kind: Kind::FILE_NAME,
         name: &[],
         body: Body::NonResident(Extent {
+            first_cluster: 0,
             size: None,
+            initialized: 0,
             runs: &[0],
         }),
     };

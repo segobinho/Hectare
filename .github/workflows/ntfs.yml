@@ -5,9 +5,9 @@ name: NTFS
 on:
   push:
     branches: [main, "validacao/**"]
-    paths: [features/scan/**, shared/testkit/src/ntfs.rs, .github/workflows/ntfs.yml]
+    paths: [features/scan/**, shared/**, .github/workflows/ntfs.yml]
   pull_request:
-    paths: [features/scan/**, shared/testkit/src/ntfs.rs, .github/workflows/ntfs.yml]
+    paths: [features/scan/**, shared/**, .github/workflows/ntfs.yml]
 
 permissions:
   contents: read
@@ -16,7 +16,7 @@ jobs:
   windows:
     name: Disco do Windows (4 KB por registro = ${{ matrix.large }})
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
@@ -29,7 +29,7 @@ jobs:
         shell: pwsh
         run: |
           try {
-            ./features/scan/engine/tests/ntfs_images/windows.ps1 -Image "$env:RUNNER_TEMP\disco.vhd" -Letter Q -Large:$${{ matrix.large }} *> saida.txt
+            ./features/scan/engine/tests/ntfs_images/windows.ps1 -Image "$env:RUNNER_TEMP\disco.vhd" -Letter Q -ExfatLetter R -Large:$${{ matrix.large }} *> saida.txt
           } catch {
             "ERRO $_ $($_.ScriptStackTrace)" >> saida.txt
             echo "::notice::$((Get-Content saida.txt -Tail 60) -join '%0A')"
@@ -45,6 +45,21 @@ jobs:
           cargo test --locked -p hectare-scan --test ntfs_images --no-run
           cargo test --locked -p hectare-scan --test ntfs_images -- --ignored --nocapture > teste.txt 2>&1 || falhou=1
           echo "::notice::$(tail -c 3500 teste.txt | sed -z 's/\n/%0A/g')"
+          exit ${falhou:-0}
+      - name: Comparar os dois motores
+        shell: bash
+        env:
+          HECTARE_NTFS_MOUNT: 'Q:\'
+          HECTARE_EXFAT_MOUNT: 'R:\'
+          HECTARE_LARGE_VOLUME: 'C:\'
+        run: |
+          cargo test --locked --release -p hectare-scan --test engines --no-run
+          powershell -NoProfile -Command 'Write-VolumeCache Q; Write-VolumeCache C'
+          # Um processo por teste, para que o pico de memória seja só dele.
+          for t in faster_by_the_mft cancelling both_engines other_disks a_volume_in_use; do
+            cargo test --locked --release -p hectare-scan --test engines "$t" -- --ignored --nocapture > teste.txt 2>&1 || falhou=1
+            echo "::notice::$t $(tail -c 3300 teste.txt | sed -z 's/%/%25/g;s/\n/%0A/g')"
+          done
           exit ${falhou:-0}
 
   linux:

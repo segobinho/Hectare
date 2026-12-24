@@ -3,7 +3,10 @@
 //! [`scan`] lê uma pasta inteira em paralelo e devolve a árvore com os totais.
 //! Quem chama acompanha e cancela por meio de um [`Control`].
 
+mod engine;
 mod issue;
+#[cfg(any(windows, test))]
+mod mft;
 mod options;
 mod progress;
 mod sys;
@@ -11,6 +14,7 @@ mod volume;
 mod walker;
 mod worker;
 
+pub use engine::{Engine, FallbackReason, UsedEngine};
 pub use issue::{Issue, IssueKind, Issues, Operation};
 pub use options::Options;
 pub use progress::{Control, Progress};
@@ -18,7 +22,8 @@ pub use volume::{Media, Volume, volumes};
 
 use hectare_core::{Tree, TreeError};
 use std::{
-    fs, io,
+    fs::{self, Metadata},
+    io,
     path::{Path, PathBuf},
 };
 use sys::{DirReader, portable::PortableReader};
@@ -35,6 +40,10 @@ pub struct Scan {
     pub estimates: Estimates,
     /// A varredura foi cancelada, e a árvore só tem o que já tinha sido lido.
     pub cancelled: bool,
+    /// Como a varredura foi feita.
+    pub engine: UsedEngine,
+    /// Por que a MFT não foi usada, quando era o caso de usar.
+    pub fallback: Option<FallbackReason>,
 }
 
 /// Valores que o sistema não informou com exatidão.
@@ -95,15 +104,47 @@ pub fn scan(root: &Path, options: &Options, control: &Control) -> Result<Scan, S
 
     let threads = options.thread_count();
     let paths = (&*shown, &*opened);
+    let mut fallback = None;
     #[cfg(windows)]
-    if let Some(reader) = sys::windows::dir::NativeReader::new(&opened) {
+    match engine::scan_mft(options.engine, paths, threads, control) {
+        Ok(Some((tree, issues))) => {
+            return Ok(Scan {
+                tree,
+                issues,
+                estimates: Estimates::default(),
+                cancelled: control.is_cancelled(),
+                engine: UsedEngine::Mft,
+                fallback: None,
+            });
+        }
+        Ok(None) => {}
+        Err(reason) => fallback = Some(reason),
+    }
+    #[cfg(not(windows))]
+    if options.engine == Engine::Mft {
+        fallback = Some(FallbackReason::Unsupported);
+    }
+    let mut scan = scan_folders(paths, &metadata, threads, control)?;
+    scan.fallback = fallback;
+    Ok(scan)
+}
+
+/// Varre pasta por pasta, com o melhor leitor que o sistema tiver.
+fn scan_folders(
+    paths: (&Path, &Path),
+    metadata: &Metadata,
+    threads: usize,
+    control: &Control,
+) -> Result<Scan, ScanError> {
+    #[cfg(windows)]
+    if let Some(reader) = sys::windows::dir::NativeReader::new(paths.1) {
         return scan_with(&reader, paths, threads, control);
     }
     #[cfg(target_os = "linux")]
-    if let Some(reader) = sys::linux::dir::NativeReader::new(&opened) {
+    if let Some(reader) = sys::linux::dir::NativeReader::new(paths.1) {
         return scan_with(&reader, paths, threads, control);
     }
-    scan_with(&PortableReader::new(&metadata), paths, threads, control)
+    scan_with(&PortableReader::new(metadata), paths, threads, control)
 }
 
 fn scan_with(
@@ -118,5 +159,7 @@ fn scan_with(
         issues,
         estimates: reader.estimates(),
         cancelled: control.is_cancelled(),
+        engine: UsedEngine::Folders,
+        fallback: None,
     })
 }
