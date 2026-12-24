@@ -352,11 +352,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "hectare-ntfs"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "hectare-testkit",
+ "proptest",
+ "thiserror",
+]
+
+[[package]]
 name = "hectare-scan"
 version = "0.1.0"
 dependencies = [
  "crossbeam-deque",
  "hectare-core",
+ "hectare-ntfs",
  "hectare-testkit",
  "rustix",
  "tempfile",

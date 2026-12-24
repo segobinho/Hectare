@@ -14,6 +14,7 @@ Ferramentas usadas só nos testes do Hectare.
 - `simple_scan`: varredura de pastas reais, de uma thread, para conferir a varredura de verdade.
 - `generator`: árvores aleatórias pequenas e alterações, para os testes de propriedades.
 - `large`: árvores de milhões de itens, geradas pasta por pasta.
+- `ntfs`: bytes do NTFS montados à mão, para testar o leitor. Não usa o `hectare-ntfs`, pelo mesmo motivo da referência.
 - `measure`: pico de memória do teste que está rodando.
 
 ## Decisões

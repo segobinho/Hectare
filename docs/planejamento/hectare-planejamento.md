@@ -515,7 +515,7 @@ Uma decisão desta lista só muda com justificativa e nova aprovação.
 | --- | --- | --- |
 | D1 | Windows primeiro, com Linux e macOS pelo motor comum | três leitores nativos de uma vez: triplica o trabalho antes de haver produto |
 | D2 | Licença MIT ou Apache-2.0, sem copiar código das referências | GPL-3.0: permitiria usar trechos do WinDirStat, mas obriga quem derivar a usar a mesma licença |
-| D3 | Leitor de NTFS próprio | `ntfs-reader`: lê a MFT duas vezes, em sequência, e não informa o tamanho em disco; fica como comparação nos testes |
+| D3 | Leitor de NTFS próprio | `ntfs-reader`: lê a MFT duas vezes, em sequência, e não informa o tamanho em disco; comparado só no planejamento |
 | D4 | Varredura própria | `dua-core`: uma alocação por item, e os atributos do Windows ficam em API instável |
 | D5 | Uma thread dona da árvore, com lotes por canal | árvore com trava (SquirrelDisk): as threads disputam a mesma trava |
 | D6 | Vetores contínuos com índices `u32` | um objeto por item (gdu, WinDirStat): mais memória e acesso mais lento |
@@ -738,10 +738,10 @@ A etapa tem duas partes. A parte B só começa depois que você aprovar a parte 
 2. **Justificativa técnica.** Separar a interpretação do acesso ao disco permite testar tudo no Linux e com fuzzing.
 3. **Funcionalidades.** Setor de inicialização, correção de setores, registros base e de extensão, nomes, datas, os dois tamanhos, compactados, esparsos, WOF, fluxos alternativos, pontos de reanálise, contagem de links e listas de trechos.
 4. **Arquivos, módulos e crates.** `hectare-ntfs`: `boot.rs`, `record.rs`, `fixup.rs`, `attribute.rs`, `runs.rs`, `name.rs`, `merge.rs`, `error.rs`, mais `fuzz/`.
-5. **Dependências.** `thiserror`. Nos testes, `proptest` e `cargo-fuzz`, e `ntfs-reader` como comparação, só no Windows. O fuzzing usa o Rust nightly; o produto continua no Rust estável.
+5. **Dependências.** `thiserror`. Nos testes, `proptest` e `cargo-fuzz`. A comparação é com o próprio sistema, e não com o `ntfs-reader`: é uma dependência a menos, e a resposta vem de quem criou os arquivos. O fuzzing usa o Rust nightly; o produto continua no Rust estável.
 6. **Estratégia de implementação.** Escrever a partir da documentação do formato, sem copiar código do WinDirStat. Começar por registros montados à mão e depois usar volumes reais em arquivo.
 7. **Decisões arquiteturais.** Sem `unsafe`. Todo acesso a bytes confere o limite. Registro ruim vira um problema contado, e a leitura segue.
-8. **Testes.** Unidade por atributo, propriedades (montar e interpretar devolve o mesmo valor), fuzzing de registros e listas de trechos, volumes NTFS criados com `mkntfs`.
+8. **Testes.** Unidade por atributo, propriedades (montar e interpretar devolve o mesmo valor), fuzzing de registros e listas de trechos, volumes NTFS criados no GitHub pelo Windows, em um disco virtual, e pelo Linux, com `mkntfs`.
 9. **Critérios de aceitação.** Em volumes de teste, nomes, tamanhos e contagens iguais aos vistos com o volume montado. Uma hora de fuzzing por alvo sem falha.
 10. **Desempenho.** Pelo menos 1 GB/s com 4 núcleos (estimativa a confirmar).
 11. **Riscos e dificuldades.** Formato sem especificação oficial completa. Casos raros, como registros de 4 KiB e arquivos muito fragmentados, exigem volumes próprios para teste.

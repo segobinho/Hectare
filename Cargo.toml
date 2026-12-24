@@ -2,7 +2,7 @@
 resolver = "3"
 # Cada crate é listado pelo nome: a descoberta automática falharia nas pastas
 # `docs/` que ficam ao lado dos crates de cada fatia.
-members = ["apps/cli", "features/scan/engine", "shared/core", "shared/testkit"]
+members = ["apps/cli", "features/scan/engine", "features/scan/ntfs", "shared/core", "shared/testkit"]
 
 [workspace.package]
 version = "0.1.0"
@@ -17,6 +17,7 @@ clap = { version = "4.6", features = ["derive"] }
 criterion = { version = "0.8", default-features = false }
 crossbeam-deque = "0.8"
 hectare-core = { path = "shared/core" }
+hectare-ntfs = { path = "features/scan/ntfs" }
 hectare-scan = { path = "features/scan/engine" }
 hectare-testkit = { path = "shared/testkit" }
 proptest = { version = "1.12", default-features = false, features = ["std"] }

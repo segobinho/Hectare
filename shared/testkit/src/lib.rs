@@ -9,5 +9,6 @@ pub mod compare;
 pub mod generator;
 pub mod large;
 pub mod measure;
+pub mod ntfs;
 pub mod reference;
 pub mod simple_scan;

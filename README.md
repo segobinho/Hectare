@@ -2,7 +2,7 @@
 
 Analisador de armazenamento em Rust, com interface em [GPUI](https://github.com/zed-industries/gpui). Mostra o que ocupa espaço no disco e ajuda a liberar.
 
-**Situação:** em desenvolvimento, na Etapa 3 de 16. Já é possível varrer uma pasta ou um disco pelo terminal. A interface chega na Etapa 9.
+**Situação:** em desenvolvimento, na Etapa 4 de 16. Já é possível varrer uma pasta ou um disco pelo terminal. A interface chega na Etapa 9.
 
 ## Objetivos
 

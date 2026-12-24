@@ -1,0 +1,38 @@
+[package]
+name = "hectare-ntfs-fuzz"
+description = "Dados aleatórios contra o leitor de NTFS. Exige Rust nightly."
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+hectare-ntfs = { path = ".." }
+libfuzzer-sys = "0.4"
+
+[[bin]]
+name = "record"
+path = "fuzz_targets/record.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "runs"
+path = "fuzz_targets/runs.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "boot"
+path = "fuzz_targets/boot.rs"
+test = false
+doc = false
+bench = false
+
+# Fora do projeto principal, que só usa o Rust estável.
+[workspace]

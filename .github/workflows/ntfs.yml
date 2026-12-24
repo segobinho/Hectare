@@ -1,0 +1,111 @@
+# Compara o leitor de NTFS com o sistema, em discos de teste, e o bombardeia
+# com dados aleatórios.
+name: NTFS
+
+on:
+  push:
+    branches: [main, "validacao/**"]
+    paths: [features/scan/**, shared/testkit/src/ntfs.rs, .github/workflows/ntfs.yml]
+  pull_request:
+    paths: [features/scan/**, shared/testkit/src/ntfs.rs, .github/workflows/ntfs.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Disco do Windows (4 KB por registro = ${{ matrix.large }})
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        large: [false, true]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Criar o disco
+        shell: pwsh
+        run: |
+          try {
+            ./features/scan/engine/tests/ntfs_images/windows.ps1 -Image "$env:RUNNER_TEMP\disco.vhd" -Letter Q -Large:$${{ matrix.large }} *> saida.txt
+          } catch {
+            "ERRO $_ $($_.ScriptStackTrace)" >> saida.txt
+            echo "::notice::$((Get-Content saida.txt -Tail 60) -join '%0A')"
+            exit 1
+          }
+      - name: Comparar
+        shell: bash
+        env:
+          HECTARE_NTFS_IMAGE: ${{ runner.temp }}\disco.vhd
+          HECTARE_NTFS_MOUNT: 'Q:\'
+        run: |
+          rustup toolchain install
+          cargo test --locked -p hectare-scan --test ntfs_images --no-run
+          cargo test --locked -p hectare-scan --test ntfs_images -- --ignored --nocapture > teste.txt 2>&1 || falhou=1
+          echo "::notice::$(tail -c 3500 teste.txt | sed -z 's/\n/%0A/g')"
+          exit ${falhou:-0}
+
+  linux:
+    name: Disco do Linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Criar os discos e comparar
+        run: |
+          rustup toolchain install
+          sudo apt-get install -y ntfs-3g > /dev/null
+          cargo test --locked -p hectare-scan --test ntfs_images --no-run
+          for s in 512 4096; do
+            sudo sh features/scan/engine/tests/ntfs_images/linux.sh /tmp/d$s /mnt/d$s $s
+            sudo chmod a+r /tmp/d$s
+            HECTARE_NTFS_IMAGE=/tmp/d$s HECTARE_NTFS_MOUNT=/mnt/d$s cargo test --locked -p hectare-scan --test ntfs_images -- --ignored --nocapture > teste.txt 2>&1 || falhou=1
+            echo "::notice::setor $s $(tail -c 3500 teste.txt | sed -z 's/\n/%0A/g')"
+          done
+          exit ${falhou:-0}
+
+  fuzzing:
+    name: Fuzzing (${{ matrix.alvo }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        alvo: [record, runs, boot]
+    env:
+      # Antes de fechar uma etapa que mexa no leitor, use 3600.
+      SEGUNDOS: 60
+      # O fuzzing exige o nightly. O produto continua no Rust estável.
+      NIGHTLY: nightly-2026-12-20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Instalar o Rust nightly e o cargo-fuzz
+        run: |
+          rustup toolchain install "$NIGHTLY" --profile minimal
+          cargo "+$NIGHTLY" install cargo-fuzz --version 0.13.2 --locked
+      - name: Usar registros de verdade como ponto de partida
+        if: matrix.alvo == 'record'
+        working-directory: features/scan
+        run: |
+          sudo apt-get install -y ntfs-3g > /dev/null
+          mkdir -p ntfs/fuzz/corpus/record
+          for setor in 512 4096; do
+            sudo sh engine/tests/ntfs_images/linux.sh "/tmp/d$setor" "/mnt/d$setor" "$setor"
+            tamanho=$((setor == 512 ? 1024 : 4096))
+            for i in $(seq 0 150); do
+              { printf '\0'; sudo ntfscat -f -i 0 "/tmp/d$setor" 2> /dev/null | tail -c "+$((i * tamanho + 1))" | head -c "$tamanho"; } > "ntfs/fuzz/corpus/record/$setor-$i" || true
+            done
+          done
+          ls ntfs/fuzz/corpus/record | wc -l
+      - name: Fuzzing
+        working-directory: features/scan/ntfs
+        run: |
+          cargo "+$NIGHTLY" fuzz run "${{ matrix.alvo }}" -- "-max_total_time=$SEGUNDOS" -max_len=4097 > fuzz.txt 2>&1 || falhou=1
+          echo "::notice::${{ matrix.alvo }} $(tail -c 2500 fuzz.txt | tr '\n' ' ')"
+          exit ${falhou:-0}

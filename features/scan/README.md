@@ -2,7 +2,10 @@
 
 Lê uma pasta inteira e diz quanto espaço cada parte dela ocupa. Hoje é usada pelo comando `hectare scan`. Também lista os discos, para o comando `hectare volumes`. As telas chegam em outras etapas.
 
-A lógica fica em `engine/` (`hectare-scan`).
+A lógica fica em duas partes:
+
+- `engine/` (`hectare-scan`) lê as pastas.
+- `ntfs/` (`hectare-ntfs`) interpreta os bytes da MFT, a tabela de arquivos do NTFS. Ainda não é usada pela varredura: a leitura direta do disco chega na Etapa 5.
 
 ## Regras
 
@@ -14,6 +17,7 @@ A lógica fica em `engine/` (`hectare-scan`).
 - O conteúdo dos arquivos nunca é lido. No Windows, alguns são abertos só para perguntar o tamanho.
 - Um arquivo que está na nuvem não é baixado.
 - Todo o `unsafe` fica em `sys/windows/calls.rs`, atrás de funções seguras.
+- O `hectare-ntfs` não acessa o disco, não usa `unsafe` e não confia nos dados. Um registro estragado vira um erro, sem pânico.
 
 ## Como funciona
 
@@ -37,6 +41,24 @@ Uma pasta enorme é enviada em partes de 128 KB, por um canal só dela. Enquanto
 | `volume.rs` | lista de discos |
 | `sys/path.rs` | caminhos longos e nomes especiais do Windows |
 
+## Leitor de NTFS
+
+O formato usado e as fontes estão em `docs/formato-ntfs.md`.
+
+| Arquivo de `ntfs/src` | Conteúdo |
+| --- | --- |
+| `boot.rs` | primeiro setor: tamanhos e posição da MFT |
+| `fixup.rs` | marcas de fim de setor |
+| `record.rs`, `attribute.rs` | cabeçalho do registro e atributos |
+| `name.rs` | nomes e pasta-mãe |
+| `runs.rs` | listas de trechos |
+| `merge.rs` | o que o arquivo tem, somando os registros dele |
+
+- **Corrige as marcas no próprio bloco.** Evita copiar cada registro.
+- **Devolve os nomes em UTF-16.** O motor já tem a conversão.
+- **Fluxos extras em um campo separado.** O motor comum não os vê, e os dois motores precisam dar o mesmo total.
+- **Os registros de um arquivo se somam em qualquer ordem.** Assim eles podem ser lidos em paralelo.
+
 ## Decisões
 
 - **Teto de 32 MB para os lotes.** O tamanho das partes, da fila e o número de threads são conferidos na compilação.
@@ -48,6 +70,7 @@ Uma pasta enorme é enviada em partes de 128 KB, por um canal só dela. Enquanto
 - **`FileIdExtdDirectoryInfo` no Windows.** Uma chamada traz centenas de itens, com o espaço no disco e a identidade de cada arquivo. `FileIdBothDirectoryInfo`, mais comum, também busca o nome curto (8.3) e foi dez vezes mais lenta.
 - **O tamanho de arquivos com vários nomes é confirmado.** O Windows só atualiza a lista no nome usado para gravar. Os outros mostram o tamanho antigo.
 - **Arquivo com conteúdo e sem espaço no disco é aberto.** É assim que aparecem os que o Windows compacta por fora do NTFS (WOF), como os do sistema.
+- **Arquivo esparso também é aberto.** A lista pode mostrar zero mesmo quando ele ocupa espaço. O leitor de NTFS revelou o caso.
 - **A lista do Windows é conferida posição por posição, em código seguro.** Uma lista estragada vira um problema registrado.
 - **O leitor próprio só é usado se funcionar na raiz.** Em exFAT ou discos de rede, vale a leitura portátil, e `Scan::estimates` avisa o que é estimado.
 - **`windows-sys` e `rustix`** trazem as chamadas de cada sistema. O primeiro só tem declarações, e o segundo é seguro.
@@ -56,7 +79,7 @@ Uma pasta enorme é enviada em partes de 128 KB, por um canal só dela. Enquanto
 ## Como testar
 
 ```
-cargo test -p hectare-scan
+cargo test -p hectare-scan -p hectare-ntfs
 ```
 
 `tests/real_folders.rs` compara a varredura com a simples em pastas temporárias. `src/walker/tests.rs` usa um disco simulado para pastas enormes, falhas e cancelamento. Os testes de `sys/` comparam cada leitor com o portátil.
@@ -65,6 +88,15 @@ O teste de 10 milhões de itens confere a memória e roda sozinho:
 
 ```
 cargo test -p hectare-scan --release --lib ten_million -- --ignored --nocapture
+```
+
+`tests/ntfs_images.rs` compara o leitor de NTFS com o sistema, em discos criados pelos roteiros de `tests/ntfs_images/`. Os roteiros exigem administrador e só devem rodar em uma máquina descartável. O GitHub Actions faz isso em `.github/workflows/ntfs.yml`, com registros de 1 KB e de 4 KB.
+
+O fuzzing exige o Rust nightly e o `cargo-fuzz`, e também roda no GitHub Actions: 60 segundos por alvo a cada mudança no leitor. Antes de fechar uma etapa que mexa nele, são 3.600 segundos.
+
+```
+cd features/scan/ntfs
+cargo +nightly fuzz run record
 ```
 
 No Windows, criar links simbólicos exige administrador ou o modo de desenvolvedor. Sem isso, o teste avisa e termina. No GitHub Actions, a falta vira erro.
@@ -104,10 +136,12 @@ O cache não pôde ser esvaziado por completo, então os números do HD são apr
 
 **Outros:** com 10 milhões de itens simulados, o pico de memória foi de 1,02 vez a árvore. De 1 para 10 milhões, o tempo cresceu até 10,4 vezes.
 
+**Leitor de NTFS:** 100 mil registros simulados de 1 KB, já em memória, no Ryzen 5 5600X: 6,6 GB por segundo com uma thread e 22 GB por segundo com 4. Para repetir, use `cargo bench -p hectare-ntfs`.
+
 ## Limites conhecidos
 
 - **Windows, fora de NTFS e ReFS:** o tamanho em disco é estimado em blocos de 4 KiB, e um arquivo com vários nomes conta em cada um deles.
-- **Windows:** fluxos extras de um arquivo não entram na conta, porque a lista só descreve o principal. O leitor da Etapa 4 os vê.
+- **Windows:** fluxos extras de um arquivo não entram na conta, porque a lista só descreve o principal. O leitor de NTFS os vê, mas ainda não é usado.
 - **Windows:** um arquivo com vários nomes que não puder ser aberto fica com o tamanho da lista, que pode ser antigo.
 - **Windows:** se os outros nomes de um arquivo estiverem fora da pasta varrida, a repetição não é percebida, e o tamanho pode ser antigo.
 - **Windows:** discos montados em uma pasta, sem letra, não aparecem na lista de discos.

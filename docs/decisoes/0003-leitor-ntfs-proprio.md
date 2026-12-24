@@ -8,4 +8,4 @@
 
 ## Motivo
 
-Lê a MFT duas vezes, em sequência, e não informa o tamanho em disco; fica como comparação nos testes.
+Lê a MFT duas vezes, em sequência, e não informa o tamanho em disco. A comparação nos testes é com o próprio sistema, que é quem criou os arquivos.

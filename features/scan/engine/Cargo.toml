@@ -27,6 +27,7 @@ windows-sys = { workspace = true, features = [
 rustix = { workspace = true, features = ["fs"] }
 
 [dev-dependencies]
+hectare-ntfs.workspace = true
 hectare-testkit.workspace = true
 tempfile.workspace = true
 

@@ -140,16 +140,18 @@ fn report(dir: &Path, entry: &Entry<'_>, name: &[u8], visit: &mut Visit<'_>) -> 
             compressed: has(FILE_ATTRIBUTE_COMPRESSED),
         },
     };
-    // Conteúdo sem espaço nenhum: ou está na nuvem, ou é um arquivo esparso
-    // vazio, ou o Windows o compactou por fora do NTFS (WOF). Só no último
-    // caso a lista está errada.
-    let hidden = entry.allocated == 0 && entry.logical > 0;
-    if hidden && !is_link && !has(ONLINE | FILE_ATTRIBUTE_SPARSE_FILE) {
+    // Em dois casos a lista erra o espaço, e só o próprio arquivo sabe. Um
+    // arquivo com conteúdo e sem espaço nenhum pode ter sido compactado pelo
+    // Windows por fora do NTFS (WOF). E, nos esparsos, a lista pode mostrar o
+    // espaço de quando o arquivo foi criado.
+    let sparse = has(FILE_ATTRIBUTE_SPARSE_FILE);
+    let unsure = entry.logical > 0 && (entry.allocated == 0 || sparse);
+    if unsure && !is_link && !has(ONLINE) {
         match size_of_file(&dir.join(crate::sys::os_string(name))) {
             Ok(size) => {
                 leaf.size = size;
                 // Um arquivo compactado pelo NTFS pode não ocupar nada mesmo.
-                leaf.attributes.compressed |= size.disk > 0;
+                leaf.attributes.compressed |= size.disk > 0 && !sparse;
             }
             Err(error) => {
                 let name = Some(name);
