@@ -1,0 +1,25 @@
+[package]
+name = "hectare-cli"
+description = "Hectare no terminal."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "hectare"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+hectare-core.workspace = true
+hectare-scan.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

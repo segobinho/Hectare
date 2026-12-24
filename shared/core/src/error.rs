@@ -27,6 +27,9 @@ pub enum TreeError {
     /// O conteúdo da pasta já tinha chegado.
     #[error("a pasta já foi lida")]
     DirAlreadyRead,
+    /// Uma pasta entregue em partes ainda não terminou, e o lote é de outra.
+    #[error("outra pasta ainda está sendo recebida")]
+    AnotherDirOpen,
     /// Duas pastas usam o mesmo número.
     #[error("número de pasta repetido")]
     DirIdReused,

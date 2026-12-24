@@ -496,10 +496,10 @@ Cada uma só entra na etapa que precisa dela, com a justificativa no plano da et
 | Dependência | Uso | Por que não escrever |
 | --- | --- | --- |
 | `gpui`, `gpui-kit` | interface | é a tecnologia escolhida |
-| `crossbeam-deque`, `crossbeam-channel` | fila de trabalho e lotes | estruturas sem trava são difíceis de acertar |
+| `crossbeam-deque` | fila de trabalho | uma fila com roubo e sem trava é difícil de acertar |
 | `rustix` | chamadas do Linux | API segura, sem custo extra |
 | `windows-sys` | chamadas do Windows | só declarações, compila rápido |
-| `thiserror`, `tracing` | erros e registros | padrão da comunidade |
+| `thiserror`, `tracing` (a partir da Etapa 9) | erros e registros | padrão da comunidade |
 | `zstd` | snapshots | compactação madura |
 | `notify` | avisos de mudança | cobre os três sistemas |
 | `trash` | Lixeira | regras diferentes em cada sistema |
@@ -707,9 +707,9 @@ A etapa tem duas partes. A parte B só começa depois que você aprovar a parte 
 
 1. **Objetivo.** Varrer qualquer pasta corretamente, no Windows, Linux e macOS.
 2. **Justificativa técnica.** A exatidão vem antes da velocidade. Esta versão define o comportamento que os motores rápidos precisam repetir.
-3. **Funcionalidades.** Varrer, mostrar progresso, cancelar, registrar erros, detectar links e links físicos, listar volumes. Comando `hectare scan` com resumo e JSON.
-4. **Arquivos, módulos e crates.** `hectare-scan`: `lib.rs`, `options.rs`, `walker.rs`, `worker.rs`, `progress.rs`, `issue.rs`, `volume.rs`, `sys/portable.rs`. `hectare-cli`: `main.rs`, `args.rs`, `report.rs`.
-5. **Dependências.** `crossbeam-deque`, `crossbeam-channel`, `tracing`, `serde_json` e `clap` (só na linha de comando). Nos testes, `tempfile`.
+3. **Funcionalidades.** Varrer, mostrar progresso, cancelar, registrar erros, detectar links e, no Linux, links físicos. Comando `hectare scan` com resumo e JSON.
+4. **Arquivos, módulos e crates.** `hectare-scan`: `lib.rs`, `options.rs`, `walker.rs`, `worker.rs`, `progress.rs`, `issue.rs`, `sys/path.rs`, `sys/portable.rs`. `hectare-cli`: `main.rs`, `args.rs`, `report.rs`.
+5. **Dependências.** `crossbeam-deque`, `serde_json` e `clap` (só na linha de comando). Nos testes, `tempfile`.
 6. **Estratégia de implementação.** Leitura com a biblioteca padrão, primeiro com uma thread e depois com várias. A leitura de uma pasta fica atrás de uma interface pequena, que a Etapa 3 implementa para cada sistema.
 7. **Decisões arquiteturais.** Uma thread é dona da árvore. O canal tem limite. Links nunca são seguidos. A varredura não sai do volume.
 8. **Testes.** Casos extremos da seção Testes que não dependem da MFT, cancelamento em momentos aleatórios e alterações no disco durante a varredura.
@@ -722,7 +722,7 @@ A etapa tem duas partes. A parte B só começa depois que você aprovar a parte 
 
 1. **Objetivo.** Chegar à velocidade dos melhores projetos abertos sem usar a MFT.
 2. **Justificativa técnica.** Este motor atende ReFS, exFAT, Linux, macOS e quem não é administrador. Também é o plano B da MFT.
-3. **Funcionalidades.** Tamanho em disco exato no Windows, detecção de HD e SSD, ajuste do número de threads, atributos de nuvem e compactação.
+3. **Funcionalidades.** Lista de volumes, tamanho em disco exato e links físicos no Windows, detecção de HD e SSD, ajuste do número de threads, atributos de nuvem e compactação.
 4. **Arquivos, módulos e crates.** `hectare-scan`: `sys/windows/{dir,volume,attributes}.rs`, `sys/linux/{dir,volume}.rs`, `threads.rs`. Medidor de tempo e memória em `hectare-testkit`.
 5. **Dependências.** `rustix` no Linux e `windows-sys` no Windows.
 6. **Estratégia de implementação.** Um sistema por vez, cada um comparado com a versão portátil. Depois medir, achar o gargalo com um perfil de execução e só então otimizar.

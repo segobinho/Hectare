@@ -35,7 +35,8 @@ pub enum EntryKind {
     File,
     /// Pasta.
     Dir,
-    /// Link simbólico ou junção. Nunca é seguido.
+    /// Link simbólico, junção ou ponto de montagem de outro volume. Nunca é
+    /// seguido.
     Link,
     /// Dispositivo, soquete e outros itens especiais.
     Other,
@@ -241,6 +242,11 @@ impl DirInfo {
     pub(crate) const fn set_children(&mut self, first: u32, count: u32) {
         self.first = first;
         self.count = count;
+    }
+
+    /// Acrescenta filhos logo depois dos que já existem.
+    pub(crate) const fn extend_children(&mut self, count: u32) {
+        self.count += count;
     }
 
     /// Posições dos filhos. É vazio se a pasta não foi lida.

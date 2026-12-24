@@ -125,6 +125,11 @@ impl Model {
         self.nodes.len() - 1
     }
 
+    /// Muda quanto de uma pasta foi lido.
+    pub fn set_reading(&mut self, index: usize, reading: Reading) {
+        self.nodes[index].content = Content::Dir(reading);
+    }
+
     /// Item de uma posição, ou `None` se ele saiu da árvore.
     #[must_use]
     pub fn get(&self, index: usize) -> Option<&Node> {

@@ -48,7 +48,7 @@ impl Item {
         Self::leaf(EntryKind::File, disk, logical)
     }
 
-    /// Um link simbólico ou uma junção.
+    /// Um link simbólico, uma junção ou um ponto de montagem de outro volume.
     #[must_use]
     pub const fn link(disk: ByteSize, logical: ByteSize) -> Self {
         Self::leaf(EntryKind::Link, disk, logical)
@@ -93,7 +93,7 @@ impl Item {
     }
 }
 
-/// Todo o conteúdo de uma pasta.
+/// O conteúdo de uma pasta, inteiro ou em partes.
 ///
 /// Os nomes ficam juntos em um vetor só, sem alocar memória para cada item.
 #[derive(Clone, Debug)]
@@ -102,6 +102,7 @@ pub struct Batch {
     pub(crate) names: NameArena,
     pub(crate) items: Vec<(u32, Item)>,
     pub(crate) incomplete: bool,
+    pub(crate) continues: bool,
 }
 
 impl Batch {
@@ -113,6 +114,7 @@ impl Batch {
             names: NameArena::default(),
             items: Vec::new(),
             incomplete: false,
+            continues: false,
         }
     }
 
@@ -133,5 +135,26 @@ impl Batch {
     /// Avisa que parte da pasta não pôde ser lida.
     pub fn mark_incomplete(&mut self) {
         self.incomplete = true;
+    }
+
+    /// Avisa que a mesma pasta continua no próximo lote.
+    ///
+    /// Serve para entregar uma pasta enorme sem guardá-la inteira na memória.
+    /// Até a última parte chegar, a árvore só aceita lotes dessa pasta.
+    pub fn mark_continues(&mut self) {
+        self.continues = true;
+    }
+
+    /// Indica se o lote não tem itens.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
+    /// Bytes ocupados pelos itens e nomes. A memória reservada chega, no
+    /// máximo, ao dobro.
+    #[must_use]
+    pub fn bytes(&self) -> usize {
+        self.names.len() + self.items.len() * size_of::<(u32, Item)>()
     }
 }

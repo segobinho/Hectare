@@ -14,7 +14,7 @@ Modelo de dados do Hectare: a árvore de arquivos, com os totais de cada pasta. 
 ## Como funciona
 
 1. A varredura cria um `TreeBuilder` e pede a `DirIds` um número para cada pasta que encontra.
-2. Cada pasta lida vira um `Batch`, com todo o conteúdo dela. O lote de uma pasta só é aceito depois do lote em que ela aparece.
+2. Cada pasta lida vira um `Batch`, com todo o conteúdo dela. Uma pasta enorme pode vir em partes, uma logo depois da outra. O lote de uma pasta só é aceito depois do lote em que ela aparece.
 3. `finish` escolhe o nome que recebe o tamanho de cada arquivo com vários nomes, calcula os totais e devolve uma `Tree`.
 4. A `Tree` só permite consulta. Para remover ou reler, `edit` reabre a construção, e `finish` calcula tudo de novo.
 
@@ -33,7 +33,7 @@ Modelo de dados do Hectare: a árvore de arquivos, com os totais de cada pasta. 
 **Árvore**
 
 - **A varredura numera as pastas.** Assim, uma thread envia o lote e segue para as subpastas sem esperar resposta.
-- **Um lote traz a pasta inteira.** É o que mantém os filhos vizinhos.
+- **Uma pasta entra inteira, sem outra no meio.** É o que mantém os filhos vizinhos, mesmo quando ela vem em partes. As partes evitam que um lote de 1 milhão de arquivos ocupe 100 MB.
 - **Alterar refaz a soma inteira.** Há um só caminho para construir e alterar, sem ajustes parciais que possam errar. Se a atualização ao vivo pedir mais velocidade, a Etapa 13 revê.
 - **Entre os nomes de um arquivo, o primeiro em ordem de caminho recebe o tamanho.** O resultado não depende da ordem da varredura. Os outros nomes mostram zero e ficam marcados com `is_shared`. Se o primeiro sair, o seguinte recebe.
 - **As consultas não expõem os vetores.** O armazenamento pode mudar sem afetar quem usa.
@@ -50,7 +50,7 @@ Modelo de dados do Hectare: a árvore de arquivos, com os totais de cada pasta. 
 **Dependências**
 
 - `thiserror` escreve o código repetitivo dos erros.
-- Só nos testes: `proptest` gera casos aleatórios, `criterion` mede tempo e `hectare-testkit` traz a soma de referência.
+- Só nos testes: `proptest` gera casos aleatórios, `criterion` mede tempo e `hectare-testkit` traz a soma de referência. O `hectare-testkit` depende deste crate para comparar, então só os testes em `tests/` podem usá-lo.
 
 ## Como testar
 
@@ -78,5 +78,4 @@ Medições da Etapa 1, em um Ryzen 5 5600X com Windows 11, para comparar com as 
 
 - Os nomes têm um teto de 4 GiB, que chega perto de 220 milhões de itens.
 - Os vetores dobram de tamanho quando enchem, o que explica o pico de memória. A meta de pico é da Etapa 3.
-- Um lote usa 80 bytes por item, mais o nome. Uma pasta com 1 milhão de arquivos vira um lote de cerca de 100 MB. O plano da Etapa 2 trata esse limite.
 - O espaço de itens removidos não é reaproveitado. `Tree::memory` informa quanto é, e a compactação chega na Etapa 13.

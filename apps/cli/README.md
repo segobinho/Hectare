@@ -1,0 +1,61 @@
+# Hectare no terminal
+
+O comando `hectare`. Ele só lê opções e mostra resultados: a varredura fica em `features/scan`.
+
+```
+hectare scan <PASTA> [--json] [--threads N] [--top N]
+```
+
+- `--json`: mostra o resultado no formato descrito abaixo.
+- `--threads N`: quantas threads leem o disco, até 32. Sem ela, usa uma por núcleo.
+- `--top N`: quantos itens da pasta mostrar, do maior para o menor. O padrão é 20.
+
+O progresso aparece na saída de erros, e só quando ela é um terminal.
+
+| Código de saída | Significado |
+| --- | --- |
+| 0 | tudo foi lido |
+| 1 | a varredura não pôde ser feita |
+| 2 | opção inválida |
+| 3 | a varredura terminou, mas parte do disco não pôde ser lida |
+
+## Formato do JSON
+
+O número em `format` muda quando um campo sai ou muda de sentido. Campos novos podem aparecer sem mudar o número.
+
+| Campo | Conteúdo |
+| --- | --- |
+| `format` | versão do formato, hoje 1 |
+| `elapsed_ms` | duração em milissegundos |
+| `estimated.disk` | o tamanho em disco é uma estimativa |
+| `estimated.hard_links` | arquivos com vários nomes podem contar mais de uma vez |
+| `root` | a pasta varrida, no formato de um item |
+| `entries` | os maiores itens dentro dela |
+| `issues.denied`, `issues.failed` | quantas vezes o acesso foi negado e quantas outras falhas houve |
+| `issues.vanished` | itens que sumiram durante a varredura |
+| `issues.details` | os primeiros 10 mil problemas, com `path`, `operation` (`list_dir` ou `read_item`), `kind` (`denied` ou `failed`) e `os_code` |
+
+Cada item tem:
+
+| Campo | Conteúdo |
+| --- | --- |
+| `name` | nome; na raiz, o caminho completo |
+| `name_bytes` | bytes do nome, só quando ele não é UTF-8 válido |
+| `kind` | `file`, `dir`, `link` ou `other` |
+| `disk_bytes`, `logical_bytes` | espaço no disco e tamanho do conteúdo |
+| `modified` | segundos desde 1970, ou `null`; em pastas, a data mais recente do conteúdo |
+| `shared` | o tamanho foi contado em outro nome do mesmo arquivo |
+| `complete` | o item e tudo dentro dele foram lidos |
+| `files`, `dirs` | só em pastas, a contagem em todos os níveis |
+
+## Decisões
+
+- **`clap` para as opções.** Traz ajuda, mensagens de erro e conferência dos valores.
+- **`serde_json` para o JSON.** Cuida dos caracteres que precisam de escape.
+- **Caracteres de controle nunca vão para o terminal.** Um nome de arquivo pode conter comandos que mudam a tela, então eles aparecem como texto.
+
+## Como testar
+
+```
+cargo test -p hectare-cli
+```

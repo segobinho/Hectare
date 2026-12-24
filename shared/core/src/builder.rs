@@ -98,6 +98,8 @@ pub struct TreeBuilder {
     limits: Limits,
     /// Reaproveitado entre lotes, para conferir números repetidos.
     new_dirs: Vec<DirId>,
+    /// Pasta entregue em partes que ainda não terminou.
+    open: Option<DirId>,
 }
 
 impl TreeBuilder {
@@ -135,6 +137,7 @@ impl TreeBuilder {
             ids: DirIds::new(used, limits.items),
             limits,
             new_dirs: Vec::new(),
+            open: None,
         }
     }
 
@@ -154,15 +157,16 @@ impl TreeBuilder {
         self.ids.clone()
     }
 
-    /// Acrescenta o conteúdo de uma pasta.
+    /// Acrescenta o conteúdo de uma pasta, ou uma parte dele.
     ///
     /// # Errors
     ///
     /// Recusa lote de pasta desconhecida ou já lida, número de pasta repetido
-    /// ou de outra construção, e árvore acima dos limites. Nesses casos, nada
-    /// muda.
+    /// ou de outra construção, lote de outra pasta entre as partes de uma, e
+    /// árvore acima dos limites. Nesses casos, nada muda.
     pub fn add(&mut self, batch: &Batch) -> Result<(), TreeError> {
-        let parent = self.unread_dir(batch.dir)?;
+        let continuing = self.open == Some(batch.dir);
+        let parent = self.waiting_dir(batch.dir)?;
         let (first, count) = self.room_for(batch.items.len())?;
         let name_offset = self
             .store
@@ -181,9 +185,19 @@ impl TreeBuilder {
         for (id, (name, item)) in (first..).map(NodeId).zip(&batch.items) {
             self.push(id, parent, name_offset + name, item);
         }
-        self.store.dirs[batch.dir.index()].set_children(first, count);
-        let flags = &mut self.store.node_mut(parent).flags;
-        flags.set(Flags::PARTIAL, batch.incomplete);
+        let info = &mut self.store.dirs[batch.dir.index()];
+        let flags = &mut self.store.nodes[parent.index()].flags;
+        if continuing {
+            info.extend_children(count);
+            flags.set(
+                Flags::PARTIAL,
+                batch.incomplete || flags.has(Flags::PARTIAL),
+            );
+        } else {
+            info.set_children(first, count);
+            flags.set(Flags::PARTIAL, batch.incomplete);
+        }
+        self.open = batch.continues.then_some(batch.dir);
         Ok(())
     }
 
@@ -222,23 +236,32 @@ impl TreeBuilder {
 
     /// Calcula os totais e entrega a árvore pronta para consulta.
     ///
-    /// Pastas que não receberam lote ficam marcadas como não lidas.
+    /// Pastas que não receberam lote, ou que não receberam a última parte,
+    /// ficam marcadas como não lidas por completo.
     ///
     /// # Errors
     ///
     /// Falha se a soma dos tamanhos não couber em 64 bits.
     pub fn finish(mut self) -> Result<Tree, TreeError> {
+        if let Some(node) = self.open.and_then(|dir| self.store.dir(dir).node()) {
+            let flags = &mut self.store.node_mut(node).flags;
+            flags.set(Flags::PARTIAL, true);
+        }
         hardlinks::elect(&mut self.store);
         aggregate::aggregate(&mut self.store)?;
         self.store.shrink();
         Ok(Tree::new(self.store))
     }
 
-    fn unread_dir(&self, dir: DirId) -> Result<NodeId, TreeError> {
+    /// Item da pasta, se ela estiver à espera de um lote.
+    fn waiting_dir(&self, dir: DirId) -> Result<NodeId, TreeError> {
+        if self.open.is_some_and(|open| open != dir) {
+            return Err(TreeError::AnotherDirOpen);
+        }
         let info = self.store.dirs.get(dir.index());
         let info = info.ok_or(TreeError::UnknownDir)?;
         let node = info.node().ok_or(TreeError::UnknownDir)?;
-        if info.is_read() {
+        if info.is_read() && self.open.is_none() {
             return Err(TreeError::DirAlreadyRead);
         }
         Ok(node)
@@ -318,6 +341,8 @@ impl TreeBuilder {
                 self.discard(child);
             }
             self.store.dirs[dir.index()] = DirInfo::VACANT;
+            // Quem descarta uma pasta pela metade não espera o resto dela.
+            self.open = self.open.filter(|&open| open != dir);
         }
     }
 

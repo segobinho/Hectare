@@ -71,6 +71,10 @@ impl NameArena {
         self.bytes.shrink_to_fit();
     }
 
+    pub(crate) fn len(&self) -> usize {
+        self.bytes.len()
+    }
+
     pub(crate) fn memory(&self) -> usize {
         self.bytes.capacity()
     }

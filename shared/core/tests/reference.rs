@@ -7,9 +7,10 @@
 
 mod common;
 
-use common::{build, check_rules, deliver, expected, totals};
+use common::{build, deliver};
 use hectare_core::{NodeId, Tree, TreeError};
 use hectare_testkit::{
+    compare::{check_rules, expected, totals},
     generator::{Change, Random, changes, model},
     reference::{Content, Model, Path},
 };

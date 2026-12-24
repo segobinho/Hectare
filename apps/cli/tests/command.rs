@@ -1,0 +1,124 @@
+//! Usa o comando como uma pessoa usaria.
+
+#![allow(
+    clippy::unwrap_used,
+    reason = "o Clippy só reconhece como teste as funções com `#[test]`"
+)]
+
+use serde_json::Value;
+use std::{fs, path::Path, process::Command};
+use tempfile::TempDir;
+
+/// Código de saída, saída normal e saída de erros.
+fn hectare(args: &[&str], path: Option<&Path>) -> (i32, String, String) {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_hectare"));
+    let output = command.args(args).args(path).output().unwrap();
+    let text = |bytes| String::from_utf8(bytes).unwrap();
+    (
+        output.status.code().unwrap(),
+        text(output.stdout),
+        text(output.stderr),
+    )
+}
+
+fn sample() -> TempDir {
+    let root = TempDir::new().unwrap();
+    fs::create_dir(root.path().join("grande")).unwrap();
+    fs::write(root.path().join("grande/a.bin"), vec![1; 100_000]).unwrap();
+    fs::write(root.path().join("medio.txt"), vec![1; 20_000]).unwrap();
+    fs::write(root.path().join("pequeno.txt"), "x").unwrap();
+    root
+}
+
+#[test]
+fn text_lists_the_largest_first() {
+    let root = sample();
+    let (code, output, errors) = hectare(&["scan"], Some(root.path()));
+    assert_eq!((code, errors.as_str()), (0, ""));
+    let position = |name| output.find(name).unwrap();
+    assert!(position("grande") < position("medio.txt"), "{output}");
+    assert!(position("medio.txt") < position("pequeno.txt"), "{output}");
+    assert!(output.contains("3 arquivos, 1 pastas"), "{output}");
+    assert_eq!(output.contains("estimado"), cfg!(windows));
+}
+
+#[test]
+fn top_limits_the_list() {
+    let root = sample();
+    let (_, output, _) = hectare(&["scan", "--top", "1"], Some(root.path()));
+    assert!(output.contains("grande") && !output.contains("medio.txt"));
+    assert!(output.contains("e mais 2"), "{output}");
+}
+
+#[test]
+fn json_has_the_documented_fields() {
+    let root = sample();
+    let args = ["scan", "--json", "--threads", "2", "--top", "2"];
+    let (code, output, _) = hectare(&args, Some(root.path()));
+    let report: Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(code, 0);
+    assert_eq!(report["format"], 1);
+    assert_eq!(report["root"]["logical_bytes"], 120_001);
+    assert_eq!(report["root"]["files"], 3);
+    assert_eq!(report["root"]["complete"], true);
+    assert_eq!(report["estimated"]["disk"], cfg!(windows));
+    assert_eq!(report["issues"]["denied"], 0);
+    let entries = report["entries"].as_array().unwrap();
+    assert_eq!(entries.len(), 2);
+    assert_eq!(entries[0]["name"], "grande");
+    assert_eq!(entries[0]["kind"], "dir");
+    assert_eq!(entries[1]["kind"], "file");
+    assert!(entries[1]["modified"].as_i64().unwrap() > 1_700_000_000);
+    assert!(entries[1].get("files").is_none());
+}
+
+#[test]
+fn errors_use_their_own_exit_codes() {
+    let root = sample();
+    let (code, output, errors) = hectare(&["scan"], Some(&root.path().join("nada")));
+    assert_eq!((code, output.as_str()), (1, ""));
+    assert!(
+        errors.starts_with("erro: não foi possível abrir"),
+        "{errors}"
+    );
+
+    let (code, _, errors) = hectare(&["scan"], Some(&root.path().join("medio.txt")));
+    assert_eq!(code, 1);
+    assert!(errors.contains("não é uma pasta"), "{errors}");
+
+    for args in [
+        &["scan"][..],
+        &["scan", "--threads", "0", "."],
+        &["outro"],
+        &[],
+    ] {
+        assert_eq!(hectare(args, None).0, 2, "{args:?}");
+    }
+}
+
+#[test]
+#[cfg(unix)]
+fn unread_folders_and_strange_names_are_reported() {
+    use std::os::unix::{ffi::OsStringExt, fs::PermissionsExt};
+    let root = sample();
+    let denied = root.path().join("grande");
+    let name = std::ffi::OsString::from_vec(b"\xFF\x1b".into());
+    fs::write(root.path().join(name), vec![1; 200_000]).unwrap();
+    let mode = |mode| fs::set_permissions(&denied, fs::Permissions::from_mode(mode)).unwrap();
+    mode(0o000);
+    let (code, text, _) = hectare(&["scan"], Some(root.path()));
+    let (_, json, _) = hectare(&["scan", "--json"], Some(root.path()));
+    mode(0o755);
+    assert_eq!(code, 3);
+    assert!(text.contains("grande/ (incompleta)"), "{text}");
+    assert!(
+        text.contains("(acesso negado)") && !text.contains('\x1b'),
+        "{text}"
+    );
+    let report: Value = serde_json::from_str(&json).unwrap();
+    assert_eq!(
+        report["entries"][0]["name_bytes"],
+        serde_json::json!([255, 27])
+    );
+    assert_eq!(report["issues"]["details"][0]["kind"], "denied");
+}

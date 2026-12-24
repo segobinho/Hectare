@@ -1,0 +1,378 @@
+//! O trabalho de cada thread: ler pastas e dividir as subpastas.
+
+use crate::{
+    Control, Issues, Operation,
+    sys::{self, DirReader, Found, LeafKind},
+};
+use crossbeam_deque::{Injector, Steal, Stealer, Worker as Queue};
+use hectare_core::{Batch, ByteSize, DirId, DirIds, Item, TreeError};
+use std::{
+    ffi::{OsStr, OsString},
+    io,
+    ops::ControlFlow,
+    path::Path,
+    sync::{
+        Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError,
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+        mpsc::{self, Receiver, SyncSender},
+    },
+    time::Duration,
+};
+
+#[cfg(test)]
+mod tests;
+
+/// Tamanho a partir do qual uma pasta é entregue em partes.
+pub(crate) const PART_BYTES: usize = 128 << 10;
+
+/// Quanto uma thread sem trabalho dorme antes de procurar de novo. É só uma
+/// garantia: normalmente ela é acordada.
+const NAP: Duration = Duration::from_millis(5);
+
+/// O que as threads mandam para a dona da árvore.
+#[derive(Debug)]
+pub(crate) enum Message {
+    /// Uma pasta inteira.
+    Whole(Batch),
+    /// Uma pasta enorme, que chega em partes por um canal só dela.
+    Parts(Receiver<Batch>),
+}
+
+/// Uma pasta que falta ler. Guarda só o nome dela e divide o resto do caminho
+/// com as vizinhas.
+#[derive(Debug)]
+pub(crate) struct Job {
+    parent: Arc<Path>,
+    name: OsString,
+    dir: DirId,
+}
+
+impl Job {
+    fn path(&self) -> Arc<Path> {
+        if self.name.is_empty() {
+            return Arc::clone(&self.parent);
+        }
+        self.parent.join(&self.name).into()
+    }
+}
+
+/// O que todas as threads usam.
+#[derive(Debug)]
+pub(crate) struct Shared<'a> {
+    control: &'a Control,
+    ids: DirIds,
+    start: Injector<Job>,
+    stealers: Vec<Stealer<Job>>,
+    /// Pastas encontradas que ainda não terminaram de ser lidas.
+    unfinished: AtomicUsize,
+    aborted: AtomicBool,
+    /// Limite da árvore que uma das threads encontrou.
+    limit: OnceLock<TreeError>,
+    issues: Mutex<Issues>,
+    sleep: Mutex<()>,
+    wake: Condvar,
+}
+
+impl<'a> Shared<'a> {
+    /// Prepara `threads` filas, com a raiz à espera de quem chegar primeiro.
+    pub(crate) fn new(
+        control: &'a Control,
+        ids: DirIds,
+        root: &Path,
+        root_dir: DirId,
+        threads: usize,
+    ) -> (Self, Vec<Queue<Job>>) {
+        // A última pasta encontrada é a próxima lida. Isso mantém a fila curta.
+        let queues: Vec<_> = (0..threads).map(|_| Queue::new_lifo()).collect();
+        let start = Injector::new();
+        start.push(Job {
+            parent: root.into(),
+            name: OsString::new(),
+            dir: root_dir,
+        });
+        let shared = Self {
+            control,
+            ids,
+            start,
+            stealers: queues.iter().map(Queue::stealer).collect(),
+            unfinished: AtomicUsize::new(1),
+            aborted: AtomicBool::new(false),
+            limit: OnceLock::new(),
+            issues: Mutex::default(),
+            sleep: Mutex::default(),
+            wake: Condvar::new(),
+        };
+        (shared, queues)
+    }
+
+    /// Manda todas as threads pararem por causa de um erro.
+    pub(crate) fn abort(&self) {
+        self.aborted.store(true, Ordering::Relaxed);
+        self.wake.notify_all();
+    }
+
+    /// Para tudo por causa de um limite da árvore. Vale o primeiro.
+    fn stop_at(&self, limit: TreeError) {
+        _ = self.limit.set(limit);
+        self.abort();
+    }
+
+    /// Entrega os problemas, ou o limite que interrompeu a varredura.
+    pub(crate) fn into_result(self) -> Result<Issues, TreeError> {
+        if let Some(limit) = self.limit.into_inner() {
+            return Err(limit);
+        }
+        let issues = self.issues.into_inner();
+        Ok(issues.unwrap_or_else(PoisonError::into_inner))
+    }
+
+    fn must_stop(&self) -> bool {
+        self.aborted.load(Ordering::Relaxed) || self.control.is_cancelled()
+    }
+
+    /// Próxima pasta: da própria fila, da raiz ou de outra thread. Dorme se
+    /// não houver nenhuma e devolve `None` quando tudo terminou.
+    fn next(&self, queue: &Queue<Job>) -> Option<Job> {
+        loop {
+            if self.must_stop() {
+                return None;
+            }
+            if let Some(job) = queue.pop().or_else(|| self.steal(queue)) {
+                return Some(job);
+            }
+            let guard = lock(&self.sleep);
+            if self.unfinished.load(Ordering::Acquire) == 0 {
+                return None;
+            }
+            drop(self.wake.wait_timeout(guard, NAP));
+        }
+    }
+
+    fn steal(&self, queue: &Queue<Job>) -> Option<Job> {
+        loop {
+            let attempts = std::iter::once_with(|| self.start.steal()).chain(
+                self.stealers
+                    .iter()
+                    .map(|other| other.steal_batch_and_pop(queue)),
+            );
+            match attempts.collect::<Steal<Job>>() {
+                Steal::Success(job) => return Some(job),
+                Steal::Empty => return None,
+                Steal::Retry => {}
+            }
+        }
+    }
+
+    fn report(
+        &self,
+        dir: &Path,
+        name: Option<&OsStr>,
+        operation: Operation,
+        error: &io::Error,
+    ) -> bool {
+        let path = || {
+            let dir = sys::path::for_people(dir);
+            name.map_or(dir.clone(), |name| dir.join(name))
+        };
+        let real = lock(&self.issues).add(path, operation, error);
+        if real {
+            self.control.add_issue();
+        }
+        real
+    }
+}
+
+/// Avisa que uma pasta terminou, mesmo que a leitura dela entre em pânico.
+/// Sem isso, as outras threads esperariam para sempre.
+struct Finished<'a, 'b>(&'a Shared<'b>);
+
+impl Drop for Finished<'_, '_> {
+    fn drop(&mut self) {
+        if self.0.unfinished.fetch_sub(1, Ordering::AcqRel) == 1 {
+            self.0.wake.notify_all();
+        }
+    }
+}
+
+/// Lê pastas até não sobrar nenhuma, até o cancelamento ou até um erro.
+pub(crate) fn run(
+    reader: &impl DirReader,
+    shared: &Shared<'_>,
+    queue: &Queue<Job>,
+    sender: &SyncSender<Message>,
+) {
+    while let Some(job) = shared.next(queue) {
+        let _finished = Finished(shared);
+        let path = job.path();
+        shared.control.enter(&path);
+        let mut listing = Listing::new(shared, queue, sender, &path, job.dir);
+        if let Err(error) = reader.read(&path, &mut |found| listing.receive(found))
+            && shared.report(&path, None, Operation::ListDir, &error)
+        {
+            listing.batch.mark_incomplete();
+        }
+        // Se o canal fechou, a dona da árvore já mandou parar.
+        _ = listing.finish();
+    }
+}
+
+/// O canal foi fechado, porque a árvore recusou um lote.
+struct Closed;
+
+/// Uma pasta sendo lida.
+struct Listing<'a> {
+    shared: &'a Shared<'a>,
+    queue: &'a Queue<Job>,
+    sender: &'a SyncSender<Message>,
+    path: &'a Arc<Path>,
+    batch: Batch,
+    /// Subpastas do lote atual. Só são liberadas depois que ele é enviado,
+    /// para que a pasta-mãe chegue antes à árvore.
+    subdirs: Vec<Job>,
+    parts: Option<SyncSender<Batch>>,
+    dir: DirId,
+    items: u64,
+    disk: u64,
+}
+
+impl<'a> Listing<'a> {
+    fn new(
+        shared: &'a Shared<'a>,
+        queue: &'a Queue<Job>,
+        sender: &'a SyncSender<Message>,
+        path: &'a Arc<Path>,
+        dir: DirId,
+    ) -> Self {
+        Self {
+            shared,
+            queue,
+            sender,
+            path,
+            batch: Batch::new(dir),
+            subdirs: Vec::new(),
+            parts: None,
+            dir,
+            items: 0,
+            disk: 0,
+        }
+    }
+
+    fn receive(&mut self, found: Found<'_>) -> ControlFlow<()> {
+        if self.shared.must_stop() {
+            self.batch.mark_incomplete();
+            return ControlFlow::Break(());
+        }
+        match self.add(found) {
+            Ok(()) => {}
+            // Um nome que a árvore não aceita não impede ler os outros.
+            Err(TreeError::EmptyName | TreeError::NameTooLong(_)) => self.batch.mark_incomplete(),
+            Err(limit) => {
+                self.shared.stop_at(limit);
+                return ControlFlow::Break(());
+            }
+        }
+        if self.batch.bytes() >= PART_BYTES && self.send_part().is_err() {
+            return ControlFlow::Break(());
+        }
+        ControlFlow::Continue(())
+    }
+
+    fn add(&mut self, found: Found<'_>) -> Result<(), TreeError> {
+        match found {
+            Found::Dir { name } => {
+                let dir = self.shared.ids.next()?;
+                self.batch.push(name.as_encoded_bytes(), Item::dir(dir))?;
+                self.subdirs.push(Job {
+                    parent: Arc::clone(self.path),
+                    name: name.to_owned(),
+                    dir,
+                });
+                self.items += 1;
+            }
+            Found::Leaf {
+                name,
+                kind,
+                disk,
+                logical,
+                modified,
+                key,
+            } => {
+                let sizes = (ByteSize::new(disk), ByteSize::new(logical));
+                let item = match kind {
+                    LeafKind::File => Item::file(sizes.0, sizes.1),
+                    LeafKind::Link => Item::link(sizes.0, sizes.1),
+                    LeafKind::Other => Item::other(),
+                };
+                let item = item.with_modified(modified);
+                let item = key.map_or(item, |key| item.with_key(key));
+                self.batch.push(name.as_encoded_bytes(), item)?;
+                self.items += 1;
+                self.disk = self.disk.saturating_add(disk);
+            }
+            Found::Problem { name, error } => {
+                if self
+                    .shared
+                    .report(self.path, name, Operation::ReadItem, &error)
+                {
+                    self.batch.mark_incomplete();
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// Envia o que já foi lido e continua na mesma pasta.
+    fn send_part(&mut self) -> Result<(), Closed> {
+        let mut part = std::mem::replace(&mut self.batch, Batch::new(self.dir));
+        part.mark_continues();
+        let parts = match self.parts.take() {
+            Some(parts) => parts,
+            None => {
+                let (parts, receiver) = mpsc::sync_channel(1);
+                let message = Message::Parts(receiver);
+                self.sender.send(message).map_err(|_| Closed)?;
+                parts
+            }
+        };
+        parts.send(part).map_err(|_| Closed)?;
+        self.parts = Some(parts);
+        self.release();
+        Ok(())
+    }
+
+    /// Envia o fim da pasta.
+    fn finish(mut self) -> Result<(), Closed> {
+        let batch = std::mem::replace(&mut self.batch, Batch::new(self.dir));
+        match self.parts.take() {
+            Some(parts) => parts.send(batch).map_err(|_| Closed)?,
+            None => self
+                .sender
+                .send(Message::Whole(batch))
+                .map_err(|_| Closed)?,
+        }
+        self.release();
+        Ok(())
+    }
+
+    /// Libera as subpastas já enviadas e atualiza o progresso.
+    fn release(&mut self) {
+        let shared = self.shared;
+        shared.control.add_items(self.items, self.disk);
+        (self.items, self.disk) = (0, 0);
+        if self.subdirs.is_empty() {
+            return;
+        }
+        // Antes de entrar na fila, para que a conta nunca chegue a zero cedo.
+        shared
+            .unfinished
+            .fetch_add(self.subdirs.len(), Ordering::Relaxed);
+        for job in self.subdirs.drain(..) {
+            self.queue.push(job);
+        }
+        shared.wake.notify_all();
+    }
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}

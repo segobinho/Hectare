@@ -209,3 +209,69 @@ fn threads_never_receive_the_same_folder_number() {
     all.sort_unstable();
     assert!(all.into_iter().eq((1..=4_000).map(DirId)));
 }
+
+/// Parte de uma pasta que continua no próximo lote.
+fn part(dir: DirId, items: &[(&str, Item)]) -> Batch {
+    let mut batch = batch(dir, items);
+    batch.mark_continues();
+    batch
+}
+
+#[test]
+fn a_folder_can_arrive_in_parts() {
+    let mut builder = TreeBuilder::new(b"/").unwrap();
+    let dir = builder.dir_ids().next().unwrap();
+    let first = part(DirId::ROOT, &[("a", file()), ("d", Item::dir(dir))]);
+    builder.add(&first).unwrap();
+    // Enquanto a raiz não termina, a subpasta espera.
+    let inside = batch(dir, &[("x", file())]);
+    assert_rejected(&mut builder, &inside, TreeError::AnotherDirOpen);
+    builder.add(&part(DirId::ROOT, &[])).unwrap();
+    let last = batch(DirId::ROOT, &[("b", file())]);
+    builder.add(&last).unwrap();
+    assert_rejected(&mut builder, &last, TreeError::DirAlreadyRead);
+    builder.add(&inside).unwrap();
+
+    let tree = builder.finish().unwrap();
+    let names: Vec<_> = tree
+        .children(tree.root().id())
+        .map(|entry| entry.name())
+        .collect();
+    assert_eq!(names, [b"a", b"d", b"b"]);
+    assert_eq!(tree.root().disk(), ByteSize::new(3));
+    assert_eq!(tree.root().completeness(), Completeness::Complete);
+}
+
+#[test]
+fn one_incomplete_part_makes_the_folder_partial() {
+    let mut builder = TreeBuilder::new(b"/").unwrap();
+    let mut first = part(DirId::ROOT, &[("a", file())]);
+    first.mark_incomplete();
+    builder.add(&first).unwrap();
+    builder.add(&batch(DirId::ROOT, &[("b", file())])).unwrap();
+    let tree = builder.finish().unwrap();
+    assert_eq!(tree.root().completeness(), Completeness::Partial);
+}
+
+#[test]
+fn a_folder_without_the_last_part_is_partial() {
+    let mut builder = TreeBuilder::new(b"/").unwrap();
+    builder.add(&part(DirId::ROOT, &[("a", file())])).unwrap();
+    let tree = builder.finish().unwrap();
+    assert_eq!(tree.root().completeness(), Completeness::Partial);
+    assert_eq!(tree.root().disk(), ONE);
+}
+
+#[test]
+fn discarding_an_unfinished_folder_stops_waiting_for_it() {
+    let mut builder = TreeBuilder::new(b"/").unwrap();
+    builder.add(&batch(DirId::ROOT, &[])).unwrap();
+    let mut builder = builder.finish().unwrap().edit();
+    let root = builder.reread(NodeId::ROOT).unwrap();
+    builder.add(&part(root, &[("a", file())])).unwrap();
+    let root = builder.reread(NodeId::ROOT).unwrap();
+    builder.add(&batch(root, &[("b", file())])).unwrap();
+    let tree = builder.finish().unwrap();
+    assert_eq!(tree.root().file_count(), 1);
+    assert_eq!(tree.root().completeness(), Completeness::Complete);
+}
