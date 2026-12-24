@@ -3,13 +3,16 @@
 use crate::{
     Control, Issues, ScanError,
     options::MAX_THREADS,
-    sys::DirReader,
+    sys::{DirReader, Size, os_string},
     worker::{self, Message, PART_BYTES, Shared},
 };
-use hectare_core::{Batch, Tree, TreeBuilder, TreeError};
+use hectare_core::{Batch, ByteSize, Tree, TreeBuilder, TreeError};
 use std::{
-    path::Path,
-    sync::mpsc::{self, Receiver},
+    path::{MAIN_SEPARATOR, Path},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        mpsc::{self, Receiver},
+    },
     thread,
 };
 
@@ -63,7 +66,60 @@ pub(crate) fn walk(
     });
     received?;
     let issues = shared.into_result()?;
+    correct_shared_files(reader, &mut builder, threads, control);
     Ok((builder.finish()?, issues))
+}
+
+/// Um arquivo com o tamanho atual, ou `None` se ele não pôde ser aberto.
+type Corrected = (usize, Option<Size>);
+
+/// Pergunta o tamanho de cada arquivo com vários nomes, se a lista das pastas
+/// não for confiável. Quem não puder ser aberto fica com o valor da lista.
+fn correct_shared_files(
+    reader: &impl DirReader,
+    builder: &mut TreeBuilder,
+    threads: usize,
+    control: &Control,
+) {
+    let files = builder.shared_files();
+    let next = AtomicUsize::new(0);
+    let shared = &*builder;
+    let work = || {
+        let mut corrected: Vec<Corrected> = Vec::new();
+        while !control.is_cancelled() {
+            let index = next.fetch_add(1, Ordering::Relaxed);
+            let Some(file) = files.get(index) else { break };
+            // O caminho da raiz não precisa ser o que foi aberto, porque
+            // `for_system` chega ao mesmo.
+            let path = os_string(&shared.path_of(file, MAIN_SEPARATOR as u8));
+            let path = crate::sys::path::for_system(Path::new(&path));
+            let Some(size) = reader.exact_size(&path) else {
+                break;
+            };
+            corrected.push((index, size.ok()));
+        }
+        corrected
+    };
+    let corrected: Vec<Corrected> = thread::scope(|scope| {
+        // Esta thread também trabalha, então a falta das outras só atrasa.
+        let extra = (1..threads.min(files.len()))
+            .filter_map(|_| thread::Builder::new().spawn_scoped(scope, work).ok())
+            .collect::<Vec<_>>();
+        let mut corrected = work();
+        for thread in extra {
+            match thread.join() {
+                Ok(more) => corrected.extend(more),
+                Err(panic) => std::panic::resume_unwind(panic),
+            }
+        }
+        corrected
+    });
+    for (index, size) in corrected {
+        if let Some(size) = size {
+            let (disk, logical) = (ByteSize::new(size.disk), ByteSize::new(size.logical));
+            builder.resize(&files[index], disk, logical);
+        }
+    }
 }
 
 /// Recebe tudo até as threads terminarem. Em caso de erro, fecha o canal, e

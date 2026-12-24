@@ -2,12 +2,12 @@
 
 use crate::{
     Control, Issues, Operation,
-    sys::{self, DirReader, Found, LeafKind},
+    sys::{self, DirReader, Found, LeafKind, Links},
 };
 use crossbeam_deque::{Injector, Steal, Stealer, Worker as Queue};
 use hectare_core::{Batch, ByteSize, DirId, DirIds, Item, TreeError};
 use std::{
-    ffi::{OsStr, OsString},
+    ffi::OsString,
     io,
     ops::ControlFlow,
     path::Path,
@@ -166,13 +166,13 @@ impl<'a> Shared<'a> {
     fn report(
         &self,
         dir: &Path,
-        name: Option<&OsStr>,
+        name: Option<&[u8]>,
         operation: Operation,
         error: &io::Error,
     ) -> bool {
         let path = || {
             let dir = sys::path::for_people(dir);
-            name.map_or(dir.clone(), |name| dir.join(name))
+            name.map_or(dir.clone(), |name| dir.join(sys::os_string(name)))
         };
         let real = lock(&self.issues).add(path, operation, error);
         if real {
@@ -195,18 +195,19 @@ impl Drop for Finished<'_, '_> {
 }
 
 /// Lê pastas até não sobrar nenhuma, até o cancelamento ou até um erro.
-pub(crate) fn run(
-    reader: &impl DirReader,
+pub(crate) fn run<R: DirReader>(
+    reader: &R,
     shared: &Shared<'_>,
     queue: &Queue<Job>,
     sender: &SyncSender<Message>,
 ) {
+    let mut buffer = R::Buffer::default();
     while let Some(job) = shared.next(queue) {
         let _finished = Finished(shared);
         let path = job.path();
         shared.control.enter(&path);
         let mut listing = Listing::new(shared, queue, sender, &path, job.dir);
-        if let Err(error) = reader.read(&path, &mut |found| listing.receive(found))
+        if let Err(error) = reader.read(&path, &mut buffer, &mut |found| listing.receive(found))
             && shared.report(&path, None, Operation::ListDir, &error)
         {
             listing.batch.mark_incomplete();
@@ -281,33 +282,35 @@ impl<'a> Listing<'a> {
         match found {
             Found::Dir { name } => {
                 let dir = self.shared.ids.next()?;
-                self.batch.push(name.as_encoded_bytes(), Item::dir(dir))?;
+                self.batch.push(name, Item::dir(dir))?;
                 self.subdirs.push(Job {
                     parent: Arc::clone(self.path),
-                    name: name.to_owned(),
+                    name: sys::os_string(name),
                     dir,
                 });
                 self.items += 1;
             }
-            Found::Leaf {
-                name,
-                kind,
-                disk,
-                logical,
-                modified,
-                key,
-            } => {
-                let sizes = (ByteSize::new(disk), ByteSize::new(logical));
-                let item = match kind {
+            Found::Leaf { name, leaf } => {
+                let sizes = (
+                    ByteSize::new(leaf.size.disk),
+                    ByteSize::new(leaf.size.logical),
+                );
+                let item = match leaf.kind {
                     LeafKind::File => Item::file(sizes.0, sizes.1),
                     LeafKind::Link => Item::link(sizes.0, sizes.1),
                     LeafKind::Other => Item::other(),
                 };
-                let item = item.with_modified(modified);
-                let item = key.map_or(item, |key| item.with_key(key));
-                self.batch.push(name.as_encoded_bytes(), item)?;
+                let item = item
+                    .with_modified(leaf.modified)
+                    .with_attributes(leaf.attributes);
+                let item = match leaf.links {
+                    Links::Single => item,
+                    Links::Shared(key) => item.with_key(key),
+                    Links::Unsure(key) => item.with_unsure_key(key),
+                };
+                self.batch.push(name, item)?;
                 self.items += 1;
-                self.disk = self.disk.saturating_add(disk);
+                self.disk = self.disk.saturating_add(leaf.size.disk);
             }
             Found::Problem { name, error } => {
                 if self

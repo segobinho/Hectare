@@ -3,17 +3,21 @@
 use crate::{
     ext::ExtTable,
     hardlinks::HardLink,
-    names::NameArena,
+    identity::Identities,
+    names::NamePages,
     node::{DirId, DirInfo, Node, NodeId},
+    pages::Pages,
 };
 
 #[derive(Clone, Debug)]
 pub(crate) struct Store {
-    pub(crate) nodes: Vec<Node>,
-    pub(crate) dirs: Vec<DirInfo>,
-    pub(crate) names: NameArena,
+    pub(crate) nodes: Pages<Node>,
+    pub(crate) dirs: Pages<DirInfo>,
+    pub(crate) names: NamePages,
     pub(crate) exts: ExtTable,
     pub(crate) links: Vec<HardLink>,
+    /// Vazio na árvore pronta.
+    pub(crate) identities: Identities,
     /// Quantas posições de `nodes` estão vazias.
     pub(crate) removed: usize,
 }
@@ -40,16 +44,35 @@ impl Store {
         &self.dirs[id.index()]
     }
 
+    /// Caminho completo de um item, com `separator` entre as pastas.
+    pub(crate) fn path(&self, id: NodeId, separator: u8) -> Vec<u8> {
+        let mut names = Vec::new();
+        let mut current = id;
+        while current != NodeId::ROOT {
+            names.push(self.name(current));
+            current = self.node(current).parent;
+        }
+        let mut path = self.name(NodeId::ROOT).to_vec();
+        for name in names.into_iter().rev() {
+            // A raiz pode já terminar com o separador, como em "C:\".
+            if path.last() != Some(&separator) {
+                path.push(separator);
+            }
+            path.extend_from_slice(name);
+        }
+        path
+    }
+
     pub(crate) fn shrink(&mut self) {
-        self.nodes.shrink_to_fit();
-        self.dirs.shrink_to_fit();
+        self.nodes.shrink();
+        self.dirs.shrink();
         self.names.shrink();
         self.links.shrink_to_fit();
     }
 
     pub(crate) fn memory(&self) -> usize {
-        self.nodes.capacity() * size_of::<Node>()
-            + self.dirs.capacity() * size_of::<DirInfo>()
+        self.nodes.memory()
+            + self.dirs.memory()
             + self.links.capacity() * size_of::<HardLink>()
             + self.names.memory()
             + self.exts.memory()

@@ -358,8 +358,10 @@ dependencies = [
  "crossbeam-deque",
  "hectare-core",
  "hectare-testkit",
+ "rustix",
  "tempfile",
  "thiserror",
+ "windows-sys",
 ]
 
 [[package]]

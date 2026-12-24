@@ -20,14 +20,17 @@ hectare-core = { path = "shared/core" }
 hectare-scan = { path = "features/scan/engine" }
 hectare-testkit = { path = "shared/testkit" }
 proptest = { version = "1.12", default-features = false, features = ["std"] }
+rustix = { version = "1.1", default-features = false, features = ["std"] }
 serde_json = "1.0"
 tempfile = "3.27"
 thiserror = "2.0"
+windows-sys = "0.61"
 
 [workspace.lints.rust]
 missing_docs = "warn"
 rust_2018_idioms = { level = "warn", priority = -1 }
-unsafe_code = "forbid"
+# Só `features/scan/engine/src/sys/windows/calls.rs` abre exceção.
+unsafe_code = "deny"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }

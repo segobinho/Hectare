@@ -1,8 +1,8 @@
 //! Leitura com a biblioteca padrão, para qualquer sistema.
 
-use super::{DirReader, Found, LeafKind, Visit};
+use super::{DirReader, Found, Leaf, LeafKind, Links, Size, Visit};
 use crate::Estimates;
-use hectare_core::{FileKey, Timestamp};
+use hectare_core::{Attributes, Timestamp};
 use std::{
     fs::{self, DirEntry, Metadata},
     io,
@@ -18,11 +18,6 @@ pub(crate) struct PortableReader {
 }
 
 impl PortableReader {
-    pub(crate) const ESTIMATES: Estimates = Estimates {
-        disk: !cfg!(unix),
-        hard_links: !cfg!(unix),
-    };
-
     pub(crate) fn new(root: &Metadata) -> Self {
         Self {
             volume: volume_of(root),
@@ -30,12 +25,13 @@ impl PortableReader {
     }
 
     fn visit(&self, entry: &DirEntry, visit: &mut Visit<'_>) -> ControlFlow<()> {
-        let name = &entry.file_name();
+        let name = entry.file_name();
+        let name = name.as_encoded_bytes();
         // Não segue links: descreve o próprio item.
         let metadata = match entry.metadata() {
             Ok(metadata) => metadata,
             Err(error) => {
-                let name = Some(name.as_os_str());
+                let name = Some(name);
                 return visit(Found::Problem { name, error });
             }
         };
@@ -52,19 +48,25 @@ impl PortableReader {
         } else {
             (LeafKind::Other, false)
         };
-        visit(Found::Leaf {
-            name,
+        let size = Size {
+            disk: disk_size(&metadata),
+            logical: metadata.len(),
+        };
+        let leaf = Leaf {
             kind,
-            disk: if sized { disk_size(&metadata) } else { 0 },
-            logical: if sized { metadata.len() } else { 0 },
+            size: if sized { size } else { Size::default() },
             modified: modified(&metadata),
-            key: file_key(&metadata),
-        })
+            links: links(&metadata),
+            attributes: Attributes::default(),
+        };
+        visit(Found::Leaf { name, leaf })
     }
 }
 
 impl DirReader for PortableReader {
-    fn read(&self, dir: &Path, visit: &mut Visit<'_>) -> io::Result<()> {
+    type Buffer = ();
+
+    fn read(&self, dir: &Path, _: &mut (), visit: &mut Visit<'_>) -> io::Result<()> {
         for entry in fs::read_dir(dir)? {
             let next = match entry {
                 Ok(entry) => self.visit(&entry, visit),
@@ -75,6 +77,13 @@ impl DirReader for PortableReader {
             }
         }
         Ok(())
+    }
+
+    fn estimates(&self) -> Estimates {
+        Estimates {
+            disk: !cfg!(unix),
+            hard_links: !cfg!(unix),
+        }
     }
 }
 
@@ -109,13 +118,16 @@ fn disk_size(metadata: &Metadata) -> u64 {
 
 /// Só arquivos com mais de um nome precisam de identidade.
 #[cfg(unix)]
-fn file_key(metadata: &Metadata) -> Option<FileKey> {
+fn links(metadata: &Metadata) -> Links {
     use std::os::unix::fs::MetadataExt;
-    (metadata.nlink() > 1 && !metadata.is_dir())
-        .then(|| FileKey((u128::from(metadata.dev()) << 64) | u128::from(metadata.ino())))
+    if metadata.nlink() < 2 || metadata.is_dir() {
+        return Links::Single;
+    }
+    // A varredura não sai do volume, então o número do arquivo basta.
+    Links::Shared(hectare_core::FileKey(metadata.ino().into()))
 }
 
 #[cfg(not(unix))]
-fn file_key(_: &Metadata) -> Option<FileKey> {
-    None
+fn links(_: &Metadata) -> Links {
+    Links::Single
 }

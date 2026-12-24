@@ -39,7 +39,7 @@ fn text_lists_the_largest_first() {
     assert!(position("grande") < position("medio.txt"), "{output}");
     assert!(position("medio.txt") < position("pequeno.txt"), "{output}");
     assert!(output.contains("3 arquivos, 1 pastas"), "{output}");
-    assert_eq!(output.contains("estimado"), cfg!(windows));
+    assert!(!output.contains("estimado"), "{output}");
 }
 
 #[test]
@@ -61,7 +61,7 @@ fn json_has_the_documented_fields() {
     assert_eq!(report["root"]["logical_bytes"], 120_001);
     assert_eq!(report["root"]["files"], 3);
     assert_eq!(report["root"]["complete"], true);
-    assert_eq!(report["estimated"]["disk"], cfg!(windows));
+    assert_eq!(report["estimated"]["disk"], false);
     assert_eq!(report["issues"]["denied"], 0);
     let entries = report["entries"].as_array().unwrap();
     assert_eq!(entries.len(), 2);
@@ -70,6 +70,24 @@ fn json_has_the_documented_fields() {
     assert_eq!(entries[1]["kind"], "file");
     assert!(entries[1]["modified"].as_i64().unwrap() > 1_700_000_000);
     assert!(entries[1].get("files").is_none());
+    assert_eq!(entries[1]["online_only"], false);
+    assert_eq!(entries[1]["compressed"], false);
+}
+
+#[test]
+fn volumes_are_listed() {
+    let (code, output, errors) = hectare(&["volumes", "--json"], None);
+    assert_eq!((code, errors.as_str()), (0, ""));
+    let report: Value = serde_json::from_str(&output).unwrap();
+    let volumes = report["volumes"].as_array().unwrap();
+    assert!(!volumes.is_empty());
+    for volume in volumes {
+        let size = |field: &str| volume[field].as_u64().unwrap();
+        assert!(size("total_bytes") >= size("free_bytes"), "{volume}");
+    }
+    let (code, output, _) = hectare(&["volumes"], None);
+    assert_eq!(code, 0);
+    assert_eq!(output.lines().count(), volumes.len(), "{output}");
 }
 
 #[test]

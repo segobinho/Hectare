@@ -341,7 +341,7 @@ Todas as fatias seguem o modelo de `scan/`, com `README.md`, `docs/` e testes, m
 
 ## Modelo de dados
 
-A árvore inteira fica em poucos vetores contínuos, com índices de 32 bits no lugar de ponteiros. Isso reduz a memória, evita uma alocação por arquivo e deixa a soma dos tamanhos muito rápida.
+A árvore inteira fica em poucos vetores, divididos em blocos de 65.536 itens, com índices de 32 bits no lugar de ponteiros. Isso reduz a memória, evita uma alocação por arquivo e deixa a soma dos tamanhos muito rápida. Os blocos permitem crescer sem copiar o que já foi guardado.
 
 | Estrutura | Conteúdo | Tamanho |
 | --- | --- | --- |
@@ -381,12 +381,11 @@ Funciona em qualquer sistema de arquivos, sem privilégio especial.
 
 | Sistema | Chamadas usadas | Por quê |
 | --- | --- | --- |
-| Windows | `GetFileInformationByHandleEx` com `FileIdBothDirectoryInfo` e buffer de 64 KiB | uma chamada traz centenas de entradas, já com os dois tamanhos e o identificador do arquivo |
-| Windows, ReFS e Dev Drive | `FileIdExtdDirectoryInfo` | esses volumes usam identificador de 128 bits |
+| Windows | `GetFileInformationByHandleEx` com `FileIdExtdDirectoryInfo` e buffer de 64 KiB | uma chamada traz centenas de entradas, já com os dois tamanhos e o identificador do arquivo, também em ReFS; `FileIdBothDirectoryInfo` busca o nome curto de cada item e foi dez vezes mais lenta |
 | Linux | `openat`, `getdents64` e `statx` por meio de `rustix` | evita remontar o caminho completo e pede só os campos necessários |
 | macOS (depois da versão 1) | `getattrlistbulk` | traz atributos em lote, como no Windows; até lá usa a leitura portátil |
 
-**Número de threads.** Em HD, 1 ou 2, porque leituras espalhadas movem a cabeça do disco. Em SSD, a varredura começa com uma thread por núcleo e pode chegar a quatro por núcleo, com máximo de 32, enquanto a velocidade aumentar. Nas medições sem cache, 16 threads em 4 núcleos cortaram um terço do tempo. A Etapa 3 define a regra final com base em testes.
+**Número de threads.** Duas por núcleo, com máximo de 32, em qualquer disco. A ideia inicial era usar 1 ou 2 em HD, mas nas medições da Etapa 3 ele não ficou mais lento com 12 threads, e com os dados já na memória ficou mais de quatro vezes mais rápido. No Linux, com 4 núcleos e sem cache, passar de 4 para 8 threads cortou 28% do tempo.
 
 ### Motor MFT: leitura direta do NTFS
 
@@ -723,15 +722,15 @@ A etapa tem duas partes. A parte B só começa depois que você aprovar a parte 
 1. **Objetivo.** Chegar à velocidade dos melhores projetos abertos sem usar a MFT.
 2. **Justificativa técnica.** Este motor atende ReFS, exFAT, Linux, macOS e quem não é administrador. Também é o plano B da MFT.
 3. **Funcionalidades.** Lista de volumes, tamanho em disco exato e links físicos no Windows, detecção de HD e SSD, ajuste do número de threads, atributos de nuvem e compactação.
-4. **Arquivos, módulos e crates.** `hectare-scan`: `sys/windows/{dir,volume,attributes}.rs`, `sys/linux/{dir,volume}.rs`, `threads.rs`. Medidor de tempo e memória em `hectare-testkit`.
+4. **Arquivos, módulos e crates.** `hectare-scan`: `sys/windows/{calls,dir,entry,volume}.rs`, `sys/linux/{dir,volume}.rs`, `sys/wtf8.rs` e `volume.rs`. `hectare-core`: `pages.rs` e `identity.rs`. Medidor de tempo e memória em `hectare-testkit`.
 5. **Dependências.** `rustix` no Linux e `windows-sys` no Windows.
 6. **Estratégia de implementação.** Um sistema por vez, cada um comparado com a versão portátil. Depois medir, achar o gargalo com um perfil de execução e só então otimizar.
 7. **Decisões arquiteturais.** `unsafe` só em `sys/`, atrás de funções seguras. Nomes passam do buffer do sistema para o lote sem alocação por item.
-8. **Testes.** Os mesmos da Etapa 2 nos novos leitores, fuzzing dos buffers de pasta do Windows e do Linux, comparação entre leitores no mesmo volume e estresse com 10 milhões de itens.
+8. **Testes.** Os mesmos da Etapa 2 nos novos leitores, bytes aleatórios no buffer de pasta do Windows, comparação entre leitores no mesmo volume e estresse com 10 milhões de itens em um disco simulado. O `cargo-fuzz` começa na Etapa 4.
 9. **Critérios de aceitação.** Mesmo resultado da versão portátil em todos os casos. No Windows, o tamanho em disco confere com o do Explorer em arquivos comuns, compactados e esparsos.
 10. **Desempenho.** Até 10% mais lenta que o dua com as mesmas threads. Pico de memória de até 1,3 vez a árvore, mais 32 MB. De 1 para 10 milhões de itens, custo no máximo 12 vezes maior.
-11. **Riscos e dificuldades.** A quantidade ideal de threads varia por disco. Se o ajuste automático for instável, o plano B é um valor fixo por tipo de disco.
-12. **Definição de concluída.** Lista comum, mais uma tabela de medições contra dua, gdu e SquirrelDisk no Linux e no Windows.
+11. **Riscos e dificuldades.** A quantidade ideal de threads varia por disco. O ajuste automático não trouxe ganho, então o número é fixo.
+12. **Definição de concluída.** Lista comum, mais uma tabela de medições contra dua e gdu no Windows e no Linux, e contra o `parallel-disk-usage`, o motor do SquirrelDisk, no Linux.
 
 ## Etapa 4: leitor de NTFS
 

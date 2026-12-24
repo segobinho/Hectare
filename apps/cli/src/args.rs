@@ -15,6 +15,15 @@ pub(crate) struct Args {
 pub(crate) enum Command {
     /// Varre uma pasta e mostra os maiores itens dela.
     Scan(ScanArgs),
+    /// Lista os discos que podem ser varridos.
+    Volumes(VolumesArgs),
+}
+
+#[derive(Debug, clap::Args)]
+pub(crate) struct VolumesArgs {
+    /// Mostra o resultado em JSON.
+    #[arg(long)]
+    pub(crate) json: bool,
 }
 
 #[derive(Debug, clap::Args)]
@@ -25,7 +34,7 @@ pub(crate) struct ScanArgs {
     /// Mostra o resultado em JSON.
     #[arg(long)]
     pub(crate) json: bool,
-    /// Quantas threads leem o disco, até 32 [padrão: uma por núcleo].
+    /// Quantas threads leem o disco, até 32 [padrão: duas por núcleo].
     #[arg(long, value_name = "N")]
     pub(crate) threads: Option<NonZeroUsize>,
     /// Quantos itens mostrar.

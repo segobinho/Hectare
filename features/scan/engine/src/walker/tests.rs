@@ -2,13 +2,12 @@
 
 use super::walk;
 use crate::{
-    Control, Issues, ScanError,
-    sys::{DirReader, Found, LeafKind, Visit},
+    Control, Estimates, Issues, ScanError,
+    sys::{DirReader, Found, Leaf, LeafKind, Links, Size, Visit},
     worker::{Message, PART_BYTES, Shared, run},
 };
-use hectare_core::{ByteSize, Completeness, DirId, Tree, TreeBuilder};
+use hectare_core::{Attributes, ByteSize, Completeness, DirId, FileKey, Tree, TreeBuilder};
 use std::{
-    ffi::OsStr,
     io,
     ops::ControlFlow,
     path::Path,
@@ -23,28 +22,41 @@ use std::{
 /// Disco simulado por uma função que recebe a profundidade da pasta.
 struct Fake<F>(F);
 
-impl<F: Fn(usize, &mut Visit<'_>) -> io::Result<()> + Sync> DirReader for Fake<F> {
-    fn read(&self, dir: &Path, visit: &mut Visit<'_>) -> io::Result<()> {
+impl<F> DirReader for Fake<F>
+where
+    F: Fn(usize, &mut Visit<'_>) -> io::Result<()> + Sync,
+{
+    type Buffer = ();
+
+    fn read(&self, dir: &Path, _: &mut (), visit: &mut Visit<'_>) -> io::Result<()> {
         self.0(dir.components().count() - 1, visit)
+    }
+
+    fn estimates(&self) -> Estimates {
+        Estimates::default()
     }
 }
 
-fn file(name: &OsStr) -> Found<'_> {
-    Found::Leaf {
-        name,
+fn file(name: &[u8]) -> Found<'_> {
+    sized(name, 2, 1)
+}
+
+fn sized(name: &[u8], disk: u64, logical: u64) -> Found<'_> {
+    let leaf = Leaf {
         kind: LeafKind::File,
-        disk: 2,
-        logical: 1,
+        size: Size { disk, logical },
         modified: None,
-        key: None,
-    }
+        links: Links::Single,
+        attributes: Attributes::default(),
+    };
+    Found::Leaf { name, leaf }
 }
 
 /// Coloca `dirs` pastas e `files` arquivos.
 fn fill(dirs: usize, files: usize, visit: &mut Visit<'_>) {
     for index in 0..dirs + files {
         let name = format!("{index:07}");
-        let name = OsStr::new(&name);
+        let name = name.as_bytes();
         let found = if index < dirs {
             Found::Dir { name }
         } else {
@@ -153,7 +165,7 @@ fn cancelling_stops_inside_a_folder() {
             if seen.fetch_add(1, Relaxed) == 50_000 {
                 control.cancel();
             }
-            if visit(file(OsStr::new("a"))) == ControlFlow::Break(()) {
+            if visit(file(b"a")) == ControlFlow::Break(()) {
                 return Ok(());
             }
         }
@@ -172,7 +184,7 @@ fn failures_do_not_stop_the_scan() {
         }
         fill(2, 3, visit);
         for (name, kind) in [
-            (Some(OsStr::new("ruim")), io::ErrorKind::TimedOut),
+            (Some(&b"ruim"[..]), io::ErrorKind::TimedOut),
             (None, io::ErrorKind::NotFound),
         ] {
             let error = kind.into();
@@ -213,14 +225,7 @@ fn an_error_in_the_tree_ends_every_thread() {
     // A soma passa de 64 bits, e só a dona da árvore percebe.
     let reader = Fake(|_, visit: &mut Visit<'_>| {
         for name in ["a", "b"] {
-            _ = visit(Found::Leaf {
-                name: OsStr::new(name),
-                kind: LeafKind::File,
-                disk: u64::MAX,
-                logical: 0,
-                modified: None,
-                key: None,
-            });
+            _ = visit(sized(name.as_bytes(), u64::MAX, 0));
         }
         Ok(())
     });
@@ -243,4 +248,145 @@ fn a_closed_channel_ends_the_thread() {
     shared.abort();
     run(&reader, &shared, &queues[0], &sender);
     assert_eq!(control.progress().items, 0);
+}
+
+#[test]
+fn attributes_reach_the_tree() {
+    let reader = Fake(|_, visit: &mut Visit<'_>| {
+        for (name, online_only) in [("a", true), ("b", false)] {
+            let mut found = file(name.as_bytes());
+            if let Found::Leaf { leaf, .. } = &mut found {
+                leaf.attributes = Attributes {
+                    online_only,
+                    compressed: !online_only,
+                };
+            }
+            _ = visit(found);
+        }
+        Ok(())
+    });
+    let (tree, _) = start(&reader, 1, &Control::new()).unwrap();
+    for entry in tree.children(tree.root().id()) {
+        let attributes = entry.attributes();
+        let expected = (entry.name() == b"a", entry.name() == b"b");
+        assert_eq!((attributes.online_only, attributes.compressed), expected);
+    }
+}
+
+/// Tamanho que um arquivo com vários nomes tem de verdade no disco simulado.
+const EXACT: Size = Size {
+    disk: 4096,
+    logical: 4000,
+};
+
+/// Disco em que a lista mostra um tamanho antigo para arquivos com vários
+/// nomes, como acontece no Windows.
+struct Stale<'a> {
+    opened: AtomicUsize,
+    /// Cancela depois desta quantidade de arquivos abertos.
+    cancel: Option<(usize, &'a Control)>,
+    fails: bool,
+}
+
+impl DirReader for Stale<'_> {
+    type Buffer = ();
+
+    /// Cem pastas, cada uma com um nome dos mesmos cinquenta arquivos.
+    fn read(&self, dir: &Path, _: &mut (), visit: &mut Visit<'_>) -> io::Result<()> {
+        if dir.components().count() == 1 {
+            fill(100, 0, visit);
+            return Ok(());
+        }
+        for id in 1..=50 {
+            let name = format!("arquivo {id}");
+            let mut found = file(name.as_bytes());
+            if let Found::Leaf { leaf, .. } = &mut found {
+                leaf.links = Links::Unsure(FileKey(id));
+            }
+            _ = visit(found);
+        }
+        fill(0, 10, visit);
+        Ok(())
+    }
+
+    fn exact_size(&self, path: &Path) -> Option<io::Result<Size>> {
+        assert!(path.to_string_lossy().contains("arquivo"), "{path:?}");
+        let opened = self.opened.fetch_add(1, Relaxed) + 1;
+        if let Some((limit, control)) = self.cancel
+            && opened == limit
+        {
+            control.cancel();
+        }
+        Some(if self.fails {
+            Err(io::ErrorKind::PermissionDenied.into())
+        } else {
+            Ok(EXACT)
+        })
+    }
+
+    fn estimates(&self) -> Estimates {
+        Estimates::default()
+    }
+}
+
+#[test]
+fn files_with_several_names_get_the_exact_size() {
+    // Os outros mil arquivos ocupam 2 bytes cada um.
+    for (fails, expected) in [(false, 2000 + 50 * 4096), (true, 2000 + 50 * 2)] {
+        for threads in [1, 8] {
+            let reader = Stale {
+                opened: AtomicUsize::new(0),
+                cancel: None,
+                fails,
+            };
+            let (tree, _) = start(&reader, threads, &Control::new()).unwrap();
+            assert_eq!(tree.root().disk().bytes(), expected);
+            assert_eq!(reader.opened.load(Relaxed), 50);
+        }
+    }
+}
+
+#[test]
+fn cancelling_stops_the_correction() {
+    let control = Control::new();
+    let reader = Stale {
+        opened: AtomicUsize::new(0),
+        cancel: Some((10, &control)),
+        fails: false,
+    };
+    let (tree, _) = start(&reader, 1, &control).unwrap();
+    assert_eq!(reader.opened.load(Relaxed), 10);
+    assert_eq!(tree.root().disk().bytes(), 2000 + 10 * 4096 + 40 * 2);
+}
+
+/// Um disco com `dirs` pastas de cem arquivos, em dois níveis.
+fn scan_large(dirs: usize) -> (Tree, Duration) {
+    let reader = Fake(|depth, visit: &mut Visit<'_>| {
+        match depth {
+            0 => fill(dirs / 100, 0, visit),
+            1 => fill(99, 100, visit),
+            _ => fill(0, 100, visit),
+        }
+        Ok(())
+    });
+    let start_time = Instant::now();
+    let (tree, issues) = start(&reader, 8, &Control::new()).unwrap();
+    let elapsed = start_time.elapsed();
+    assert_eq!(issues.total(), 0);
+    assert_eq!(tree.root().file_count(), dirs as u32 * 100);
+    (tree, elapsed)
+}
+
+/// Rode sozinho e com otimização. O pico inclui tudo que o processo já usou.
+#[test]
+#[ignore = "usa perto de 700 MB de memória"]
+fn ten_million_items_stay_within_the_memory_limit() {
+    let (small, small_time) = scan_large(10_000);
+    drop(small);
+    let (tree, time) = scan_large(100_000);
+    let used = tree.memory().bytes as u64;
+    let peak = hectare_testkit::measure::peak_memory().unwrap();
+    println!("árvore: {used} bytes, pico: {peak}, tempos: {small_time:?} e {time:?}");
+    assert!(peak <= used * 13 / 10 + (32 << 20), "{peak} de {used}");
+    assert!(time <= small_time * 12, "{small_time:?} {time:?}");
 }

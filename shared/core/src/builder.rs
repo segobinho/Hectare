@@ -1,12 +1,14 @@
 //! Construção e alteração da árvore.
 
 use crate::{
-    Batch, TreeError, aggregate,
-    batch::{Content, Item},
+    Batch, ByteSize, TreeError, aggregate,
+    batch::{Content, Item, Key},
     ext::{ExtId, ExtTable},
     hardlinks::{self, HardLink},
-    names::NameArena,
+    identity::Identities,
+    names::{NameArena, NamePages},
     node::{DirId, DirInfo, EntryKind, Flags, Node, NodeId},
+    pages::Pages,
     store::Store,
     tree::Tree,
 };
@@ -54,6 +56,14 @@ impl DirIds {
     fn has_issued(&self, id: DirId) -> bool {
         id.0 < self.next.load(Ordering::Relaxed)
     }
+}
+
+/// Um arquivo com mais de um nome, encontrado por
+/// [`TreeBuilder::shared_files`]. Só vale para a construção que o devolveu.
+#[derive(Debug)]
+pub struct SharedFile {
+    /// Nunca é vazio.
+    names: Box<[NodeId]>,
 }
 
 /// Até onde a árvore cresce. Os testes usam valores menores.
@@ -116,14 +126,20 @@ impl TreeBuilder {
         if root_path.is_empty() {
             return Err(TreeError::EmptyName);
         }
-        let mut names = NameArena::default();
-        let name = names.push(root_path)?;
+        let mut root = NameArena::default();
+        let position = root.push(root_path)?;
+        let mut names = NamePages::default();
+        let name = names.copy(&root, position);
+        let (mut nodes, mut dirs) = (Pages::default(), Pages::default());
+        nodes.push(Node::new_dir(NodeId::ROOT, name, DirId::ROOT));
+        dirs.push(DirInfo::unread(NodeId::ROOT));
         let store = Store {
-            nodes: vec![Node::new_dir(NodeId::ROOT, name, DirId::ROOT)],
-            dirs: vec![DirInfo::unread(NodeId::ROOT)],
+            nodes,
+            dirs,
             names,
             exts: ExtTable::default(),
             links: Vec::new(),
+            identities: Identities::default(),
             removed: 0,
         };
         Ok(Self::from_store(store, limits))
@@ -168,22 +184,18 @@ impl TreeBuilder {
         let continuing = self.open == Some(batch.dir);
         let parent = self.waiting_dir(batch.dir)?;
         let (first, count) = self.room_for(batch.items.len())?;
-        let name_offset = self
-            .store
+        self.store
             .names
-            .offset_for(&batch.names, self.limits.name_bytes)?;
+            .check_room(&batch.names, self.limits.name_bytes)?;
         self.check_new_dirs(&batch.items)?;
 
         // Daqui em diante nada falha.
-        self.store.names.append(&batch.names);
-        if let Some(last) = self.new_dirs.last()
-            && last.index() >= self.store.dirs.len()
-        {
-            self.store.dirs.resize(last.index() + 1, DirInfo::VACANT);
+        if let Some(last) = self.new_dirs.last() {
+            self.store.dirs.grow(last.index() + 1, DirInfo::VACANT);
         }
-        self.store.nodes.reserve(batch.items.len());
         for (id, (name, item)) in (first..).map(NodeId).zip(&batch.items) {
-            self.push(id, parent, name_offset + name, item);
+            let name = self.store.names.copy(&batch.names, *name);
+            self.push(id, parent, name, item);
         }
         let info = &mut self.store.dirs[batch.dir.index()];
         let flags = &mut self.store.nodes[parent.index()].flags;
@@ -234,6 +246,38 @@ impl TreeBuilder {
         Ok(dir)
     }
 
+    /// Procura os arquivos com mais de um nome entre os que vieram com
+    /// [`Item::with_unsure_key`].
+    ///
+    /// Alguns sistemas só atualizam o tamanho no nome usado para gravar. Quem
+    /// varre pode conferir cada arquivo devolvido e corrigir com
+    /// [`Self::resize`]. Só os arquivos ainda não procurados são devolvidos.
+    pub fn shared_files(&mut self) -> Vec<SharedFile> {
+        let mut found = std::mem::take(&mut self.store.identities).repeated(&self.store.links);
+        found.retain(|link| !self.store.node(link.node()).is_removed());
+        let mut files = Vec::new();
+        for names in found.chunk_by(|a, b| a.key() == b.key()) {
+            let names = names.iter().map(HardLink::node).collect();
+            files.push(SharedFile { names });
+        }
+        self.store.links.append(&mut found);
+        files
+    }
+
+    /// Um dos caminhos de um arquivo, com `separator` entre as pastas.
+    #[must_use]
+    pub fn path_of(&self, file: &SharedFile, separator: u8) -> Vec<u8> {
+        self.store.path(file.names[0], separator)
+    }
+
+    /// Corrige o tamanho de um arquivo em todos os nomes dele.
+    pub fn resize(&mut self, file: &SharedFile, disk: ByteSize, logical: ByteSize) {
+        for &name in &file.names {
+            let node = self.store.node_mut(name);
+            (node.disk, node.logical) = (disk.bytes(), logical.bytes());
+        }
+    }
+
     /// Calcula os totais e entrega a árvore pronta para consulta.
     ///
     /// Pastas que não receberam lote, ou que não receberam a última parte,
@@ -247,6 +291,7 @@ impl TreeBuilder {
             let flags = &mut self.store.node_mut(node).flags;
             flags.set(Flags::PARTIAL, true);
         }
+        self.shared_files();
         hardlinks::elect(&mut self.store);
         aggregate::aggregate(&mut self.store)?;
         self.store.shrink();
@@ -313,16 +358,21 @@ impl TreeBuilder {
                 logical,
                 modified,
                 key,
+                attributes,
             } => {
-                if let Some(key) = key {
-                    self.store.links.push(HardLink::new(key, id));
+                match key {
+                    Some(Key::Shared(key)) => self.store.links.push(HardLink::new(key, id)),
+                    Some(Key::Unsure(key)) => self.store.identities.push(id, key),
+                    None => {}
                 }
                 let ext = match kind {
                     EntryKind::File => self.store.exts.intern(self.store.names.get(name)),
                     _ => ExtId::NONE,
                 };
                 let sizes = (disk.bytes(), logical.bytes());
-                Node::new_leaf(parent, name, kind, sizes, modified, ext)
+                let mut node = Node::new_leaf(parent, name, kind, sizes, modified, ext);
+                node.flags.set_attributes(attributes);
+                node
             }
         };
         self.store.nodes.push(node);

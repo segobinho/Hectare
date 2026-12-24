@@ -3,7 +3,7 @@
 use crate::{
     ByteSize, DirId, TreeError,
     names::NameArena,
-    node::{EntryKind, Timestamp},
+    node::{Attributes, EntryKind, Timestamp},
 };
 
 /// Identidade de um arquivo no disco, igual em todos os nomes dele.
@@ -27,8 +27,18 @@ pub(crate) enum Content {
         disk: ByteSize,
         logical: ByteSize,
         modified: Option<Timestamp>,
-        key: Option<FileKey>,
+        key: Option<Key>,
+        attributes: Attributes,
     },
+}
+
+/// O que se sabe sobre os outros nomes de um arquivo.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Key {
+    /// Há outros nomes.
+    Shared(FileKey),
+    /// O sistema não disse se há outros nomes.
+    Unsure(FileKey),
 }
 
 impl Item {
@@ -68,6 +78,10 @@ impl Item {
                 logical,
                 modified: None,
                 key: None,
+                attributes: Attributes {
+                    online_only: false,
+                    compressed: false,
+                },
             },
         }
     }
@@ -87,7 +101,29 @@ impl Item {
     #[must_use]
     pub const fn with_key(mut self, file: FileKey) -> Self {
         if let Content::Leaf { key, .. } = &mut self.content {
-            *key = Some(file);
+            *key = Some(Key::Shared(file));
+        }
+        self
+    }
+
+    /// Informa a identidade de um arquivo que talvez tenha mais de um nome.
+    ///
+    /// A árvore procura as repetições depois de receber tudo. Isso custa 8
+    /// bytes por item durante a construção, ou 16 se a identidade passar de 64
+    /// bits. A identidade zero é ignorada. Em pastas não tem efeito.
+    #[must_use]
+    pub const fn with_unsure_key(mut self, file: FileKey) -> Self {
+        if let Content::Leaf { key, .. } = &mut self.content {
+            *key = Some(Key::Unsure(file));
+        }
+        self
+    }
+
+    /// Informa o que o arquivo tem de especial. Em pastas não tem efeito.
+    #[must_use]
+    pub const fn with_attributes(mut self, special: Attributes) -> Self {
+        if let Content::Leaf { attributes, .. } = &mut self.content {
+            *attributes = special;
         }
         self
     }

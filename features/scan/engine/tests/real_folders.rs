@@ -6,12 +6,14 @@
 )]
 
 use hectare_core::{Completeness, EntryKind};
-use hectare_scan::{Control, IssueKind, Operation, Options, Scan, ScanError, scan};
+use hectare_scan::{Control, Estimates, IssueKind, Operation, Options, Scan, ScanError, scan};
 use hectare_testkit::{
     compare::{check_rules, expected, totals},
+    reference::Totals,
     simple_scan::simple_scan,
 };
 use std::{
+    collections::BTreeMap,
     fs,
     num::NonZeroUsize,
     path::{Path, PathBuf},
@@ -29,16 +31,28 @@ fn scan_with(root: &Path, threads: usize) -> Scan {
 
 /// Confere a varredura com 1, 2, 8 e 32 threads e devolve a última.
 fn check(root: &Path) -> Scan {
-    let expected = expected(&simple_scan(&system(root)));
-    for threads in [1, 2, 8] {
+    let expected = comparable(expected(&simple_scan(&system(root))));
+    let mut last = None;
+    for threads in [1, 2, 8, 32] {
         let scan = scan_with(root, threads);
         check_rules(&scan.tree);
-        assert_eq!(totals(&scan.tree), expected, "{threads} threads");
+        let found = comparable(totals(&scan.tree));
+        assert_eq!(found, expected, "{threads} threads");
+        assert!(!scan.cancelled);
+        last = Some(scan);
     }
-    let scan = scan_with(root, 32);
-    assert_eq!(totals(&scan.tree), expected, "32 threads");
-    assert!(!scan.cancelled);
-    scan
+    last.unwrap()
+}
+
+/// No Windows, a varredura simples só estima o espaço no disco. Os testes do
+/// leitor conferem esse valor com o próprio sistema.
+fn comparable(mut totals: BTreeMap<Vec<Vec<u8>>, Totals>) -> BTreeMap<Vec<Vec<u8>>, Totals> {
+    if cfg!(windows) {
+        for total in totals.values_mut() {
+            total.disk = 0;
+        }
+    }
+    totals
 }
 
 /// Caminho que aceita nomes longos e especiais no Windows.
@@ -148,27 +162,32 @@ fn long_paths_are_read_to_the_end() {
     assert_eq!(scan.tree.root().dir_count(), 12);
 }
 
-/// O Linux não abre caminhos com mais de 4.096 bytes de uma vez. Até a Etapa
-/// 3, a varredura para ali e avisa.
+/// O Linux não abre caminhos com mais de 4.096 bytes de uma vez.
 #[test]
 #[cfg(target_os = "linux")]
-fn paths_above_the_system_limit_are_reported() {
+fn paths_above_the_system_limit_are_read() {
     let root = TempDir::new().unwrap();
     let build = |start: &str| {
         let top = root.path().join(start);
         let mut deep = top.clone();
-        for _ in 0..25 {
+        for _ in 0..30 {
             deep.push("d".repeat(100));
         }
         fs::create_dir_all(&deep).unwrap();
+        fs::write(deep.join("fundo"), "12345").unwrap();
         (top, deep)
     };
-    let (_, first) = build("a");
-    let (second, _) = build("b");
-    fs::rename(second, first.join("b")).unwrap();
+    // Cada mudança de nome aumenta a profundidade sem usar um caminho longo.
+    let (top, _) = build("a");
+    for start in ["b", "c", "d"] {
+        let (_, deep) = build(start);
+        fs::rename(&top, deep.join("mais")).unwrap();
+        fs::rename(root.path().join(start), &top).unwrap();
+    }
     let scan = scan_with(root.path(), 4);
-    assert_eq!(scan.issues.failed(), 1);
-    assert_eq!(scan.tree.root().completeness(), Completeness::PartialBelow);
+    assert_eq!(scan.issues.total(), 0, "{:?}", scan.issues);
+    assert_eq!(scan.tree.root().dir_count(), 4 * 31);
+    assert_eq!(scan.tree.root().logical().bytes(), 4 * 5);
 }
 
 #[test]
@@ -316,19 +335,29 @@ fn symlink(target: &Path, link: &Path, is_dir: bool) -> std::io::Result<()> {
 }
 
 #[test]
-fn files_with_several_names_count_once_where_possible() {
+fn files_with_several_names_count_once() {
     let root = TempDir::new().unwrap();
     for dir in ["b", "a", "c"] {
         fs::create_dir(root.path().join(dir)).unwrap();
     }
-    fs::write(root.path().join("b/x"), vec![1; 10_000]).unwrap();
+    fs::write(root.path().join("b/x"), vec![1; 10]).unwrap();
     for name in ["a/y", "c/z"] {
         fs::hard_link(root.path().join("b/x"), root.path().join(name)).unwrap();
     }
-    let scan = check(root.path());
-    let counted = if scan.estimates.hard_links { 3 } else { 1 };
-    assert_eq!(scan.estimates.hard_links, cfg!(windows));
-    assert_eq!(scan.tree.root().logical().bytes(), counted * 10_000);
+    // No Windows, só o nome usado para gravar mostra o tamanho novo na lista.
+    fs::write(root.path().join("c/z"), vec![1; 100_000]).unwrap();
+    for threads in [1, 8] {
+        let scan = scan_with(root.path(), threads);
+        assert_eq!(scan.estimates, Estimates::default());
+        let tree = &scan.tree;
+        assert_eq!(tree.root().logical().bytes(), 100_000);
+        assert!((100_000..200_000).contains(&tree.root().disk().bytes()));
+        assert_eq!(tree.root().file_count(), 3);
+        let counted = tree
+            .children(tree.root().id())
+            .find(|dir| dir.logical().bytes() > 0);
+        assert_eq!(counted.unwrap().name(), b"a");
+    }
 }
 
 #[test]

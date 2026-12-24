@@ -7,19 +7,21 @@ mod issue;
 mod options;
 mod progress;
 mod sys;
+mod volume;
 mod walker;
 mod worker;
 
 pub use issue::{Issue, IssueKind, Issues, Operation};
 pub use options::Options;
 pub use progress::{Control, Progress};
+pub use volume::{Media, Volume, volumes};
 
 use hectare_core::{Tree, TreeError};
 use std::{
     fs, io,
     path::{Path, PathBuf},
 };
-use sys::portable::PortableReader;
+use sys::{DirReader, portable::PortableReader};
 use thiserror::Error;
 
 /// Resultado de uma varredura.
@@ -91,12 +93,30 @@ pub fn scan(root: &Path, options: &Options, control: &Control) -> Result<Scan, S
     // Abre agora para que a falha na raiz seja um erro, e não um problema.
     fs::read_dir(&opened).map_err(fail)?;
 
-    let reader = PortableReader::new(&metadata);
-    let (tree, issues) = walker::walk(&reader, &shown, &opened, options.thread_count(), control)?;
+    let threads = options.thread_count();
+    let paths = (&*shown, &*opened);
+    #[cfg(windows)]
+    if let Some(reader) = sys::windows::dir::NativeReader::new(&opened) {
+        return scan_with(&reader, paths, threads, control);
+    }
+    #[cfg(target_os = "linux")]
+    if let Some(reader) = sys::linux::dir::NativeReader::new(&opened) {
+        return scan_with(&reader, paths, threads, control);
+    }
+    scan_with(&PortableReader::new(&metadata), paths, threads, control)
+}
+
+fn scan_with(
+    reader: &impl DirReader,
+    (shown, opened): (&Path, &Path),
+    threads: usize,
+    control: &Control,
+) -> Result<Scan, ScanError> {
+    let (tree, issues) = walker::walk(reader, shown, opened, threads, control)?;
     Ok(Scan {
         tree,
         issues,
-        estimates: PortableReader::ESTIMATES,
+        estimates: reader.estimates(),
         cancelled: control.is_cancelled(),
     })
 }

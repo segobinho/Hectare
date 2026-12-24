@@ -1,12 +1,14 @@
 //! Hectare no terminal.
 
+#![forbid(unsafe_code)]
+
 mod args;
 mod report;
 
-use args::{Args, Command, ScanArgs};
+use args::{Args, Command, ScanArgs, VolumesArgs};
 use clap::Parser;
 use hectare_core::Completeness;
-use hectare_scan::{Control, Options, Scan, ScanError, scan};
+use hectare_scan::{Control, Options, Scan, ScanError, scan, volumes};
 use std::{
     error::Error,
     io::{self, IsTerminal, Write},
@@ -23,8 +25,11 @@ const REFRESH: Duration = Duration::from_millis(100);
 const INCOMPLETE: u8 = 3;
 
 fn main() -> ExitCode {
-    let Command::Scan(args) = Args::parse().command;
-    match run(&args) {
+    let result = match Args::parse().command {
+        Command::Scan(args) => show_scan(&args),
+        Command::Volumes(args) => show_volumes(&args),
+    };
+    match result {
         Ok(true) => ExitCode::SUCCESS,
         Ok(false) => ExitCode::from(INCOMPLETE),
         Err(error) => {
@@ -40,7 +45,7 @@ fn main() -> ExitCode {
 }
 
 /// Varre e mostra. Devolve se tudo pôde ser lido.
-fn run(args: &ScanArgs) -> Result<bool, Box<dyn Error>> {
+fn show_scan(args: &ScanArgs) -> Result<bool, Box<dyn Error>> {
     let start = Instant::now();
     let scan = scan_with_progress(args)?;
     let elapsed = start.elapsed();
@@ -52,6 +57,19 @@ fn run(args: &ScanArgs) -> Result<bool, Box<dyn Error>> {
     }
     output.flush()?;
     Ok(scan.tree.root().completeness() == Completeness::Complete)
+}
+
+/// Mostra os discos. O resultado sempre está completo.
+fn show_volumes(args: &VolumesArgs) -> Result<bool, Box<dyn Error>> {
+    let volumes = volumes()?;
+    let mut output = io::stdout().lock();
+    if args.json {
+        report::write_volumes_json(&mut output, &volumes)?;
+    } else {
+        report::write_volumes_text(&mut output, &volumes)?;
+    }
+    output.flush()?;
+    Ok(true)
 }
 
 fn scan_with_progress(args: &ScanArgs) -> Result<Scan, ScanError> {

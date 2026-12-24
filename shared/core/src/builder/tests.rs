@@ -1,5 +1,5 @@
 use super::{Limits, TreeBuilder};
-use crate::{Batch, ByteSize, Completeness, DirId, Item, NodeId, TreeError};
+use crate::{Attributes, Batch, ByteSize, Completeness, DirId, FileKey, Item, NodeId, TreeError};
 
 const ONE: ByteSize = ByteSize::new(1);
 
@@ -274,4 +274,44 @@ fn discarding_an_unfinished_folder_stops_waiting_for_it() {
     let tree = builder.finish().unwrap();
     assert_eq!(tree.root().file_count(), 1);
     assert_eq!(tree.root().completeness(), Completeness::Complete);
+}
+
+#[test]
+fn a_file_with_several_names_can_be_corrected() {
+    let old = Item::file(ONE, ONE).with_unsure_key(FileKey(5));
+    let new = Item::file(ByteSize::new(8), ByteSize::new(7)).with_unsure_key(FileKey(5));
+    let alone = Item::file(ONE, ONE).with_unsure_key(FileKey(6));
+    let mut builder = TreeBuilder::new(b"/").unwrap();
+    let items = [("b", old), ("a", new), ("c", alone)];
+    builder.add(&batch(DirId::ROOT, &items)).unwrap();
+    let files = builder.shared_files();
+    assert_eq!(files.len(), 1);
+    assert_eq!(builder.path_of(&files[0], b'/'), b"/b");
+    builder.resize(&files[0], ByteSize::new(4096), ByteSize::new(4000));
+    assert!(builder.shared_files().is_empty());
+    let tree = builder.finish().unwrap();
+    assert_eq!(tree.root().disk(), ByteSize::new(4097));
+    assert_eq!(tree.root().logical(), ByteSize::new(4001));
+    let shared: Vec<_> = tree
+        .children(NodeId::ROOT)
+        .map(|entry| entry.is_shared())
+        .collect();
+    assert_eq!(shared, [true, false, false]);
+}
+
+#[test]
+fn attributes_stay_with_the_file() {
+    let special = Attributes {
+        online_only: true,
+        compressed: false,
+    };
+    let items = [("a", file().with_attributes(special)), ("b", file())];
+    let mut builder = TreeBuilder::new(b"/").unwrap();
+    builder.add(&batch(DirId::ROOT, &items)).unwrap();
+    let tree = builder.finish().unwrap();
+    let found: Vec<_> = tree
+        .children(NodeId::ROOT)
+        .map(|entry| entry.attributes())
+        .collect();
+    assert_eq!(found, [special, Attributes::default()]);
 }

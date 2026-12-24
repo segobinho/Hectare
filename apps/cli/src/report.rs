@@ -1,7 +1,7 @@
 //! Resultado da varredura em texto e em JSON.
 
 use hectare_core::{Completeness, Direction, Entry, EntryKind, SortKey, Timestamp};
-use hectare_scan::{IssueKind, Operation, Progress, Scan};
+use hectare_scan::{IssueKind, Media, Operation, Progress, Scan, Volume};
 use serde_json::{Value, json};
 use std::{
     io::{self, Write},
@@ -65,12 +65,17 @@ pub(crate) fn write_text(
             Completeness::Complete => "",
             Completeness::PartialBelow | Completeness::Partial => " (incompleta)",
         };
+        let attributes = entry.attributes();
+        let special = if attributes.online_only {
+            " (na nuvem)"
+        } else if attributes.compressed {
+            " (compactado)"
+        } else {
+            ""
+        };
         let size = entry.disk().to_string();
-        writeln!(
-            output,
-            "{size:>10}  {}{mark}{partial}",
-            readable(entry.name())
-        )?;
+        let name = readable(entry.name());
+        writeln!(output, "{size:>10}  {name}{mark}{partial}{special}")?;
     }
     let hidden = entries.len().saturating_sub(top);
     if hidden > 0 {
@@ -156,6 +161,55 @@ pub(crate) fn write_json(
     writeln!(output)
 }
 
+/// Escreve um disco por linha.
+pub(crate) fn write_volumes_text(output: &mut impl Write, volumes: &[Volume]) -> io::Result<()> {
+    for volume in volumes {
+        let media = match volume.media {
+            Media::Ssd => "SSD",
+            Media::Hdd => "HD",
+            Media::Network => "rede",
+            Media::Unknown => "disco",
+        };
+        let label = volume.label.as_ref().map_or_else(String::new, |label| {
+            format!("  {}", printable(&label.to_string_lossy()))
+        });
+        writeln!(
+            output,
+            "{}  {} livres de {}  {media}, {}{label}",
+            printable(&volume.root.to_string_lossy()),
+            volume.free,
+            volume.total,
+            printable(&volume.file_system),
+        )?;
+    }
+    Ok(())
+}
+
+/// Escreve os discos para outro programa ler.
+pub(crate) fn write_volumes_json(output: &mut impl Write, volumes: &[Volume]) -> io::Result<()> {
+    let list: Vec<_> = volumes
+        .iter()
+        .map(|volume| {
+            json!({
+                "root": volume.root.to_string_lossy(),
+                "label": volume.label.as_ref().map(|label| label.to_string_lossy()),
+                "file_system": volume.file_system,
+                "total_bytes": volume.total.bytes(),
+                "free_bytes": volume.free.bytes(),
+                "media": match volume.media {
+                    Media::Ssd => "ssd",
+                    Media::Hdd => "hdd",
+                    Media::Network => "network",
+                    Media::Unknown => "unknown",
+                },
+            })
+        })
+        .collect();
+    let report = json!({ "format": JSON_FORMAT, "volumes": list });
+    serde_json::to_writer_pretty(&mut *output, &report)?;
+    writeln!(output)
+}
+
 fn entry_json(entry: &Entry<'_>) -> Value {
     let mut value = json!({
         "name": String::from_utf8_lossy(entry.name()),
@@ -174,6 +228,10 @@ fn entry_json(entry: &Entry<'_>) -> Value {
     if entry.kind() == EntryKind::Dir {
         value["files"] = entry.file_count().into();
         value["dirs"] = entry.dir_count().into();
+    }
+    if entry.kind() == EntryKind::File {
+        value["online_only"] = entry.attributes().online_only.into();
+        value["compressed"] = entry.attributes().compressed.into();
     }
     if std::str::from_utf8(entry.name()).is_err() {
         value["name_bytes"] = entry.name().into();

@@ -4,10 +4,13 @@ O comando `hectare`. Ele só lê opções e mostra resultados: a varredura fica 
 
 ```
 hectare scan <PASTA> [--json] [--threads N] [--top N]
+hectare volumes [--json]
 ```
 
+`scan` varre uma pasta, e `volumes` lista os discos.
+
 - `--json`: mostra o resultado no formato descrito abaixo.
-- `--threads N`: quantas threads leem o disco, até 32. Sem ela, usa uma por núcleo.
+- `--threads N`: quantas threads leem o disco, até 32. Sem ela, usa duas por núcleo.
 - `--top N`: quantos itens da pasta mostrar, do maior para o menor. O padrão é 20.
 
 O progresso aparece na saída de erros, e só quando ela é um terminal.
@@ -47,6 +50,18 @@ Cada item tem:
 | `shared` | o tamanho foi contado em outro nome do mesmo arquivo |
 | `complete` | o item e tudo dentro dele foram lidos |
 | `files`, `dirs` | só em pastas, a contagem em todos os níveis |
+| `online_only` | só em arquivos: o conteúdo está na nuvem |
+| `compressed` | só em arquivos: o conteúdo está compactado no disco |
+
+Em `hectare volumes --json`, a lista `volumes` tem um item por disco:
+
+| Campo | Conteúdo |
+| --- | --- |
+| `root` | pasta em que o disco começa |
+| `label` | nome do disco, ou `null` |
+| `file_system` | sistema de arquivos |
+| `total_bytes`, `free_bytes` | tamanho e espaço livre |
+| `media` | `ssd`, `hdd`, `network` ou `unknown` |
 
 ## Decisões
 

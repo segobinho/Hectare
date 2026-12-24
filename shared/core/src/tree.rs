@@ -2,7 +2,7 @@
 
 use crate::{
     ByteSize, Extension, TreeBuilder,
-    node::{EntryKind, Flags, Node, NodeId, Timestamp},
+    node::{Attributes, EntryKind, Flags, Node, NodeId, Timestamp},
     store::Store,
 };
 
@@ -72,21 +72,7 @@ impl Tree {
     #[must_use]
     pub fn path(&self, id: NodeId, separator: u8) -> Option<Vec<u8>> {
         self.store.live(id)?;
-        let mut names = Vec::new();
-        let mut current = id;
-        while current != NodeId::ROOT {
-            names.push(self.store.name(current));
-            current = self.store.node(current).parent;
-        }
-        let mut path = self.store.name(NodeId::ROOT).to_vec();
-        for name in names.into_iter().rev() {
-            // A raiz pode já terminar com o separador, como em "C:\".
-            if path.last() != Some(&separator) {
-                path.push(separator);
-            }
-            path.extend_from_slice(name);
-        }
-        Some(path)
+        Some(self.store.path(id, separator))
     }
 
     /// Memória usada e espaço vazio.
@@ -195,6 +181,12 @@ impl<'a> Entry<'a> {
     #[must_use]
     pub const fn is_shared(&self) -> bool {
         self.node.flags.has(Flags::SHARED)
+    }
+
+    /// O que o arquivo tem de especial. Em pastas, é sempre o padrão.
+    #[must_use]
+    pub const fn attributes(&self) -> Attributes {
+        self.node.flags.attributes()
     }
 
     /// Indica se a leitura foi até o fim.

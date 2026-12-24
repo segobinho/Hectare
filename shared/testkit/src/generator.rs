@@ -96,7 +96,7 @@ fn leaf() -> impl Strategy<Value = Leaf> {
                 logical: if sized { logical } else { 0 },
                 modified,
                 // Distingue as duas metades de 64 bits da identidade.
-                key: key.map(|key| ((key / 2) << 64) | (key % 2)),
+                key: key.map(|key| ((key / 2) << 64) | (key % 2 + 1)),
             }
         },
     )

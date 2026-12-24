@@ -7,7 +7,7 @@
 
 mod common;
 
-use common::{build, deliver};
+use common::{Keys, build, deliver};
 use hectare_core::{NodeId, Tree, TreeError};
 use hectare_testkit::{
     compare::{check_rules, expected, totals},
@@ -52,7 +52,7 @@ fn apply(tree: Tree, model: &mut Model, change: &Change, random: &mut Random) ->
             let id = find(&tree, &model.path(target));
             let mut builder = tree.edit();
             let dir = builder.reread(id).unwrap();
-            deliver(&mut builder, new, 0, dir, random);
+            deliver(&mut builder, new, 0, dir, random, Keys::Shared);
             model.replace(target, new);
             builder.finish().unwrap()
         }
@@ -62,15 +62,17 @@ fn apply(tree: Tree, model: &mut Model, change: &Change, random: &mut Random) ->
 proptest! {
     #[test]
     fn totals_match_the_reference(model in model(80), seed: u64) {
-        let tree = build(&model, &mut Random::new(seed));
-        check_rules(&tree);
-        prop_assert_eq!(totals(&tree), expected(&model));
+        for keys in [Keys::Shared, Keys::Unsure] {
+            let tree = build(&model, &mut Random::new(seed), keys);
+            check_rules(&tree);
+            prop_assert_eq!(totals(&tree), expected(&model));
+        }
     }
 
     #[test]
     fn batch_order_does_not_change_the_result(model in model(80), a: u64, b: u64) {
-        let first = build(&model, &mut Random::new(a));
-        let second = build(&model, &mut Random::new(b));
+        let first = build(&model, &mut Random::new(a), Keys::Shared);
+        let second = build(&model, &mut Random::new(b), Keys::Unsure);
         prop_assert_eq!(totals(&first), totals(&second));
     }
 
@@ -81,12 +83,12 @@ proptest! {
         seed: u64,
     ) {
         let (mut model, mut random) = (model, Random::new(seed));
-        let mut tree = build(&model, &mut random);
+        let mut tree = build(&model, &mut random, Keys::Shared);
         for change in &changes {
             tree = apply(tree, &mut model, change, &mut random);
             check_rules(&tree);
             prop_assert_eq!(totals(&tree), expected(&model));
         }
-        prop_assert_eq!(totals(&tree), totals(&build(&model, &mut random)));
+        prop_assert_eq!(totals(&tree), totals(&build(&model, &mut random, Keys::Shared)));
     }
 }

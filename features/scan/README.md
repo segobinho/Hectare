@@ -1,6 +1,6 @@
 # Varredura
 
-Lê uma pasta inteira e diz quanto espaço cada parte dela ocupa. Hoje é usada pelo comando `hectare scan`. A escolha de discos e as telas chegam em outras etapas.
+Lê uma pasta inteira e diz quanto espaço cada parte dela ocupa. Hoje é usada pelo comando `hectare scan`. Também lista os discos, para o comando `hectare volumes`. As telas chegam em outras etapas.
 
 A lógica fica em `engine/` (`hectare-scan`).
 
@@ -11,7 +11,9 @@ A lógica fica em `engine/` (`hectare-scan`).
 - Um problema em um item não interrompe a varredura. Ele é registrado, e a pasta fica marcada como incompleta.
 - Um item que some durante a varredura não é um problema, e tem contagem própria.
 - Cancelar preserva o que já foi lido.
-- Nenhum arquivo é aberto. Só as pastas e os dados dos itens são lidos.
+- O conteúdo dos arquivos nunca é lido. No Windows, alguns são abertos só para perguntar o tamanho.
+- Um arquivo que está na nuvem não é baixado.
+- Todo o `unsafe` fica em `sys/windows/calls.rs`, atrás de funções seguras.
 
 ## Como funciona
 
@@ -21,13 +23,18 @@ A lógica fica em `engine/` (`hectare-scan`).
 4. Só depois disso as subpastas entram na fila. Assim, a pasta-mãe sempre chega antes à árvore.
 5. Quem fica sem trabalho rouba pastas das outras threads.
 
+6. No Windows, o tamanho dos arquivos com vários nomes é confirmado no final, com um nome de cada um.
+
 Uma pasta enorme é enviada em partes de 128 KB, por um canal só dela. Enquanto ela chega, a árvore não aceita outra pasta.
 
 | Arquivo | Conteúdo |
 | --- | --- |
 | `options.rs`, `progress.rs`, `issue.rs` | escolhas, andamento, cancelamento e problemas |
 | `walker.rs`, `worker.rs` | dona da árvore e threads que leem |
-| `sys/portable.rs` | leitura com a biblioteca padrão |
+| `sys/windows/` | leitura de NTFS e ReFS |
+| `sys/linux/` | leitura com `getdents64` e `statx` |
+| `sys/portable.rs` | leitura com a biblioteca padrão, para os outros casos |
+| `volume.rs` | lista de discos |
 | `sys/path.rs` | caminhos longos e nomes especiais do Windows |
 
 ## Decisões
@@ -38,6 +45,12 @@ Uma pasta enorme é enviada em partes de 128 KB, por um canal só dela. Enquanto
 - **Canal da biblioteca padrão.** Só uma thread recebe, então não é preciso outra dependência.
 - **O progresso é consultado, e não enviado.** Quem mostra decide o ritmo, sem atrasar a leitura.
 - **Formato `\\?\` no Windows.** Aceita caminhos com mais de 260 caracteres e nomes como `nul` ou terminados em ponto.
+- **`FileIdExtdDirectoryInfo` no Windows.** Uma chamada traz centenas de itens, com o espaço no disco e a identidade de cada arquivo. `FileIdBothDirectoryInfo`, mais comum, também busca o nome curto (8.3) e foi dez vezes mais lenta.
+- **O tamanho de arquivos com vários nomes é confirmado.** O Windows só atualiza a lista no nome usado para gravar. Os outros mostram o tamanho antigo.
+- **Arquivo com conteúdo e sem espaço no disco é aberto.** É assim que aparecem os que o Windows compacta por fora do NTFS (WOF), como os do sistema.
+- **A lista do Windows é conferida posição por posição, em código seguro.** Uma lista estragada vira um problema registrado.
+- **O leitor próprio só é usado se funcionar na raiz.** Em exFAT ou discos de rede, vale a leitura portátil, e `Scan::estimates` avisa o que é estimado.
+- **`windows-sys` e `rustix`** trazem as chamadas de cada sistema. O primeiro só tem declarações, e o segundo é seguro.
 - **`thiserror`** escreve o código repetitivo dos erros. Só nos testes, `tempfile` cria pastas temporárias e `hectare-testkit` traz a varredura simples.
 
 ## Como testar
@@ -46,26 +59,59 @@ Uma pasta enorme é enviada em partes de 128 KB, por um canal só dela. Enquanto
 cargo test -p hectare-scan
 ```
 
-`tests/real_folders.rs` compara a varredura com a simples em pastas temporárias. `src/walker/tests.rs` usa um disco simulado para pastas enormes, falhas e cancelamento.
+`tests/real_folders.rs` compara a varredura com a simples em pastas temporárias. `src/walker/tests.rs` usa um disco simulado para pastas enormes, falhas e cancelamento. Os testes de `sys/` comparam cada leitor com o portátil.
+
+O teste de 10 milhões de itens confere a memória e roda sozinho:
+
+```
+cargo test -p hectare-scan --release --lib ten_million -- --ignored --nocapture
+```
 
 No Windows, criar links simbólicos exige administrador ou o modo de desenvolvedor. Sem isso, o teste avisa e termina. No GitHub Actions, a falta vira erro.
 
 ## Medições
 
-Pasta temporária com 100 mil arquivos em mil pastas, em um Ryzen 5 5600X com Windows 11 e os dados já em memória. Cada tempo é a mediana de 5 rodadas. Servem de ponto de partida para a Etapa 3.
+Feitas na Etapa 3. Cada tempo é uma mediana. Os programas rodaram alternados, com o mesmo número de threads.
 
-| Threads | Tempo |
-| --- | --- |
-| 1 | 167 ms |
-| 4 | 50 ms |
-| 8 | 29 ms |
-| 12 | 25 ms |
-| 32 | 28 ms |
+**Windows 11, Ryzen 5 5600X, 12 threads, dados já em memória**
+
+| Pasta | Hectare | dua 3.2.0 | gdu 6.0.0 |
+| --- | --- | --- | --- |
+| Pasta do Windows em SSD, 380 mil itens | 6,7 s | 6,1 s | 10,7 s |
+| SSD inteiro, 3,3 milhões de itens | 26,4 s | 26,3 s | não medido |
+
+**Linux no GitHub Actions, 4 núcleos, 4 threads**
+
+| Pasta | Hectare | dua 3.2.0 | gdu 6.0.0 | parallel-disk-usage |
+| --- | --- | --- | --- | --- |
+| 400 mil arquivos, em memória | 292 ms | 722 ms | 381 ms | 409 ms |
+| 400 mil arquivos, sem cache | 1,26 s | 1,57 s | 1,39 s | 1,37 s |
+| `/usr`, em memória | 1,11 s | 1,45 s | 0,97 s | 0,98 s |
+| `/usr`, sem cache | 8,94 s | 8,88 s | 6,65 s | 8,79 s |
+
+O `parallel-disk-usage` é o motor do SquirrelDisk. O gdu usa mais tarefas que o número pedido. Com 8 threads, o Hectare lê `/usr` sem cache em 6,47 s, e por isso o padrão é de duas por núcleo.
+
+**HD, pasta com 8,9 mil subpastas, cache ocupado por outros dados**
+
+| Threads | Primeira rodada | Segunda rodada | Em memória |
+| --- | --- | --- | --- |
+| 1 | 11,1 s | 6,2 s | |
+| 2 | 19,2 s | 6,7 s | 735 ms |
+| 4 | 6,2 s | 6,0 s | |
+| 12 | 9,6 s | 5,8 s | 159 ms |
+
+O cache não pôde ser esvaziado por completo, então os números do HD são aproximados.
+
+**Outros:** com 10 milhões de itens simulados, o pico de memória foi de 1,02 vez a árvore. De 1 para 10 milhões, o tempo cresceu até 10,4 vezes.
 
 ## Limites conhecidos
 
-- **Windows:** o tamanho em disco é estimado em blocos de 4 KiB, e um arquivo com vários nomes conta em cada um deles. `Scan::estimates` informa isso. A Etapa 3 resolve.
-- **Linux:** caminhos com mais de 4.096 bytes não abrem. A pasta fica marcada como incompleta, com um problema registrado. A Etapa 3 resolve.
+- **Windows, fora de NTFS e ReFS:** o tamanho em disco é estimado em blocos de 4 KiB, e um arquivo com vários nomes conta em cada um deles.
+- **Windows:** fluxos extras de um arquivo não entram na conta, porque a lista só descreve o principal. O leitor da Etapa 4 os vê.
+- **Windows:** um arquivo com vários nomes que não puder ser aberto fica com o tamanho da lista, que pode ser antigo.
+- **Windows:** se os outros nomes de um arquivo estiverem fora da pasta varrida, a repetição não é percebida, e o tamanho pode ser antigo.
+- **Windows:** discos montados em uma pasta, sem letra, não aparecem na lista de discos.
+- **macOS:** usa a leitura portátil e não tem lista de discos.
 - Um item cujos dados não puderam ser lidos não aparece na árvore, só nos problemas.
 - Uma leitura presa no sistema, como a de um disco de rede que não responde, atrasa o cancelamento.
 - Em uma árvore com muitos milhões de itens, a soma final também entra no tempo do cancelamento.

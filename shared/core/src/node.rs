@@ -42,6 +42,15 @@ pub enum EntryKind {
     Other,
 }
 
+/// O que um arquivo tem de especial.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Attributes {
+    /// O conteúdo está só na nuvem, e abrir o arquivo faria o download.
+    pub online_only: bool,
+    /// O sistema guarda o arquivo compactado.
+    pub compressed: bool,
+}
+
 /// Momento em segundos desde 1970, de 1 segundo depois do início até 2106.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Timestamp(u32);
@@ -86,6 +95,8 @@ impl Flags {
     pub(crate) const SHARED: Self = Self(1 << 4);
     /// O item saiu da árvore, e a posição dele está vazia.
     pub(crate) const REMOVED: Self = Self(1 << 5);
+    const ONLINE_ONLY: Self = Self(1 << 6);
+    const COMPRESSED: Self = Self(1 << 7);
 
     pub(crate) const fn new(kind: EntryKind) -> Self {
         Self(match kind {
@@ -103,6 +114,18 @@ impl Flags {
             2 => EntryKind::Link,
             _ => EntryKind::Other,
         }
+    }
+
+    pub(crate) const fn attributes(self) -> Attributes {
+        Attributes {
+            online_only: self.has(Self::ONLINE_ONLY),
+            compressed: self.has(Self::COMPRESSED),
+        }
+    }
+
+    pub(crate) const fn set_attributes(&mut self, attributes: Attributes) {
+        self.set(Self::ONLINE_ONLY, attributes.online_only);
+        self.set(Self::COMPRESSED, attributes.compressed);
     }
 
     pub(crate) const fn has(self, flag: Self) -> bool {
@@ -126,10 +149,10 @@ pub(crate) struct Node {
     pub(crate) logical: u64,
     /// Na raiz, aponta para ela mesma.
     pub(crate) parent: NodeId,
-    /// Posição do nome em [`NameArena`](crate::names::NameArena).
+    /// Posição do nome em [`NamePages`](crate::names::NamePages).
     pub(crate) name: u32,
     /// Número da pasta, ou data nos demais itens. [`Node::dir`] e
-    /// [`Node::modified`] escolhem a leitura certa.
+    /// [`Node::modified_raw`] escolhem a leitura certa.
     extra: u32,
     pub(crate) ext: ExtId,
     pub(crate) flags: Flags,

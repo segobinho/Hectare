@@ -15,14 +15,17 @@ Modelo de dados do Hectare: a árvore de arquivos, com os totais de cada pasta. 
 
 1. A varredura cria um `TreeBuilder` e pede a `DirIds` um número para cada pasta que encontra.
 2. Cada pasta lida vira um `Batch`, com todo o conteúdo dela. Uma pasta enorme pode vir em partes, uma logo depois da outra. O lote de uma pasta só é aceito depois do lote em que ela aparece.
-3. `finish` escolhe o nome que recebe o tamanho de cada arquivo com vários nomes, calcula os totais e devolve uma `Tree`.
-4. A `Tree` só permite consulta. Para remover ou reler, `edit` reabre a construção, e `finish` calcula tudo de novo.
+3. `shared_files` lista os arquivos que apareceram com vários nomes, e `resize` corrige o tamanho deles, se for preciso.
+4. `finish` escolhe o nome que recebe o tamanho de cada arquivo com vários nomes, calcula os totais e devolve uma `Tree`.
+5. A `Tree` só permite consulta. Para remover ou reler, `edit` reabre a construção, e `finish` calcula tudo de novo.
 
 | Arquivo | Conteúdo |
 | --- | --- |
 | `size.rs` | `ByteSize`, com soma verificada e texto legível |
 | `node.rs` | dados de cada item (32 bytes) e de cada pasta (24 bytes) |
 | `names.rs`, `ext.rs` | nomes em sequência e extensões sem repetição |
+| `pages.rs` | vetor dividido em blocos, que cresce sem copiar |
+| `identity.rs` | identidade dos arquivos que podem ter outros nomes |
 | `store.rs` | os vetores que formam a árvore |
 | `batch.rs`, `builder.rs` | lotes, construção e alteração |
 | `hardlinks.rs`, `aggregate.rs` | arquivos com vários nomes e totais |
@@ -36,6 +39,8 @@ Modelo de dados do Hectare: a árvore de arquivos, com os totais de cada pasta. 
 - **Uma pasta entra inteira, sem outra no meio.** É o que mantém os filhos vizinhos, mesmo quando ela vem em partes. As partes evitam que um lote de 1 milhão de arquivos ocupe 100 MB.
 - **Alterar refaz a soma inteira.** Há um só caminho para construir e alterar, sem ajustes parciais que possam errar. Se a atualização ao vivo pedir mais velocidade, a Etapa 13 revê.
 - **Entre os nomes de um arquivo, o primeiro em ordem de caminho recebe o tamanho.** O resultado não depende da ordem da varredura. Os outros nomes mostram zero e ficam marcados com `is_shared`. Se o primeiro sair, o seguinte recebe.
+- **Blocos em vez de um vetor só.** Um vetor que enche dobra de tamanho e copia tudo, o que quase dobrava o pico de memória. Com blocos de 65.536 itens, nada é copiado.
+- **Identidade com ou sem certeza.** O Linux diz quais arquivos têm outros nomes. O Windows dá uma identidade a todos, e só no final se sabe quais se repetem. As que não se repetem são descartadas.
 - **As consultas não expõem os vetores.** O armazenamento pode mudar sem afetar quem usa.
 - **Data em segundos, em 32 bits.** Vale até 2106. Fora disso, o item fica sem data.
 - **Extensões com até 16 bytes e 65.534 diferentes.** Cabem em 2 bytes por item. O texto mais longo depois do ponto é tratado como parte do nome, e as extensões que passam da quantidade viram `Extension::Other`.
@@ -77,5 +82,5 @@ Medições da Etapa 1, em um Ryzen 5 5600X com Windows 11, para comparar com as 
 ## Limites conhecidos
 
 - Os nomes têm um teto de 4 GiB, que chega perto de 220 milhões de itens.
-- Os vetores dobram de tamanho quando enchem, o que explica o pico de memória. A meta de pico é da Etapa 3.
+- No Windows, a identidade dos arquivos com um só nome é descartada no final. Se uma alteração trouxer outro nome de um deles, os dois são contados. A Etapa 13 resolve.
 - O espaço de itens removidos não é reaproveitado. `Tree::memory` informa quanto é, e a compactação chega na Etapa 13.

@@ -6,6 +6,15 @@ use hectare_testkit::{
     reference::{Content, Leaf, LeafKind, Model, Reading},
 };
 
+/// Como as identidades dos arquivos chegam à árvore.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Keys {
+    /// O sistema disse quais arquivos têm outros nomes.
+    Shared,
+    /// A árvore precisa descobrir.
+    Unsure,
+}
+
 /// Entrega o conteúdo da pasta `index` e das pastas abaixo dela, em ordem
 /// sorteada.
 pub fn deliver(
@@ -14,6 +23,7 @@ pub fn deliver(
     index: usize,
     dir: DirId,
     random: &mut Random,
+    keys: Keys,
 ) {
     let ids = builder.dir_ids();
     let mut pending = vec![(index, dir)];
@@ -45,7 +55,7 @@ pub fn deliver(
                     pending.push((child, id));
                     Item::dir(id)
                 }
-                Content::Leaf(leaf) => leaf_item(leaf),
+                Content::Leaf(leaf) => leaf_item(leaf, keys),
             };
             batch.push(&node.name, item).unwrap();
         }
@@ -53,7 +63,7 @@ pub fn deliver(
     }
 }
 
-fn leaf_item(leaf: &Leaf) -> Item {
+fn leaf_item(leaf: &Leaf, keys: Keys) -> Item {
     let (disk, logical) = (ByteSize::new(leaf.disk), ByteSize::new(leaf.logical));
     let item = match leaf.kind {
         LeafKind::File => Item::file(disk, logical),
@@ -62,15 +72,16 @@ fn leaf_item(leaf: &Leaf) -> Item {
     }
     .with_modified(Timestamp::from_unix(leaf.modified.into()));
     match leaf.key {
-        Some(key) => item.with_key(FileKey(key)),
+        Some(key) if keys == Keys::Shared => item.with_key(FileKey(key)),
+        Some(key) => item.with_unsure_key(FileKey(key)),
         None => item,
     }
 }
 
 /// Constrói a árvore inteira.
-pub fn build(model: &Model, random: &mut Random) -> Tree {
+pub fn build(model: &Model, random: &mut Random, keys: Keys) -> Tree {
     let mut builder = TreeBuilder::new(b"/").unwrap();
     let root = builder.root_dir();
-    deliver(&mut builder, model, 0, root, random);
+    deliver(&mut builder, model, 0, root, random, keys);
     builder.finish().unwrap()
 }

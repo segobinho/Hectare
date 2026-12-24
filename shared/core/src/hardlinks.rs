@@ -29,6 +29,14 @@ impl HardLink {
             node,
         }
     }
+
+    pub(crate) fn key(&self) -> FileKey {
+        FileKey(u128::from(self.key[0]) << 64 | u128::from(self.key[1]))
+    }
+
+    pub(crate) const fn node(&self) -> NodeId {
+        self.node
+    }
 }
 
 /// Escolhe, em cada arquivo, o nome que recebe o tamanho: o primeiro em ordem
