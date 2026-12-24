@@ -1,0 +1,15 @@
+[package]
+name = "hectare-testkit"
+description = "Ferramentas de teste do Hectare. Nunca vai para o programa final."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

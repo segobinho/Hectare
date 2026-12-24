@@ -1,0 +1,4 @@
+# Mínimo de casos aleatórios por propriedade. Para fechar uma etapa, use
+# PROPTEST_CASES=100000: uma variável já definida tem prioridade sobre esta.
+[env]
+PROPTEST_CASES = "1000"

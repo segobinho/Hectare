@@ -1,0 +1,15 @@
+[package]
+name = "hectare-core"
+description = "Modelo de dados do Hectare, sem acesso a disco, sistema ou interface."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
