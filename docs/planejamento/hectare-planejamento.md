@@ -835,7 +835,7 @@ Esta etapa é só de planejamento visual. Nenhuma tela do produto é programada 
 
 1. **Objetivo.** Primeiro aplicativo: escolher um volume, varrer e navegar pela tabela.
 2. **Justificativa técnica.** Prova cedo que a varredura e o GPUI funcionam juntos sem travar.
-3. **Funcionalidades.** Lista de volumes, escolha de pasta, progresso, cancelar, tabela em árvore, ordenação, caminho clicável, tema claro e escuro, português e inglês, opção de varredura rápida e lista de erros.
+3. **Funcionalidades.** Lista de volumes, escolha de pasta, progresso, cancelar, tabela em árvore, ordenação, caminho clicável, temas claro e escuro carregados de arquivos, português e inglês, opção de varredura rápida, pastas ignoradas e lista de erros.
 4. **Arquivos, módulos e crates.** `hectare-app`: `main.rs`, `settings.rs`. `hectare-session`: `model.rs`, `selection.rs`. `hectare-design`: `theme.rs`, `components/`, `i18n.rs`. `hectare-scan-ui`: `volumes.rs`, `progress.rs`, `issues.rs`. `hectare-explore-ui`: `table.rs`, `breadcrumb.rs`. Os textos traduzidos ficam na pasta de cada fatia.
 5. **Dependências.** `gpui`, `gpui-kit`, `rust-i18n` e `serde` para as preferências.
 6. **Estratégia de implementação.** Começar com dados gerados, sem disco. Ligar a varredura depois que a tabela estiver fluida com 1 milhão de itens. As telas seguem o desenho aprovado na Etapa 8. Se algo precisar mudar, você vê a proposta antes do código.
