@@ -1,5 +1,11 @@
 //! Escolhe como varrer.
 
+#[cfg(any(windows, test, fuzzing))]
+use crate::mft::MftError;
+#[cfg(any(windows, test, fuzzing))]
+use hectare_ntfs::NtfsError;
+#[cfg(any(windows, test, fuzzing))]
+use std::io;
 use thiserror::Error;
 
 /// Jeito de varrer.
@@ -37,6 +43,13 @@ pub enum FallbackReason {
     /// Ler o disco direto exige ser administrador.
     #[error("ler a MFT exige administrador")]
     Denied,
+    /// A pessoa não deu a permissão que o Windows pediu.
+    #[error("a permissão de administrador foi recusada")]
+    Refused,
+    /// O processo auxiliar não começou, parou ou não respondeu. Traz o código
+    /// do sistema, quando existe.
+    #[error("o processo auxiliar falhou (código {})", .0.unwrap_or(0))]
+    Helper(Option<i32>),
     /// O disco não pôde ser lido. Traz o código do sistema, quando existe.
     #[error("o disco não pôde ser lido diretamente (código {})", .0.unwrap_or(0))]
     Read(Option<i32>),
@@ -45,19 +58,46 @@ pub enum FallbackReason {
     Inconsistent,
 }
 
+#[cfg(any(windows, test, fuzzing))]
+impl From<MftError> for FallbackReason {
+    fn from(error: MftError) -> Self {
+        match error {
+            MftError::Read(error) => Self::from_read(&error),
+            MftError::Ntfs(NtfsError::NotNtfs) => Self::NotNtfs,
+            // Dados estragados também podem passar dos limites da árvore. Se o
+            // disco for mesmo grande demais, a outra varredura dirá.
+            _ => Self::Inconsistent,
+        }
+    }
+}
+
+#[cfg(any(windows, test, fuzzing))]
+impl FallbackReason {
+    pub(crate) fn from_read(error: &io::Error) -> Self {
+        match error.kind() {
+            io::ErrorKind::PermissionDenied => Self::Denied,
+            _ => Self::Read(error.raw_os_error()),
+        }
+    }
+}
+
 #[cfg(windows)]
-pub(crate) use windows::scan_mft;
+pub(crate) use windows::{read_volume, scan_mft};
 
 #[cfg(windows)]
 mod windows {
     use super::{Engine, FallbackReason};
     use crate::{
-        Control, Issues, Media,
-        mft::{self, MftError, Request, Table},
-        sys::windows::{raw_volume::RawVolume, volume::media},
+        Control, Issues, Media, Options,
+        helper::{self, Job},
+        mft::{self, MftError, Request, Sink, Table, TreeSink},
+        sys::windows::{
+            raw_volume::{self, RawVolume},
+            volume::media,
+        },
     };
     use hectare_core::Tree;
-    use hectare_ntfs::NtfsError;
+    use hectare_ntfs::FileRef;
     use std::{
         fs, io,
         path::Path,
@@ -71,49 +111,71 @@ mod windows {
 
     /// Tenta varrer pela MFT. Devolve `Ok(None)` se não for o caso de tentar.
     pub(crate) fn scan_mft(
-        engine: Engine,
+        options: &Options,
         (shown, opened): (&Path, &Path),
-        threads: usize,
         control: &Control,
     ) -> Result<Option<(Tree, Issues)>, FallbackReason> {
-        if engine == Engine::Folders {
+        if options.engine == Engine::Folders {
             return Ok(None);
         }
         // O caminho de verdade, sem links nem letras emprestadas.
         let place = fs::canonicalize(opened).map(|path| (local_drive(&path), path));
         let (drive, path) = match place {
             Ok((Some(drive), path)) => (drive, path),
-            _ if engine == Engine::Auto => return Ok(None),
+            _ if options.engine == Engine::Auto => return Ok(None),
             _ => return Err(FallbackReason::Unsupported),
         };
-        if engine == Engine::Auto && path.parent().is_some() {
+        if options.engine == Engine::Auto && path.parent().is_some() {
             return Ok(None);
         }
-        let volume = RawVolume::open(drive, &path).map_err(|error| reason(&error))?;
-        let Some(volume) = volume else {
-            return Err(FallbackReason::NotNtfs);
+        let dir = raw_volume::ntfs_dir(&path).map_err(|error| FallbackReason::from_read(&error))?;
+        let job = Job {
+            drive,
+            dir: dir.ok_or(FallbackReason::NotNtfs)?,
+            // Cabe: são no máximo 32.
+            threads: options.thread_count() as u8,
         };
-        let request = Request {
-            shown,
-            dir: volume.dir(),
-            in_order: media(&format!("{drive}:\\")) == Media::Hdd,
-            threads,
-        };
-        let result = find_table(volume, control).and_then(|found| match found {
-            Some((volume, table)) => mft::scan(&volume, &table, &request, control),
-            None => mft::nothing(shown),
-        });
-        result.map(Some).map_err(|error| {
-            // A outra varredura começa do zero.
-            control.restart();
-            match error {
-                MftError::Read(error) => reason(&error),
-                MftError::Ntfs(NtfsError::NotNtfs) => FallbackReason::NotNtfs,
-                // Dados estragados também podem passar dos limites da árvore. Se o
-                // disco for mesmo grande demais, a outra varredura dirá.
-                _ => FallbackReason::Inconsistent,
+        let result = match RawVolume::open(drive) {
+            Ok(volume) => scan_here(volume, &job, shown, control),
+            Err(error) if options.elevate && error.kind() == io::ErrorKind::PermissionDenied => {
+                helper::scan(&job, shown, control, helper::elevate)
             }
-        })
+            Err(error) => Err(FallbackReason::from_read(&error)),
+        };
+        // Se falhou, a outra varredura começa do zero.
+        result.map(Some).inspect_err(|_| control.restart())
+    }
+
+    /// Lê o volume e monta a árvore, tudo neste processo.
+    fn scan_here(
+        volume: RawVolume,
+        job: &Job,
+        shown: &Path,
+        control: &Control,
+    ) -> Result<(Tree, Issues), FallbackReason> {
+        let mut sink = TreeSink::new(shown)?;
+        let damaged = read_volume(volume, job, control, &mut sink)?;
+        Ok(mft::finish(sink, damaged, shown, control)?)
+    }
+
+    /// Lê a tabela do volume e entrega os itens. Devolve quantos registros não
+    /// puderam ser interpretados.
+    pub(crate) fn read_volume(
+        volume: RawVolume,
+        job: &Job,
+        control: &Control,
+        sink: &mut impl Sink,
+    ) -> Result<u64, MftError> {
+        let request = Request {
+            dir: FileRef::from_raw(job.dir),
+            in_order: media(&format!("{}:\\", job.drive)) == Media::Hdd,
+            threads: job.threads.into(),
+        };
+        match find_table(volume, control)? {
+            Some((volume, table)) => mft::scan(&volume, &table, &request, control, sink),
+            // Foi cancelada antes de haver o que entregar.
+            None => Ok(0),
+        }
     }
 
     /// Acha a tabela do volume. Devolve `None` se a varredura foi cancelada
@@ -140,13 +202,6 @@ mod windows {
                 Err(RecvTimeoutError::Timeout) => {}
                 Err(RecvTimeoutError::Disconnected) => return Err(MftError::Inconsistent),
             }
-        }
-    }
-
-    fn reason(error: &io::Error) -> FallbackReason {
-        match error.kind() {
-            io::ErrorKind::PermissionDenied => FallbackReason::Denied,
-            _ => FallbackReason::Read(error.raw_os_error()),
         }
     }
 

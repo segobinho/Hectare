@@ -41,6 +41,10 @@ pub(crate) struct ScanArgs {
     /// Como varrer.
     #[arg(long, value_enum, value_name = "MOTOR", default_value_t)]
     pub(crate) engine: EngineArg,
+    /// Pede permissão ao Windows para ler a MFT, se for preciso. Só vale para um
+    /// disco inteiro, ou com `--engine mft`.
+    #[arg(long)]
+    pub(crate) elevate: bool,
     /// Quantos itens mostrar.
     #[arg(long, value_name = "N", default_value_t = 20)]
     pub(crate) top: usize,

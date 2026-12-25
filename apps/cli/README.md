@@ -3,7 +3,7 @@
 O comando `hectare`. Ele só lê opções e mostra resultados: a varredura fica em `features/scan`.
 
 ```
-hectare scan <PASTA> [--json] [--threads N] [--engine MOTOR] [--top N]
+hectare scan <PASTA> [--json] [--threads N] [--engine MOTOR] [--elevate] [--top N]
 hectare volumes [--json]
 ```
 
@@ -11,7 +11,8 @@ hectare volumes [--json]
 
 - `--json`: mostra o resultado no formato descrito abaixo.
 - `--threads N`: quantas threads leem o disco, até 32. Sem ela, usa duas por núcleo.
-- `--engine MOTOR`: como varrer. `mft` lê a tabela de arquivos do NTFS direto do disco e exige um terminal de administrador. `folders` lê pasta por pasta. `auto`, o padrão, usa a MFT em um disco NTFS inteiro, se houver permissão. Quando a MFT não pode ser usada, a varredura é feita pasta por pasta e o motivo aparece.
+- `--engine MOTOR`: como varrer. `mft` lê a tabela de arquivos do NTFS direto do disco e exige um terminal de administrador ou `--elevate`. `folders` lê pasta por pasta. `auto`, o padrão, usa a MFT em um disco NTFS inteiro, se houver permissão. Quando a MFT não pode ser usada, a varredura é feita pasta por pasta e o motivo aparece.
+- `--elevate`: se ler a MFT exigir administrador, o Windows pede a permissão. Só um processo auxiliar a recebe, e ele termina junto com a varredura. Vale para um disco inteiro, ou com `--engine mft`. Se você recusar, a varredura é feita pasta por pasta.
 - `--top N`: quantos itens da pasta mostrar, do maior para o menor. O padrão é 20.
 
 O progresso aparece na saída de erros, e só quando ela é um terminal.
@@ -32,7 +33,7 @@ O número em `format` muda quando um campo sai ou muda de sentido. Campos novos 
 | `format` | versão do formato, hoje 1 |
 | `elapsed_ms` | duração em milissegundos |
 | `engine` | como foi feita: `mft` ou `folders` |
-| `fallback` | por que a MFT não foi usada, ou `null`: `unsupported`, `not_ntfs`, `denied`, `read_failed` ou `inconsistent` |
+| `fallback` | por que a MFT não foi usada, ou `null`: `unsupported`, `not_ntfs`, `denied`, `refused`, `helper_failed`, `read_failed` ou `inconsistent` |
 | `estimated.disk` | o tamanho em disco é uma estimativa |
 | `estimated.hard_links` | arquivos com vários nomes podem contar mais de uma vez |
 | `root` | a pasta varrida, no formato de um item |

@@ -8,7 +8,7 @@ mod report;
 use args::{Args, Command, ScanArgs, VolumesArgs};
 use clap::Parser;
 use hectare_core::Completeness;
-use hectare_scan::{Control, Options, Scan, ScanError, scan, volumes};
+use hectare_scan::{Control, Options, Scan, ScanError, run_helper, scan, volumes};
 use std::{
     error::Error,
     io::{self, IsTerminal, Write},
@@ -25,6 +25,10 @@ const REFRESH: Duration = Duration::from_millis(100);
 const INCOMPLETE: u8 = 3;
 
 fn main() -> ExitCode {
+    // O Windows abre este mesmo programa como auxiliar. Vem antes de tudo.
+    if let Some(code) = run_helper() {
+        return code;
+    }
     let result = match Args::parse().command {
         Command::Scan(args) => show_scan(&args),
         Command::Volumes(args) => show_volumes(&args),
@@ -77,6 +81,7 @@ fn scan_with_progress(args: &ScanArgs) -> Result<Scan, ScanError> {
     let options = Options {
         threads: args.threads,
         engine: args.engine.into(),
+        elevate: args.elevate,
     };
     if !io::stderr().is_terminal() {
         return scan(&args.path, &options, &control);

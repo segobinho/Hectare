@@ -49,17 +49,27 @@ const HEADER: usize = 5;
 
 /// O que um item é.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(super) struct Marks(u8);
+pub(crate) struct Marks(u8);
 
 impl Marks {
-    pub(super) const DIR: u8 = 1;
-    pub(super) const LINK: u8 = 2;
-    pub(super) const COMPRESSED: u8 = 4;
-    pub(super) const ONLINE: u8 = 8;
+    pub(crate) const DIR: u8 = 1;
+    pub(crate) const LINK: u8 = 2;
+    pub(crate) const COMPRESSED: u8 = 4;
+    pub(crate) const ONLINE: u8 = 8;
     /// O arquivo tem outros nomes.
-    pub(super) const SHARED: u8 = 16;
+    pub(crate) const SHARED: u8 = 16;
+    const ALL: u8 = 31;
 
-    pub(super) const fn has(self, mark: u8) -> bool {
+    /// Devolve `None` se houver uma marca desconhecida.
+    pub(crate) fn from_bits(bits: u8) -> Option<Self> {
+        (bits & !Self::ALL == 0).then_some(Self(bits))
+    }
+
+    pub(crate) const fn bits(self) -> u8 {
+        self.0
+    }
+
+    pub(crate) const fn has(self, mark: u8) -> bool {
         self.0 & mark != 0
     }
 }
@@ -129,7 +139,7 @@ pub(super) struct Read {
 pub(super) fn read(
     source: &impl Source,
     table: &Table,
-    request: &Request<'_>,
+    request: &Request,
     control: &Control,
 ) -> Result<Read, MftError> {
     // Os números de registro cabem em 32 bits, que é o limite do NTFS.

@@ -6,26 +6,27 @@
 mod assemble;
 mod pipeline;
 mod reader;
+mod sink;
 
+pub(crate) use pipeline::Marks;
 pub(crate) use reader::{Source, Table};
+pub(crate) use sink::{FIRST_DIR, Leaf, Sink, TreeSink};
 
 use crate::{Control, Issues, Operation};
-use hectare_core::{Tree, TreeBuilder, TreeError};
+use hectare_core::{Tree, TreeError};
 use hectare_ntfs::{FileRef, NtfsError};
 use std::{io, path::Path};
 use thiserror::Error;
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;
 
 /// Registro da pasta raiz.
 pub(crate) const ROOT: u64 = 5;
 
 /// O que varrer, e como.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Request<'a> {
-    /// Caminho que aparece como raiz da árvore.
-    pub(crate) shown: &'a Path,
+pub(crate) struct Request {
     /// Pasta por onde começar. A raiz do volume é [`ROOT`].
     pub(crate) dir: FileRef,
     /// Ler um bloco por vez, na ordem do disco. É o melhor para HD.
@@ -44,31 +45,37 @@ pub(crate) enum MftError {
     Inconsistent,
     #[error(transparent)]
     Tree(#[from] TreeError),
+    #[error("quem recebe os itens não responde")]
+    Sink(#[source] io::Error),
 }
 
-/// Árvore de uma varredura cancelada antes de achar a tabela: vazia e
-/// marcada como incompleta.
-#[cfg(any(windows, test))]
-pub(crate) fn nothing(shown: &Path) -> Result<(Tree, Issues), MftError> {
-    let builder = TreeBuilder::new(shown.as_os_str().as_encoded_bytes())?;
-    Ok((builder.finish()?, Issues::default()))
-}
-
-/// Lê a tabela inteira e monta a árvore.
+/// Lê a tabela inteira e entrega os itens. Devolve quantos registros não
+/// puderam ser interpretados.
 pub(crate) fn scan(
     source: &impl Source,
     table: &Table,
-    request: &Request<'_>,
+    request: &Request,
+    control: &Control,
+    sink: &mut impl Sink,
+) -> Result<u64, MftError> {
+    let read = pipeline::read(source, table, request, control)?;
+    assemble::assemble(&read, table.records(), request, control, sink)?;
+    Ok(read.damaged)
+}
+
+/// Termina a árvore e registra os problemas.
+pub(crate) fn finish(
+    sink: TreeSink<'_>,
+    damaged: u64,
+    shown: &Path,
     control: &Control,
 ) -> Result<(Tree, Issues), MftError> {
-    let read = pipeline::read(source, table, request, control)?;
-    let tree = assemble::assemble(&read, table.records(), request, control)?;
     let mut issues = Issues::default();
     let error = io::Error::from(io::ErrorKind::InvalidData);
-    for _ in 0..read.damaged {
-        let path = || request.shown.join("$MFT");
+    for _ in 0..damaged {
+        let path = || shown.join("$MFT");
         issues.add(path, Operation::ReadRecord, &error);
         control.add_issue();
     }
-    Ok((tree, issues))
+    Ok((sink.finish()?, issues))
 }

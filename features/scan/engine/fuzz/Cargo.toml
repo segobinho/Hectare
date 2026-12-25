@@ -1,0 +1,24 @@
+[package]
+name = "hectare-scan-fuzz"
+description = "Dados aleatórios contra as mensagens do processo auxiliar. Exige Rust nightly."
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+hectare-scan = { path = ".." }
+libfuzzer-sys = "0.4"
+
+[[bin]]
+name = "messages"
+path = "fuzz_targets/messages.rs"
+test = false
+doc = false
+bench = false
+
+# Fora do projeto principal, que só usa o Rust estável.
+[workspace]

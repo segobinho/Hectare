@@ -46,6 +46,18 @@ jobs:
           cargo test --locked -p hectare-scan --test ntfs_images -- --ignored --nocapture > teste.txt 2>&1 || falhou=1
           echo "::notice::$(tail -c 3500 teste.txt | sed -z 's/\n/%0A/g')"
           exit ${falhou:-0}
+      - name: Processo auxiliar
+        shell: bash
+        env:
+          HECTARE_NTFS_MOUNT: 'Q:\'
+          HECTARE_LARGE_VOLUME: 'C:\'
+        run: |
+          cargo test --locked --release -p hectare-scan --lib --no-run
+          for t in reads_a_quiet_volume almost_as_fast another_account helper_costs; do
+            cargo test --locked --release -p hectare-scan --lib "$t" -- --ignored --nocapture > teste.txt 2>&1 || falhou=1
+            echo "::notice::$t $(tail -c 2500 teste.txt | sed -z 's/%/%25/g;s/\n/%0A/g')"
+          done
+          exit ${falhou:-0}
       - name: Comparar os dois motores
         shell: bash
         env:
@@ -90,7 +102,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        alvo: [record, runs, boot]
+        include:
+          - { alvo: record, crate: ntfs, maximo: 4097 }
+          - { alvo: runs, crate: ntfs, maximo: 4097 }
+          - { alvo: boot, crate: ntfs, maximo: 4097 }
+          - { alvo: messages, crate: engine, maximo: 65536 }
     env:
       # Antes de fechar uma etapa que mexa no leitor, use 3600.
       SEGUNDOS: 60
@@ -104,6 +120,14 @@ jobs:
         run: |
           rustup toolchain install "$NIGHTLY" --profile minimal
           cargo "+$NIGHTLY" install cargo-fuzz --version 0.13.2 --locked
+      - name: Usar mensagens de verdade como ponto de partida
+        if: matrix.alvo == 'messages'
+        env:
+          HECTARE_MESSAGES: ${{ github.workspace }}/features/scan/engine/fuzz/corpus/messages
+        run: |
+          mkdir -p "$HECTARE_MESSAGES"
+          cargo test --locked -p hectare-scan --lib writes_messages -- --ignored
+          ls "$HECTARE_MESSAGES" | wc -l
       - name: Usar registros de verdade como ponto de partida
         if: matrix.alvo == 'record'
         working-directory: features/scan
@@ -119,8 +143,8 @@ jobs:
           done
           ls ntfs/fuzz/corpus/record | wc -l
       - name: Fuzzing
-        working-directory: features/scan/ntfs
+        working-directory: features/scan/${{ matrix.crate }}
         run: |
-          cargo "+$NIGHTLY" fuzz run "${{ matrix.alvo }}" -- "-max_total_time=$SEGUNDOS" -max_len=4097 > fuzz.txt 2>&1 || falhou=1
+          cargo "+$NIGHTLY" fuzz run "${{ matrix.alvo }}" -- "-max_total_time=$SEGUNDOS" "-max_len=${{ matrix.maximo }}" > fuzz.txt 2>&1 || falhou=1
           echo "::notice::${{ matrix.alvo }} $(tail -c 2500 fuzz.txt | tr '\n' ' ')"
           exit ${falhou:-0}

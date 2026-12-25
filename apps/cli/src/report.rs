@@ -89,6 +89,9 @@ pub(crate) fn write_text(
 fn write_notes(output: &mut impl Write, scan: &Scan) -> io::Result<()> {
     if let Some(reason) = scan.fallback {
         writeln!(output, "\nVarredura pasta por pasta: {reason}.")?;
+        if reason == FallbackReason::Denied {
+            writeln!(output, "Para o Windows pedir a permissão, use --elevate.")?;
+        }
     }
     if scan.estimates.disk {
         writeln!(output, "\nO tamanho em disco é estimado neste sistema.")?;
@@ -226,6 +229,8 @@ const fn fallback_name(reason: FallbackReason) -> &'static str {
         FallbackReason::Unsupported => "unsupported",
         FallbackReason::NotNtfs => "not_ntfs",
         FallbackReason::Denied => "denied",
+        FallbackReason::Refused => "refused",
+        FallbackReason::Helper(_) => "helper_failed",
         FallbackReason::Read(_) => "read_failed",
         FallbackReason::Inconsistent => "inconsistent",
     }

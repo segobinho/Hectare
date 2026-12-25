@@ -4,8 +4,10 @@
 //! Quem chama acompanha e cancela por meio de um [`Control`].
 
 mod engine;
+#[cfg(any(windows, test, fuzzing))]
+mod helper;
 mod issue;
-#[cfg(any(windows, test))]
+#[cfg(any(windows, test, fuzzing))]
 mod mft;
 mod options;
 mod progress;
@@ -25,6 +27,7 @@ use std::{
     fs::{self, Metadata},
     io,
     path::{Path, PathBuf},
+    process::ExitCode,
 };
 use sys::{DirReader, portable::PortableReader};
 use thiserror::Error;
@@ -106,7 +109,7 @@ pub fn scan(root: &Path, options: &Options, control: &Control) -> Result<Scan, S
     let paths = (&*shown, &*opened);
     let mut fallback = None;
     #[cfg(windows)]
-    match engine::scan_mft(options.engine, paths, threads, control) {
+    match engine::scan_mft(options, paths, control) {
         Ok(Some((tree, issues))) => {
             return Ok(Scan {
                 tree,
@@ -127,6 +130,26 @@ pub fn scan(root: &Path, options: &Options, control: &Control) -> Result<Scan, S
     let mut scan = scan_folders(paths, &metadata, threads, control)?;
     scan.fallback = fallback;
     Ok(scan)
+}
+
+/// Trata bytes quaisquer como se viessem do processo auxiliar. Só existe para
+/// os testes com dados aleatórios.
+#[cfg(fuzzing)]
+pub fn fuzz_helper(data: &[u8]) {
+    helper::fuzz(data);
+}
+
+/// Faz o papel do auxiliar, se este processo foi aberto para isso.
+///
+/// Todo programa que usa [`Options::elevate`] precisa chamar esta função antes
+/// de qualquer outra coisa. Se ela devolver um código de saída, o programa deve
+/// terminar com ele.
+#[must_use]
+pub fn run_helper() -> Option<ExitCode> {
+    #[cfg(windows)]
+    return helper::run_if_asked(std::env::args_os().skip(1));
+    #[cfg(not(windows))]
+    None
 }
 
 /// Varre pasta por pasta, com o melhor leitor que o sistema tiver.

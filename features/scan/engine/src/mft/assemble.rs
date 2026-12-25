@@ -1,13 +1,10 @@
-//! Agrupa os itens por pasta e entrega à árvore.
+//! Agrupa os itens por pasta e os entrega a partir da raiz.
 
 use super::{
-    MftError, ROOT, Request,
+    FIRST_DIR, Leaf, MftError, ROOT, Request, Sink,
     pipeline::{Item, Marks, Place, Read},
 };
-use crate::{Control, worker::PART_BYTES};
-use hectare_core::{
-    Attributes, Batch, ByteSize, DirId, FileKey, Item as Node, Tree, TreeBuilder, TreeError,
-};
+use crate::Control;
 use std::{
     ops::Range,
     time::{Duration, Instant},
@@ -24,13 +21,14 @@ pub(super) const ORPHANS: &str = "<órfãos>";
 /// Depois de um cancelamento, quanto tempo há para montar o que foi lido.
 const GRACE: Duration = Duration::from_millis(50);
 
-/// Monta a árvore a partir de tudo que foi lido.
+/// Entrega tudo que foi lido.
 pub(super) fn assemble(
     read: &Read,
     records: u64,
-    request: &Request<'_>,
+    request: &Request,
     control: &Control,
-) -> Result<Tree, MftError> {
+    sink: &mut impl Sink,
+) -> Result<(), MftError> {
     let mut groups = Groups::new(read, records);
     let root = groups.find(request.dir.index());
     let root = root.filter(|&root| groups.dirs[root].sequence == request.dir.sequence());
@@ -42,17 +40,24 @@ pub(super) fn assemble(
     let wants_orphans = request.dir.index() == ROOT && !control.is_cancelled();
     let mut with_group = wants_orphans && !groups.range(groups.orphans).is_empty();
     loop {
-        let mut builder = Builder::new(read, &mut groups, request, control)?;
+        let mut builder = Builder {
+            read,
+            groups: &mut groups,
+            control,
+            sink,
+            pending: Vec::new(),
+            cancelled_at: None,
+        };
         let finished = builder.run(root, with_group)?;
         // Pastas que só levam umas às outras não são alcançadas pela raiz. É
         // raro, e só depois de tudo dá para saber.
         if wants_orphans && finished && !with_group && builder.has_unreached() {
-            drop(builder);
+            sink.restart()?;
             groups = Groups::new(read, records);
             with_group = true;
             continue;
         }
-        return Ok(builder.tree.finish()?);
+        return Ok(());
     }
 }
 
@@ -185,34 +190,17 @@ impl Groups {
     }
 }
 
-struct Builder<'a> {
+struct Builder<'a, S> {
     read: &'a Read,
     groups: &'a mut Groups,
     control: &'a Control,
-    tree: TreeBuilder,
+    sink: &'a mut S,
     /// Pastas já entregues cujo conteúdo falta entregar.
-    pending: Vec<(usize, DirId)>,
+    pending: Vec<(usize, u32)>,
     cancelled_at: Option<Instant>,
 }
 
-impl<'a> Builder<'a> {
-    fn new(
-        read: &'a Read,
-        groups: &'a mut Groups,
-        request: &Request<'_>,
-        control: &'a Control,
-    ) -> Result<Self, MftError> {
-        let tree = TreeBuilder::new(request.shown.as_os_str().as_encoded_bytes())?;
-        Ok(Self {
-            read,
-            groups,
-            control,
-            tree,
-            pending: Vec::new(),
-            cancelled_at: None,
-        })
-    }
-
+impl<S: Sink> Builder<'_, S> {
     /// Entrega tudo a partir de `root`. Devolve `false` se foi interrompida.
     fn run(&mut self, root: Option<usize>, with_group: bool) -> Result<bool, MftError> {
         let Some(root) = root else {
@@ -221,18 +209,14 @@ impl<'a> Builder<'a> {
             return Ok(false);
         };
         self.groups.dirs[root].visited = true;
-        let mut top = Batch::new(self.tree.root_dir());
-        if self.read.damaged > 0 || self.control.is_cancelled() {
-            top.mark_incomplete();
-        }
+        let incomplete = self.read.damaged > 0 || self.control.is_cancelled();
+        self.sink.open(FIRST_DIR, incomplete)?;
         let orphans = if with_group {
-            let dir = self.tree.dir_ids().next()?;
-            top.push(ORPHANS.as_bytes(), Node::dir(dir))?;
-            Some(dir)
+            Some(self.sink.dir(ORPHANS.as_bytes())?)
         } else {
             None
         };
-        self.deliver(top, self.tree.root_dir(), root, &[])?;
+        self.deliver(root, &[])?;
         if !self.drain()? {
             return Ok(false);
         }
@@ -242,8 +226,8 @@ impl<'a> Builder<'a> {
             .visit_all(self.read, extend.into_iter().collect());
         if let Some(dir) = orphans {
             let loops = self.groups.loops(self.read);
-            let batch = Batch::new(dir);
-            self.deliver(batch, dir, self.groups.orphans, &loops)?;
+            self.sink.open(dir, false)?;
+            self.deliver(self.groups.orphans, &loops)?;
             return self.drain();
         }
         Ok(true)
@@ -257,43 +241,35 @@ impl<'a> Builder<'a> {
                     return Ok(false);
                 }
             }
-            self.deliver(Batch::new(dir), dir, group, &[])?;
+            self.sink.open(dir, false)?;
+            self.deliver(group, &[])?;
         }
         Ok(true)
     }
 
-    /// Entrega os itens de um grupo, em partes se forem muitos.
-    fn deliver(
-        &mut self,
-        mut batch: Batch,
-        dir: DirId,
-        group: usize,
-        more: &[Place],
-    ) -> Result<(), TreeError> {
-        let ids = self.tree.dir_ids();
+    /// Entrega os itens de um grupo, que vão para a pasta aberta.
+    fn deliver(&mut self, group: usize, more: &[Place]) -> Result<(), MftError> {
         let own = self.groups.range(group).map(Err);
         for next in own.chain(more.iter().copied().map(Ok)) {
             let place = next.unwrap_or_else(|index| self.groups.order[index]);
             let item = self.read.item(place);
-            let node = if item.marks.has(Marks::DIR) {
+            if item.marks.has(Marks::DIR) {
                 // Cada pasta aparece uma vez só, mesmo em uma tabela estragada.
-                let Some(group) = self.groups.visit(&item) else {
-                    continue;
-                };
-                let id = ids.next()?;
-                self.pending.push((group, id));
-                Node::dir(id)
+                if let Some(group) = self.groups.visit(&item) {
+                    self.pending.push((group, self.sink.dir(item.name)?));
+                }
             } else {
-                leaf(&item)
-            };
-            batch.push(item.name, node)?;
-            if batch.bytes() >= PART_BYTES {
-                batch.mark_continues();
-                self.tree.add(&batch)?;
-                batch = Batch::new(dir);
+                let leaf = Leaf {
+                    marks: item.marks,
+                    record: item.record,
+                    modified: item.modified,
+                    disk: item.disk,
+                    logical: item.logical,
+                };
+                self.sink.leaf(item.name, &leaf)?;
             }
         }
-        self.tree.add(&batch)
+        Ok(())
     }
 
     fn has_unreached(&self) -> bool {
@@ -301,25 +277,5 @@ impl<'a> Builder<'a> {
         let common = self.groups.numbers.iter().skip(FIRST_COMMON as usize);
         let mut dirs = common.filter_map(|&number| self.groups.dirs.get(number as usize));
         dirs.any(|dir| !dir.visited)
-    }
-}
-
-fn leaf(item: &Item<'_>) -> Node {
-    let (disk, logical) = (ByteSize::new(item.disk), ByteSize::new(item.logical));
-    let node = if item.marks.has(Marks::LINK) {
-        Node::link(disk, logical)
-    } else {
-        Node::file(disk, logical)
-    };
-    let node = node
-        .with_modified(item.modified)
-        .with_attributes(Attributes {
-            online_only: item.marks.has(Marks::ONLINE),
-            compressed: item.marks.has(Marks::COMPRESSED),
-        });
-    if item.marks.has(Marks::SHARED) {
-        node.with_key(FileKey(item.record.into()))
-    } else {
-        node
     }
 }

@@ -174,3 +174,19 @@ fn unread_folders_and_strange_names_are_reported() {
     );
     assert_eq!(report["issues"]["details"][0]["kind"], "denied");
 }
+
+#[test]
+#[cfg(windows)]
+fn a_helper_without_a_channel_stops_without_a_word() {
+    let channel = "0".repeat(32);
+    let result = hectare(&["--hectare-helper", &channel, "4"], None);
+    assert_eq!(result, (1, String::new(), String::new()));
+}
+
+#[test]
+fn elevate_changes_nothing_for_a_folder() {
+    let root = sample();
+    let (code, output, errors) = hectare(&["scan", "--elevate"], Some(root.path()));
+    assert_eq!((code, errors.as_str()), (0, ""));
+    assert!(!output.contains("Varredura pasta por pasta"), "{output}");
+}

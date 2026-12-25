@@ -10,7 +10,7 @@ A lógica fica em duas partes:
 Há dois motores, que dão a mesma árvore:
 
 - **Comum:** abre pasta por pasta. Funciona em qualquer disco e sistema.
-- **MFT:** lê a tabela de arquivos de um volume NTFS direto do disco. Exige administrador. Se não der, o comum assume, e `Scan::fallback` diz o motivo.
+- **MFT:** lê a tabela de arquivos de um volume NTFS direto do disco. Exige administrador. Se não der, o comum assume, e `Scan::fallback` diz o motivo. Com `Options::elevate`, o Windows pede a permissão, e só um processo auxiliar a recebe.
 
 ## Regras
 
@@ -23,6 +23,7 @@ Há dois motores, que dão a mesma árvore:
 - Um arquivo que está na nuvem não é baixado.
 - Todo o `unsafe` fica em `sys/windows/calls.rs`, atrás de funções seguras.
 - O volume é aberto só para leitura.
+- Só o processo auxiliar recebe poder de administrador, e só depois de um pedido claro. Ele apenas lê a MFT.
 - O `hectare-ntfs` não acessa o disco, não usa `unsafe` e não confia nos dados. Um registro estragado vira um erro, sem pânico.
 
 ## Como funciona
@@ -52,7 +53,8 @@ Uma pasta enorme é enviada em partes de 128 KB, por um canal só dela. Enquanto
 1. `engine.rs` decide se a MFT pode ser usada. No modo automático, só quando a pasta escolhida é um volume inteiro.
 2. `mft/reader.rs` acha todos os pedaços da tabela, a partir do primeiro setor e do primeiro registro.
 3. `mft/pipeline.rs` lê blocos de 1 MB em até 8 threads e guarda só o que a árvore precisa. Em HD são só duas threads, e um bloco é lido por vez, na ordem do disco. Um registro gravado pela metade é relido.
-4. `mft/assemble.rs` agrupa os itens por pasta, contando quantos cada uma tem, e entrega à árvore a partir da raiz.
+4. `mft/assemble.rs` agrupa os itens por pasta, contando quantos cada uma tem, e os entrega a partir da raiz.
+5. `mft/sink.rs` recebe os itens e monta a árvore. Com o auxiliar, quem os recebe primeiro é o canal.
 
 Itens cuja pasta não existe mais ficam em `<órfãos>`. Em um disco em uso, alguns aparecem porque a pasta foi criada durante a leitura.
 
@@ -63,6 +65,28 @@ Itens cuja pasta não existe mais ficam em `<órfãos>`. Em um disco em uso, alg
 - **A posição da tabela vem dos próprios bytes do disco.** O mesmo código lê um disco de verdade e um disco simulado nos testes.
 - **Dados em blocos de memória, sem vetores que crescem.** Um vetor que dobra copia tudo e chega a ocupar o triplo.
 - **Uma tabela com mais de 1% de registros danificados não é confiável.** O motor comum assume.
+
+### Processo auxiliar
+
+É este mesmo programa, aberto como administrador com um argumento próprio. Por isso, quem usa `Options::elevate` precisa chamar `run_helper` ao começar.
+
+1. `helper.rs` cria o canal, pede a permissão em outra thread e espera o auxiliar.
+2. O auxiliar lê a MFT com o mesmo código do motor e envia os itens em mensagens de até 256 KB (`helper/server.rs`).
+3. O Hectare confere cada mensagem e monta a árvore enquanto elas chegam (`helper/client.rs`).
+4. O auxiliar termina quando acaba ou quando o canal fecha.
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| `helper/protocol.rs` | formato, limites e conferência das mensagens |
+| `sys/windows/pipe.rs` | canal e quem pode usá-lo |
+| `sys/windows/elevate.rs`, `process.rs` | pergunta do Windows e o processo aberto |
+
+- **O auxiliar envia itens, e não o acesso ao disco.** Quem lê o disco direto lê o conteúdo de qualquer arquivo.
+- **A árvore é montada fora do auxiliar.** Não existem duas árvores na memória.
+- **As pastas são numeradas pela ordem de envio.** O número não precisa ir na mensagem.
+- **Depois de um cancelamento, o auxiliar tem 100 ms.** Passado esse tempo, vale o que já chegou.
+
+As ameaças e as proteções estão em `docs/seguranca-do-auxiliar.md`.
 
 ## Leitor de NTFS
 
@@ -121,13 +145,17 @@ cargo test -p hectare-scan --release --lib three_million -- --ignored --nocaptur
 
 `tests/engines.rs` compara os dois motores em volumes de verdade e mede os tempos. Exige administrador e roda no GitHub Actions.
 
+`src/helper/tests.rs` confere as mensagens na memória, e `src/helper/tests/processes.rs` usa dois processos de verdade. Os casos que leem um disco exigem administrador e rodam no GitHub Actions. A pergunta do Windows só aparece para uma pessoa, então precisa de um teste manual.
+
 `tests/ntfs_images.rs` compara o leitor de NTFS com o sistema, em discos criados pelos roteiros de `tests/ntfs_images/`. Os roteiros exigem administrador e só devem rodar em uma máquina descartável. O GitHub Actions faz isso em `.github/workflows/ntfs.yml`, com registros de 1 KB e de 4 KB.
 
-O fuzzing exige o Rust nightly e o `cargo-fuzz`, e também roda no GitHub Actions: 60 segundos por alvo a cada mudança no leitor. Antes de fechar uma etapa que mexa nele, são 3.600 segundos.
+O fuzzing exige o Rust nightly e o `cargo-fuzz`, e também roda no GitHub Actions: 60 segundos por alvo a cada mudança. Antes de fechar uma etapa que mexa no leitor ou nas mensagens, são 3.600 segundos.
 
 ```
 cd features/scan/ntfs
 cargo +nightly fuzz run record
+cd ../engine
+cargo +nightly fuzz run messages
 ```
 
 No Windows, criar links simbólicos exige administrador ou o modo de desenvolvedor. Sem isso, o teste avisa e termina. No GitHub Actions, a falta vira erro.

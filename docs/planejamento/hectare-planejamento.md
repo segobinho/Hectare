@@ -783,6 +783,12 @@ A etapa tem duas partes. A parte B só começa depois que você aprovar a parte 
 11. **Riscos e dificuldades.** É a parte mais sensível em segurança. Antivírus podem desconfiar de um programa sem assinatura digital.
 12. **Definição de concluída.** Lista comum, mais um documento com ameaças consideradas e proteções.
 
+**Teste pendente.** A pergunta do Windows só aparece para uma pessoa na frente do computador. A etapa foi planejada com esse teste para depois. Em um terminal comum, `hectare scan C:\ --elevate` deve:
+
+- mostrar a pergunta e, ao permitir, varrer pela MFT;
+- ao recusar, varrer pasta por pasta e dizer que a permissão foi recusada;
+- não deixar nenhum processo do Hectare aberto no fim, nem ao fechar o terminal no meio.
+
 ## Etapa 7: geometria dos gráficos
 
 1. **Objetivo.** Calcular posições, tamanhos e cores dos gráficos sem depender de janela.

@@ -18,6 +18,11 @@ pub struct Options {
     pub threads: Option<NonZeroUsize>,
     /// Como varrer.
     pub engine: Engine,
+    /// Pedir permissão ao Windows quando a MFT exigir administrador.
+    ///
+    /// Só um processo auxiliar a recebe. Ele é este mesmo programa, que
+    /// precisa chamar [`run_helper`](crate::run_helper) ao começar.
+    pub elevate: bool,
 }
 
 impl Options {

@@ -1,6 +1,6 @@
 //! Leitura de uma pasta em cada sistema.
 
-#[cfg(any(windows, test))]
+#[cfg(any(windows, test, fuzzing))]
 pub(crate) mod attributes;
 pub(crate) mod path;
 pub(crate) mod portable;
@@ -9,7 +9,7 @@ pub(crate) mod portable;
 pub(crate) mod linux;
 #[cfg(windows)]
 pub(crate) mod windows;
-#[cfg(any(windows, test))]
+#[cfg(any(windows, test, fuzzing))]
 pub(crate) mod wtf8;
 
 use crate::Estimates;

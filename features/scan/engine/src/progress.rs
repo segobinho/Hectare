@@ -75,6 +75,13 @@ impl Control {
         self.disk.fetch_add(disk, Relaxed);
     }
 
+    /// Informa o que outro processo já contou.
+    #[cfg(any(windows, test, fuzzing))]
+    pub(crate) fn set_items(&self, items: u64, disk: u64) {
+        self.items.store(items, Relaxed);
+        self.disk.store(disk, Relaxed);
+    }
+
     /// Esquece o que já foi contado, porque a varredura vai recomeçar.
     #[cfg(windows)]
     pub(crate) fn restart(&self) {

@@ -32,6 +32,8 @@ missing_docs = "warn"
 rust_2018_idioms = { level = "warn", priority = -1 }
 # Só `features/scan/engine/src/sys/windows/calls.rs` abre exceção.
 unsafe_code = "deny"
+# O `cargo-fuzz` define `fuzzing`.
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)"] }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }

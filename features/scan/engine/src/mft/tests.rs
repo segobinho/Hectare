@@ -1,4 +1,4 @@
-use super::{MftError, ROOT, Request, Source, Table, assemble::ORPHANS};
+use super::{MftError, ROOT, Request, Source, Table, TreeSink, assemble::ORPHANS};
 use crate::{Control, Issues, Operation};
 use hectare_core::{Completeness, EntryKind, Tree};
 use hectare_ntfs::{FileRef, NtfsError};
@@ -29,20 +29,30 @@ const NEW_YEAR: i64 = (1_767_225_600 + 11_644_473_600) * 10_000_000;
 
 fn scan(
     source: &impl Source,
-    request: &Request<'_>,
+    request: &Request,
     control: &Control,
 ) -> Result<(Tree, Issues), MftError> {
-    super::scan(source, &Table::open(source)?, request, control)
+    let shown = Path::new("X:\\");
+    let mut sink = TreeSink::new(shown)?;
+    let damaged = super::scan(source, &Table::open(source)?, request, control, &mut sink)?;
+    super::finish(sink, damaged, shown, control)
 }
 
 /// Um disco na memória. Os registros que faltam ficam em branco.
-struct Disk {
+pub(crate) struct Disk {
     records: BTreeMap<usize, RecordBuilder>,
     /// Onde a tabela está: primeiro cluster e quantidade de cada pedaço.
     pieces: Vec<(u64, u64)>,
 }
 
-struct Image(Vec<u8>);
+pub(crate) struct Image(Vec<u8>);
+
+impl Image {
+    /// Estraga um registro, no primeiro pedaço da tabela.
+    pub(crate) fn damage(&mut self, index: usize) {
+        self.0[4 * CLUSTER as usize + index * RECORD + 510] ^= 1;
+    }
+}
 
 impl Source for Image {
     fn read_at(&self, offset: u64, buffer: &mut [u8]) -> io::Result<()> {
@@ -64,14 +74,14 @@ fn units(name: &str) -> Vec<u16> {
     name.encode_utf16().collect()
 }
 
-fn dir(parent: usize, name: &str) -> RecordBuilder {
+pub(crate) fn dir(parent: usize, name: &str) -> RecordBuilder {
     RecordBuilder::new(RECORD)
         .dir()
         .information(NEW_YEAR, 0)
         .file_name(at(parent), &units(name), 1)
 }
 
-fn file(parent: usize, name: &str, logical: u64) -> RecordBuilder {
+pub(crate) fn file(parent: usize, name: &str, logical: u64) -> RecordBuilder {
     let sizes = Sizes {
         allocated: logical.next_multiple_of(CLUSTER),
         logical,
@@ -86,14 +96,14 @@ fn file(parent: usize, name: &str, logical: u64) -> RecordBuilder {
 
 impl Disk {
     /// Um volume com a raiz e nada mais.
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self {
             records: BTreeMap::from([(5, dir(5, "."))]),
             pieces: vec![(4, 100)],
         }
     }
 
-    fn with(mut self, index: usize, record: RecordBuilder) -> Self {
+    pub(crate) fn with(mut self, index: usize, record: RecordBuilder) -> Self {
         assert!(self.records.insert(index, record).is_none());
         self
     }
@@ -118,7 +128,7 @@ impl Disk {
         RecordBuilder::new(RECORD).non_resident(0x80, "", skipped, sizes, &runs)
     }
 
-    fn image(&self) -> Image {
+    pub(crate) fn image(&self) -> Image {
         let mut disk = self.records.clone();
         disk.entry(0).or_insert_with(|| {
             self.own(0, self.pieces.len())
@@ -141,9 +151,8 @@ impl Disk {
     }
 }
 
-fn request(threads: usize) -> Request<'static> {
+pub(crate) fn request(threads: usize) -> Request {
     Request {
-        shown: Path::new("X:\\"),
         dir: FileRef::from_raw(at(ROOT as usize)),
         in_order: false,
         threads,
@@ -172,7 +181,7 @@ fn read(disk: &Disk) -> (Tree, u64) {
 }
 
 /// Tipo, espaço e conteúdo de cada item, pelo caminho.
-fn paths(tree: &Tree) -> BTreeMap<String, (EntryKind, u64, u64)> {
+pub(crate) fn paths(tree: &Tree) -> BTreeMap<String, (EntryKind, u64, u64)> {
     let mut found = BTreeMap::new();
     let mut pending = vec![(tree.root().id(), String::new())];
     while let Some((dir, above)) = pending.pop() {
@@ -448,8 +457,7 @@ fn a_damaged_record_is_an_issue() {
         .with(30, file(5, "bom", 1))
         .with(31, file(5, "ruim", 1));
     let mut image = disk.image();
-    let bad = 4 * CLUSTER as usize + 31 * RECORD;
-    image.0[bad + 510] ^= 1;
+    image.damage(31);
     let (tree, issues) = scan(&image, &request(2), &Control::new()).unwrap();
     assert_eq!(names(&tree), ["bom"]);
     assert_eq!(tree.root().completeness(), Completeness::Partial);
@@ -692,7 +700,7 @@ fn a_huge_folder_arrives_in_parts() {
 }
 
 /// Um disco com muitos arquivos, criados na hora de ler.
-struct Endless {
+pub(crate) struct Endless {
     records: u64,
     template: Vec<u8>,
     first: Vec<u8>,
@@ -704,7 +712,7 @@ struct Endless {
 const NAME: &str = "arq-0000000000.txt";
 
 impl Endless {
-    fn new(records: u64, delay: Duration) -> Self {
+    pub(crate) fn new(records: u64, delay: Duration) -> Self {
         let clusters = records.div_ceil(PER_CLUSTER as u64);
         let sizes = Sizes {
             allocated: clusters * CLUSTER,
@@ -769,7 +777,8 @@ impl Source for Endless {
 
 #[test]
 fn cancelling_before_the_first_read_gives_an_incomplete_tree() {
-    let (tree, issues) = super::nothing(Path::new("/disco")).unwrap();
+    let sink = TreeSink::new(Path::new("/disco")).unwrap();
+    let (tree, issues) = super::finish(sink, 0, Path::new("/disco"), &Control::new()).unwrap();
     assert_eq!((tree.root().file_count(), issues.total()), (0, 0));
     assert_ne!(tree.root().completeness(), Completeness::Complete);
 }

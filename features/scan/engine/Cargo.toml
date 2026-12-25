@@ -13,16 +13,25 @@ crossbeam-deque.workspace = true
 hectare-core.workspace = true
 thiserror.workspace = true
 
-[target.'cfg(windows)'.dependencies]
+# O fuzzing das mensagens roda no Linux.
+[target.'cfg(any(windows, fuzzing))'.dependencies]
 hectare-ntfs.workspace = true
+
+[target.'cfg(windows)'.dependencies]
 windows-sys = { workspace = true, features = [
     "Win32_Foundation",
     "Win32_Security",
+    "Win32_Security_Authorization",
     "Win32_Storage_FileSystem",
+    "Win32_System_Com",
     "Win32_System_IO",
     "Win32_System_Ioctl",
+    "Win32_System_Pipes",
+    "Win32_System_Registry",
     "Win32_System_Threading",
     "Win32_System_WindowsProgramming",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
 ] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
