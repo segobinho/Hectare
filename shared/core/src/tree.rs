@@ -1,7 +1,7 @@
 //! Consulta da árvore pronta.
 
 use crate::{
-    ByteSize, Extension, TreeBuilder,
+    ByteSize, ExtId, Extension, TreeBuilder,
     node::{Attributes, EntryKind, Flags, Node, NodeId, Timestamp},
     store::Store,
 };
@@ -73,6 +73,13 @@ impl Tree {
     pub fn path(&self, id: NodeId, separator: u8) -> Option<Vec<u8>> {
         self.store.live(id)?;
         Some(self.store.path(id, separator))
+    }
+
+    /// Extensões que existem na árvore, na ordem de [`ExtId::index`].
+    ///
+    /// As duas primeiras são [`Extension::None`] e [`Extension::Other`].
+    pub fn extensions(&self) -> impl Iterator<Item = Extension<'_>> {
+        self.store.exts.all()
     }
 
     /// Memória usada e espaço vazio.
@@ -162,6 +169,13 @@ impl<'a> Entry<'a> {
     #[must_use]
     pub fn extension(&self) -> Extension<'a> {
         self.store.exts.get(self.node.ext)
+    }
+
+    /// Número da extensão, para consultar uma lista feita com
+    /// [`Tree::extensions`].
+    #[must_use]
+    pub const fn extension_id(&self) -> ExtId {
+        self.node.ext
     }
 
     /// Quantos itens que não são pastas existem dentro desta pasta, em

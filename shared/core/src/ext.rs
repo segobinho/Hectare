@@ -20,11 +20,20 @@ pub enum Extension<'a> {
     Known(&'a [u8]),
 }
 
-/// Posição de uma extensão na tabela.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct ExtId(u16);
+/// Número de uma extensão, igual em todos os itens da mesma árvore que a têm.
+///
+/// Serve para fazer uma conta por extensão, e não por arquivo. Veja
+/// [`Tree::extensions`](crate::Tree::extensions).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct ExtId(u16);
 
 impl ExtId {
+    /// Posição na lista de [`Tree::extensions`](crate::Tree::extensions).
+    #[must_use]
+    pub const fn index(self) -> usize {
+        self.0 as usize
+    }
+
     pub(crate) const NONE: Self = Self(0);
     const OTHER: Self = Self(1);
     /// Posição da primeira extensão de verdade.
@@ -84,6 +93,15 @@ impl ExtTable {
         self.texts.push(text);
         self.ids.insert(text, id);
         id
+    }
+
+    /// Todas as extensões, na ordem dos números.
+    pub(crate) fn all(&self) -> impl Iterator<Item = Extension<'_>> {
+        let known = self
+            .texts
+            .iter()
+            .map(|text| Extension::Known(text.as_bytes()));
+        [Extension::None, Extension::Other].into_iter().chain(known)
     }
 
     pub(crate) fn get(&self, id: ExtId) -> Extension<'_> {

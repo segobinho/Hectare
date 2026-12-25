@@ -35,8 +35,20 @@ jobs:
         run: cargo fmt --all --check
       - name: Avisos
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      # Fica no terminal padrão de cada sistema. O bash do Git liga privilégios
+      # de administrador que abrem até as pastas negadas dos testes.
       - name: Testes
-        run: cargo test --workspace --all-features --locked
+        id: testes
+        run: cargo test --workspace --all-features --locked > testes.txt 2>&1
+      # O teste que falhou aparece na página da rodada, sem abrir o registro.
+      - name: Resultado dos testes
+        if: ${{ !cancelled() && steps.testes.outcome != 'skipped' }}
+        shell: bash
+        run: |
+          cat testes.txt
+          if [ "${{ steps.testes.outcome }}" = failure ]; then
+            echo "::error::$(grep -a -A 3 'panicked at\|^error' testes.txt | tail -c 3000 | sed -z 's/%/%25/g;s/\n/%0A/g')"
+          fi
       - name: Documentação
         run: cargo doc --workspace --no-deps --locked
 

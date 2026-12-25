@@ -1,0 +1,24 @@
+[package]
+name = "hectare-viz"
+description = "Posições, tamanhos e cores dos gráficos do Hectare, sem interface."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+hectare-core.workspace = true
+
+[dev-dependencies]
+criterion.workspace = true
+hectare-testkit.workspace = true
+proptest.workspace = true
+
+[[bench]]
+name = "charts"
+harness = false
+
+[lints]
+workspace = true

@@ -2,7 +2,7 @@
 
 Analisador de armazenamento em Rust, com interface em [GPUI](https://github.com/zed-industries/gpui). Mostra o que ocupa espaço no disco e ajuda a liberar.
 
-**Situação:** em desenvolvimento, na Etapa 6 de 16. Já é possível varrer uma pasta ou um disco pelo terminal e, com a sua permissão, ler um disco NTFS inteiro pela tabela de arquivos dele. A interface chega na Etapa 9.
+**Situação:** em desenvolvimento, na Etapa 7 de 16. Já é possível varrer uma pasta ou um disco pelo terminal e, com a sua permissão, ler um disco NTFS inteiro pela tabela de arquivos dele. O cálculo do treemap e do sunburst também está pronto. A interface chega na Etapa 9.
 
 ## Objetivos
 
@@ -26,6 +26,7 @@ cargo run --release -- volumes
 | Pasta | Conteúdo |
 | --- | --- |
 | `apps/cli` | comando `hectare` |
+| `features/explore` | cálculo dos gráficos |
 | `features/scan` | varredura de pastas |
 | `shared/core` | árvore de arquivos e somas |
 | `shared/testkit` | ferramentas de teste |

@@ -138,7 +138,7 @@ mod windows {
         let result = match RawVolume::open(drive) {
             Ok(volume) => scan_here(volume, &job, shown, control),
             Err(error) if options.elevate && error.kind() == io::ErrorKind::PermissionDenied => {
-                helper::scan(&job, shown, control, helper::elevate)
+                helper::scan(&job, shown, control, helper::GRACE, helper::elevate)
             }
             Err(error) => Err(FallbackReason::from_read(&error)),
         };

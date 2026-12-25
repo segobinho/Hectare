@@ -26,7 +26,7 @@ mod tree;
 pub use batch::{Batch, FileKey, Item};
 pub use builder::{DirIds, SharedFile, TreeBuilder};
 pub use error::TreeError;
-pub use ext::Extension;
+pub use ext::{ExtId, Extension};
 pub use node::{Attributes, DirId, EntryKind, NodeId, Timestamp};
 pub use size::{ByteSize, HumanSize, Unit};
 pub use sort::{Direction, SortKey};

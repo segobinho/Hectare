@@ -63,6 +63,18 @@ fn folder_shows_totals_and_the_newest_date() {
 }
 
 #[test]
+fn extension_numbers_match_the_list() {
+    let tree = sample(b"/");
+    let extensions: Vec<_> = tree.extensions().collect();
+    let expected = [Extension::None, Extension::Other, Extension::Known(b"jpg")];
+    assert_eq!(extensions, expected);
+    let docs = tree.children(tree.root().id()).next().unwrap();
+    for entry in tree.children(docs.id()).chain([docs, tree.root()]) {
+        assert_eq!(extensions[entry.extension_id().index()], entry.extension());
+    }
+}
+
+#[test]
 fn only_common_files_have_extension() {
     let tree = sample(b"/");
     let docs = tree.get(photo(&tree)).unwrap().parent().unwrap();

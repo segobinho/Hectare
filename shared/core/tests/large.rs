@@ -13,24 +13,7 @@ const MB: usize = 1_000_000;
 /// Constrói uma árvore de `items` itens e confere os totais e a memória.
 fn check(items: usize) {
     let mut source = LargeTree::new(items, 42);
-    let mut builder = TreeBuilder::new(b"/").unwrap();
-    let issued = builder.dir_ids();
-    let mut ids = vec![builder.root_dir()];
-    // O gerador só diz de qual pasta são os itens depois de entregá-los.
-    let mut inside: Vec<(Vec<u8>, Item)> = Vec::new();
-    while let Some(dir) = source.next_dir(|name, item| {
-        let content = if item.dir.is_some() {
-            let id = issued.next().unwrap();
-            ids.push(id);
-            Item::dir(id)
-        } else {
-            Item::file(ByteSize::new(item.disk), ByteSize::new(item.logical))
-        };
-        inside.push((name.to_vec(), content));
-    }) {
-        builder.add(&batch(ids[dir], inside.drain(..))).unwrap();
-    }
-    let tree = builder.finish().unwrap();
+    let tree = source.build().unwrap();
     let (root, totals) = (tree.root(), source.totals());
     assert_eq!(root.disk(), ByteSize::new(totals.disk));
     assert_eq!(root.logical(), ByteSize::new(totals.logical));

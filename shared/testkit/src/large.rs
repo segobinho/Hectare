@@ -1,6 +1,7 @@
 //! Árvores grandes, geradas pasta por pasta para não ocupar memória.
 
 use crate::generator::Random;
+use hectare_core::{Batch, ByteSize, Item, Tree, TreeBuilder, TreeError};
 
 #[cfg(test)]
 mod tests;
@@ -96,6 +97,33 @@ impl LargeTree {
             }
         }
         Some(dir)
+    }
+
+    /// Gera o que falta e devolve a árvore pronta.
+    ///
+    /// # Errors
+    ///
+    /// Os mesmos do [`TreeBuilder`].
+    pub fn build(&mut self) -> Result<Tree, TreeError> {
+        let mut builder = TreeBuilder::new(b"/")?;
+        let issued = builder.dir_ids();
+        let mut ids = vec![builder.root_dir()];
+        let mut inside = Vec::new();
+        while let Some(dir) = self.next_dir(|name, item| inside.push((name.to_vec(), item))) {
+            let mut batch = Batch::new(ids[dir]);
+            for (name, item) in inside.drain(..) {
+                let content = if item.dir.is_some() {
+                    let id = issued.next()?;
+                    ids.push(id);
+                    Item::dir(id)
+                } else {
+                    Item::file(ByteSize::new(item.disk), ByteSize::new(item.logical))
+                };
+                batch.push(&name, content)?;
+            }
+            builder.add(&batch)?;
+        }
+        builder.finish()
     }
 
     /// Totais do que já foi gerado.

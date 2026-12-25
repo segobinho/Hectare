@@ -16,7 +16,7 @@ mod tests;
 pub(crate) use protocol::Job;
 
 #[cfg(windows)]
-pub(crate) use windows::{elevate, run_if_asked, scan};
+pub(crate) use windows::{GRACE, elevate, run_if_asked, scan};
 
 /// Trata bytes quaisquer como se viessem do outro processo.
 #[cfg(fuzzing)]
@@ -71,8 +71,8 @@ mod windows {
     /// Quanto o outro lado tem para começar a conversa. É muito porque um
     /// antivírus pode examinar o programa antes.
     const START: Duration = Duration::from_secs(30);
-    /// Depois de um cancelamento, quanto o auxiliar tem para enviar o que leu.
-    const GRACE: Duration = Duration::from_millis(100);
+    /// Quanto esperar o auxiliar depois de um cancelamento.
+    pub(crate) const GRACE: Duration = Duration::from_millis(100);
 
     /// Pede a permissão e abre o auxiliar.
     pub(crate) fn elevate(name: &str) -> io::Result<OwnedHandle> {
@@ -81,10 +81,13 @@ mod windows {
     }
 
     /// Varre com o auxiliar. `launch` recebe o nome do canal e abre o processo.
+    ///
+    /// Depois de um cancelamento, o auxiliar tem `grace` para enviar o que leu.
     pub(crate) fn scan(
         job: &Job,
         shown: &Path,
         control: &Control,
+        grace: Duration,
         launch: impl FnOnce(&str) -> io::Result<OwnedHandle> + Send + 'static,
     ) -> Result<(Tree, Issues), FallbackReason> {
         let failed = |error: io::Error| lost(&error);
@@ -117,10 +120,10 @@ mod windows {
                 let now = Instant::now();
                 cancelled_at.set(Some(now));
                 // Se falhar, o auxiliar já terminou.
-                _ = protocol::send_cancel(&mut pipe.during(|| now.elapsed() < GRACE));
+                _ = protocol::send_cancel(&mut pipe.during(|| now.elapsed() < grace));
                 now
             });
-            since.elapsed() < GRACE
+            since.elapsed() < grace
         }));
         match incoming.reply() {
             Ok(Reply::Hello) => greeted.set(true),

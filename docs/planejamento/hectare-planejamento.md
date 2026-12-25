@@ -503,7 +503,7 @@ Cada uma só entra na etapa que precisa dela, com a justificativa no plano da et
 | `notify` | avisos de mudança | cobre os três sistemas |
 | `trash` | Lixeira | regras diferentes em cada sistema |
 | `rust-i18n` | idiomas | já vem com o `gpui-kit` |
-| `proptest`, `criterion`, `insta`, `tempfile`, `cargo-fuzz` | testes | não vão para o programa final |
+| `proptest`, `criterion`, `tempfile`, `cargo-fuzz` | testes | não vão para o programa final |
 
 `cargo-deny` verifica licenças e falhas conhecidas a cada mudança. **Código inseguro** (`unsafe`) só é aceito nos módulos `sys` de `hectare-scan`, com comentário explicando por que é correto. Os demais crates usam `#![forbid(unsafe_code)]`.
 
@@ -546,7 +546,7 @@ Uma etapa só pode ser apresentada para aprovação quando todos os critérios a
 | Fuzzing | bytes arbitrários no leitor de NTFS, nos snapshots e no canal do processo auxiliar | `cargo-fuzz` | 60 s por alvo a cada mudança e 1 hora antes de fechar a etapa, sem travar, sem pânico e com memória limitada |
 | Desempenho | tempo, memória e uso de CPU | `criterion` e um medidor próprio de tempo e pico de memória | metas da tabela abaixo |
 | Estresse | 1, 5 e 10 milhões de itens, 10 mil níveis de pasta, 1 milhão de arquivos em uma pasta | gerador do `hectare-testkit` | termina, com resultado exato e memória dentro da meta |
-| Regressão | todo erro corrigido ganha um teste que falhava antes | `cargo test`, `insta` | nenhum teste antigo quebra, e nenhuma medição piora mais de 10% sem justificativa |
+| Regressão | todo erro corrigido ganha um teste que falhava antes | `cargo test` | nenhum teste antigo quebra, e nenhuma medição piora mais de 10% sem justificativa |
 | Interface | estado, seleção, teclado, telas em claro e escuro | ferramentas de teste do GPUI | 100% passam, e as imagens das telas são conferidas em cada mudança |
 | Qualidade | formatação, avisos, licenças, documentação | `fmt`, `clippy`, `cargo-deny`, `cargo doc` | zero avisos |
 
@@ -794,13 +794,13 @@ A etapa tem duas partes. A parte B só começa depois que você aprovar a parte 
 1. **Objetivo.** Calcular posições, tamanhos e cores dos gráficos sem depender de janela.
 2. **Justificativa técnica.** Geometria pura é fácil de testar com exatidão e pode rodar em segundo plano.
 3. **Funcionalidades.** Treemap squarified, sunburst, agrupamento de itens pequenos, busca por posição, chave estável por item e paletas por tipo, idade e profundidade.
-4. **Arquivos, módulos e crates.** `hectare-viz`: `treemap.rs`, `sunburst.rs`, `hit.rs`, `group.rs`, `color.rs`, `geometry.rs`.
-5. **Dependências.** Nenhuma no produto. `insta` nos testes.
+4. **Arquivos, módulos e crates.** `hectare-viz`: `treemap.rs`, `sunburst.rs`, `hit.rs`, `group.rs`, `color.rs`, `geometry.rs`. No detalhamento entraram `chart.rs`, com o que os dois gráficos têm em comum, e `kind.rs`, com o tipo de cada extensão. O `hectare-core` ganhou `ExtId` e `Tree::extensions`.
+5. **Dependências.** Nenhuma. O plano previa `insta` nos testes, mas comparar arquivos SVG como texto bastou.
 6. **Estratégia de implementação.** Seguir o [artigo original do squarified](https://classes.engineering.wustl.edu/cse557/readings/squarified-treemap.pdf), sem recursão e com limite de itens por quadro.
 7. **Decisões arquiteturais.** Cálculo em `f64` e saída em `f32`. O resultado é uma lista pronta para pintar. Nenhum tipo do GPUI.
 8. **Testes.** Propriedades: retângulos não se sobrepõem, ficam dentro do pai, e a área é proporcional ao tamanho. A busca por posição confere com a busca em lista. Imagens de referência para casos fixos.
 9. **Critérios de aceitação.** Erro de área de no máximo 1 pixel por retângulo. A soma das áreas cobre o espaço disponível, descontadas as margens. Paletas aprovadas em simulação de daltonismo.
-10. **Desempenho.** 10 mil retângulos em até 5 ms. Busca por posição em até 10 µs.
+10. **Desempenho.** 10 mil retângulos em até 5 ms. Busca por posição em até 10 µs. Pasta com 1 milhão de arquivos em até 50 ms. Tipo que mais pesa em cada pasta, com 3,3 milhões de itens, em até 100 ms.
 11. **Riscos e dificuldades.** Pastas com um item enorme e muitos minúsculos geram retângulos finos. O agrupamento reduz o problema.
 12. **Definição de concluída.** Lista comum, mais imagens de exemplo para você avaliar.
 

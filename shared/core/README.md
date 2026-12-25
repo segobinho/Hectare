@@ -43,7 +43,7 @@ Modelo de dados do Hectare: a árvore de arquivos, com os totais de cada pasta. 
 - **Identidade com ou sem certeza.** O Linux diz quais arquivos têm outros nomes. O Windows dá uma identidade a todos, e só no final se sabe quais se repetem. As que não se repetem são descartadas.
 - **As consultas não expõem os vetores.** O armazenamento pode mudar sem afetar quem usa.
 - **Data em segundos, em 32 bits.** Vale até 2106. Fora disso, o item fica sem data.
-- **Extensões com até 16 bytes e 65.534 diferentes.** Cabem em 2 bytes por item. O texto mais longo depois do ponto é tratado como parte do nome, e as extensões que passam da quantidade viram `Extension::Other`.
+- **Extensões com até 16 bytes e 65.534 diferentes.** Cabem em 2 bytes por item. `ExtId` permite fazer uma conta por extensão, e não por arquivo. O texto mais longo depois do ponto é tratado como parte do nome, e as extensões que passam da quantidade viram `Extension::Other`.
 
 **Tamanhos**
 
