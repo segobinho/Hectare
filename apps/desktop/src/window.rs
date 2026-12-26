@@ -6,24 +6,29 @@ use crate::{
 };
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Div, Entity, FocusHandle, Focusable as _,
-    FontWeight, InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, Render,
-    SharedString, Styled as _, Subscription, Task, Window, actions,
+    InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, Render, Styled as _,
+    Subscription, Task, Window, actions,
     assets::IconName,
-    component::{Disableable as _, Icon, TitleBar, button::Button, h_flex, v_flex},
-    div, img,
+    component::{h_flex, v_flex},
+    div,
 };
+use hectare_analyze_ui::{AnalyzeTab, Analyzer, ShowInExplorer};
+use hectare_core::ItemPath;
 use hectare_design::{
-    ActiveDesign as _, Design, LOGO, Part, Space, TextSize,
-    components::{BarButton, Tone, bar_button, bar_icon_button, button, notice_band, tab},
+    ActiveDesign as _, Design, Part, Space, TextSize,
+    components::{TabState, Tone, button, notice_band, tab},
     watch_themes,
 };
-use hectare_explore_ui::{Explorer, PreferencesChanged, breadcrumb, chart_controls, selection_bar};
+use hectare_explore_ui::{
+    Explorer, PreferencesChanged, SearchFolder, chart_controls, selection_bar,
+};
 use hectare_scan_ui::{
     Home, IssuesPage, Reader, ReaderEvent, progress_band, reading_hint, reading_notice,
 };
 use hectare_session::{Content, Session};
 use rust_i18n::t;
 
+mod bar;
 #[cfg(test)]
 mod tests;
 
@@ -38,6 +43,8 @@ actions!(
         OpenSettings,
         /// Sai das configurações.
         GoBack,
+        /// Abre a busca, com o cursor no nome.
+        OpenSearch,
     ]
 );
 
@@ -45,18 +52,20 @@ const WINDOW: &str = "Hectare";
 
 /// Liga os atalhos da janela.
 pub fn bind_keys(cx: &mut App) {
-    let settings = if cfg!(target_os = "macos") {
-        "cmd-,"
+    let (settings, search) = if cfg!(target_os = "macos") {
+        ("cmd-,", "cmd-f")
     } else {
-        "ctrl-,"
+        ("ctrl-,", "ctrl-f")
     };
     cx.bind_keys([
         KeyBinding::new("f5", ReadAgain, Some(WINDOW)),
         KeyBinding::new("shift-f5", CancelReading, Some(WINDOW)),
         KeyBinding::new(settings, OpenSettings, Some(WINDOW)),
+        KeyBinding::new(search, OpenSearch, Some(WINDOW)),
         KeyBinding::new("escape", GoBack, Some(WINDOW)),
     ]);
     hectare_explore_ui::bind_keys(cx);
+    hectare_analyze_ui::bind_keys(cx);
 }
 
 /// Telas da janela.
@@ -64,6 +73,8 @@ pub fn bind_keys(cx: &mut App) {
 enum Page {
     Home,
     Explore,
+    /// Uma das telas do [`Analyzer`].
+    Analyze,
     Issues,
     Settings,
 }
@@ -77,6 +88,7 @@ pub struct Main {
     reader: Entity<Reader>,
     home: Entity<Home>,
     explorer: Entity<Explorer>,
+    analyzer: Entity<Analyzer>,
     issues: Entity<IssuesPage>,
     settings: Entity<SettingsPage>,
     focus: FocusHandle,
@@ -94,6 +106,7 @@ impl Main {
         let reader = cx.new(|cx| Reader::new(session.clone(), reading, cx));
         let explore = store.preferences().explore;
         let explorer = cx.new(|cx| Explorer::new(session.clone(), explore, window, cx));
+        let analyzer = cx.new(|cx| Analyzer::new(session.clone(), window, cx));
         let subscriptions = vec![
             cx.subscribe_in(&reader, window, |this, _, event, window, cx| match event {
                 ReaderEvent::Started => this.show(Page::Explore, window, cx),
@@ -104,6 +117,15 @@ impl Main {
                 cx.notify();
             }),
             cx.observe(&session, |_, _, cx| cx.notify()),
+            // O rodapé e a aba ativa vêm dela.
+            cx.observe(&analyzer, |_, _, cx| cx.notify()),
+            cx.subscribe_in(
+                &analyzer,
+                window,
+                |this, _, _: &ShowInExplorer, window, cx| {
+                    this.show(Page::Explore, window, cx);
+                },
+            ),
             // Os botões do gráfico ficam na linha das abas.
             cx.subscribe(&explorer, |this, _, _: &PreferencesChanged, cx| {
                 this.save(cx);
@@ -122,6 +144,7 @@ impl Main {
             previous: Page::Home,
             home: cx.new(|cx| Home::new(reader.clone(), cx)),
             explorer,
+            analyzer,
             issues: cx.new(|cx| IssuesPage::new(reader.clone(), cx)),
             settings: cx.new(|cx| SettingsPage::new(reader.clone(), themes.clone(), cx)),
             session,
@@ -145,9 +168,13 @@ impl Main {
             self.previous = self.page;
         }
         self.page = page;
+        self.analyzer.update(cx, |analyzer, cx| {
+            analyzer.set_shown(page == Page::Analyze, cx);
+        });
         // O elemento que tinha o foco saiu da tela, e sem foco os atalhos param.
         let focus = match page {
             Page::Explore => self.explorer.focus_handle(cx),
+            Page::Analyze => self.analyzer.focus_handle(cx),
             Page::Home | Page::Issues | Page::Settings => self.focus.clone(),
         };
         window.focus(&focus, cx);
@@ -163,7 +190,7 @@ impl Main {
             return;
         }
         match self.page {
-            Page::Explore | Page::Issues => self.show(Page::Home, window, cx),
+            Page::Explore | Page::Analyze | Page::Issues => self.show(Page::Home, window, cx),
             Page::Settings => self.previous = Page::Home,
             Page::Home => {}
         }
@@ -171,6 +198,41 @@ impl Main {
 
     fn has_content(&self, cx: &App) -> bool {
         !matches!(self.session.read(cx).content(), Content::Empty)
+    }
+
+    /// Durante a leitura, uma resposta pela metade enganaria.
+    fn can_analyze(&self, cx: &App) -> bool {
+        matches!(self.session.read(cx).content(), Content::Ready(_))
+            && !self.reader.read(cx).is_reading()
+    }
+
+    /// Mostra uma das telas de análise.
+    fn analyze(&mut self, tab: AnalyzeTab, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if self.can_analyze(cx) {
+            self.analyzer
+                .update(cx, |analyzer, cx| analyzer.show(tab, window, cx));
+            self.show(Page::Analyze, window, cx);
+        }
+    }
+
+    /// Abre a busca. Quem está em uma pasta começa por ela.
+    fn search(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
+        match self.page {
+            Page::Explore => {
+                let folder = self.session.read(cx).folder().clone();
+                self.search_in(folder, window, cx);
+            }
+            Page::Analyze | Page::Issues => self.analyze(AnalyzeTab::Search, window, cx),
+            Page::Home | Page::Settings => {}
+        }
+    }
+
+    fn search_in(&mut self, folder: ItemPath, window: &mut Window, cx: &mut Context<'_, Self>) {
+        if self.can_analyze(cx) {
+            self.analyzer
+                .update(cx, |analyzer, cx| analyzer.search_in(folder, window, cx));
+            self.show(Page::Analyze, window, cx);
+        }
     }
 
     fn go_back(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
@@ -197,96 +259,6 @@ impl Main {
         });
     }
 
-    fn bar(&self, cx: &mut Context<'_, Self>) -> TitleBar {
-        let design = cx.design();
-        let colors = design.colors;
-        let place = match self.page {
-            Page::Home => None,
-            Page::Settings => Some(
-                div()
-                    .child(t!("settings.title").into_owned())
-                    .into_any_element(),
-            ),
-            Page::Explore | Page::Issues => {
-                let this = cx.weak_entity();
-                let go_home = move |window: &mut Window, cx: &mut App| {
-                    // Só falha se a janela já fechou.
-                    let _ = this.update(cx, |this, cx| this.show(Page::Home, window, cx));
-                };
-                Some(breadcrumb(&self.session, go_home, cx).into_any_element())
-            }
-        };
-        TitleBar::new()
-            .h(design.part(Part::Bar))
-            .bg(colors.bar)
-            .border_color(colors.bar_border)
-            .text_color(colors.bar_text)
-            .child(
-                h_flex()
-                    .size_full()
-                    .min_w_0()
-                    .gap(design.space(Space::Medium))
-                    .child(
-                        h_flex()
-                            .flex_shrink_0()
-                            .gap(design.space(Space::Small))
-                            .text_size(design.text(TextSize::Brand))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .child(img(LOGO).size(design.part(Part::Logo)))
-                            .child(crate::NAME),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .text_size(design.text(TextSize::Body))
-                            .children(place),
-                    )
-                    .children(self.bar_action(cx))
-                    .child(self.settings_button(cx)),
-            )
-    }
-
-    fn settings_button(&self, cx: &mut Context<'_, Self>) -> Button {
-        let label = t!("settings.title");
-        bar_icon_button("open-settings", IconName::Settings, label, cx)
-            .on_click(cx.listener(|this, _, window, cx| this.show(Page::Settings, window, cx)))
-    }
-
-    /// Ação da barra que depende da tela.
-    fn bar_action(&self, cx: &mut Context<'_, Self>) -> Option<Button> {
-        let back = |label: SharedString, cx: &App| {
-            bar_button("back", BarButton::Outlined, cx)
-                .icon(Icon::new(IconName::ArrowLeft))
-                .label(label)
-        };
-        let reader = self.reader.read(cx);
-        let action = match self.page {
-            Page::Settings => back(t!("settings.back").into(), cx)
-                .on_click(cx.listener(|this, _, window, cx| this.go_back(window, cx))),
-            Page::Home => {
-                let place = self.session.read(cx).place()?;
-                back(place.name.clone(), cx)
-                    .accessibility_label(t!("bar.back_to", name = place.name))
-                    .on_click(
-                        cx.listener(|this, _, window, cx| this.show(Page::Explore, window, cx)),
-                    )
-            }
-            Page::Explore | Page::Issues if reader.is_reading() => {
-                bar_button("cancel", BarButton::Outlined, cx)
-                    .icon(Icon::new(IconName::CircleX))
-                    .label(t!("bar.cancel"))
-                    .disabled(reader.is_cancelling())
-                    .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
-            }
-            Page::Explore | Page::Issues => bar_button("read-again", BarButton::Plain, cx)
-                .icon(Icon::new(IconName::RefreshCw))
-                .label(t!("bar.read_again"))
-                .on_click(cx.listener(|this, _, _, cx| this.read_again(cx))),
-        };
-        Some(action)
-    }
-
     fn read_again(&self, cx: &mut Context<'_, Self>) {
         if !self.reader.read(cx).is_reading() {
             self.reader.update(cx, Reader::read_again);
@@ -311,16 +283,39 @@ impl Main {
             .px(design.space(Space::Small))
             .border_b_1()
             .border_color(design.colors.divider);
-        let tabs = [
-            ("tab-explore", t!("tab.explore"), Page::Explore),
-            ("tab-issues", errors, Page::Issues),
+        let analyses = [
+            ("tab-search", t!("tab.search"), AnalyzeTab::Search),
+            ("tab-largest", t!("tab.largest"), AnalyzeTab::Largest),
+            ("tab-kinds", t!("tab.kinds"), AnalyzeTab::Kinds),
+            ("tab-ages", t!("tab.ages"), AnalyzeTab::Ages),
         ];
-        let tabs = tabs.map(|(id, label, page)| {
-            let show = cx.listener(move |this, _, window, cx| this.show(page, window, cx));
-            tab(id, label, page == self.page, show, cx)
+        let (shown, can_analyze) = (self.analyzer.read(cx).tab(), self.can_analyze(cx));
+        let analyses = analyses.map(|(id, label, page)| {
+            let state = match shown {
+                Some(shown) if shown == page => TabState::Active,
+                _ if can_analyze => TabState::Idle,
+                _ => TabState::Disabled,
+            };
+            let show = cx.listener(move |this, _, window, cx| this.analyze(page, window, cx));
+            tab(id, label, state, show, cx)
         });
+        let page_tab = |id, label, page| {
+            let state = if page == self.page {
+                TabState::Active
+            } else {
+                TabState::Idle
+            };
+            let show = cx.listener(move |this, _, window, cx| this.show(page, window, cx));
+            tab(id, label, state, show, cx)
+        };
+        let explore = page_tab("tab-explore", t!("tab.explore"), Page::Explore);
+        let issues = page_tab("tab-issues", errors, Page::Issues);
         let controls = (self.page == Page::Explore).then(|| chart_controls(&self.explorer, cx));
-        row.children(tabs).child(div().flex_1()).children(controls)
+        row.child(explore)
+            .children(analyses)
+            .child(issues)
+            .child(div().flex_1())
+            .children(controls)
     }
 
     /// Avisa que as preferências voltaram ao padrão.
@@ -350,6 +345,7 @@ impl Main {
         match self.page {
             Page::Home => self.home.clone().into_any_element(),
             Page::Explore => self.explorer.clone().into_any_element(),
+            Page::Analyze => self.analyzer.clone().into_any_element(),
             Page::Issues => self.issues.clone().into_any_element(),
             Page::Settings => self.settings.clone().into_any_element(),
         }
@@ -359,13 +355,20 @@ impl Main {
 impl Render for Main {
     fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let bar = self.bar(cx);
-        let is_open = matches!(self.page, Page::Explore | Page::Issues);
+        let is_open = matches!(self.page, Page::Explore | Page::Analyze | Page::Issues);
         let tabs = is_open.then(|| self.tabs(cx));
         let band = is_open.then(|| progress_band(&self.reader, &self.session, cx));
         let notice = (self.page != Page::Settings).then(|| reading_notice(&self.reader, cx));
         let damage = self.damage_notice(cx);
-        let footer = (self.page == Page::Explore)
-            .then(|| selection_bar(&self.session, reading_hint(&self.reader, cx), cx));
+        let footer = match self.page {
+            Page::Explore => Some(selection_bar(
+                &self.session,
+                reading_hint(&self.reader, cx),
+                cx,
+            )),
+            Page::Analyze => Some(self.analyzer.read(cx).footer(cx)),
+            Page::Home | Page::Issues | Page::Settings => None,
+        };
         let design = cx.design();
         v_flex()
             .size_full()
@@ -379,6 +382,10 @@ impl Render for Main {
             .on_action(cx.listener(|this, _: &CancelReading, _, cx| this.cancel(cx)))
             .on_action(cx.listener(|this, _: &OpenSettings, window, cx| {
                 this.show(Page::Settings, window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &OpenSearch, window, cx| this.search(window, cx)))
+            .on_action(cx.listener(|this, SearchFolder(folder), window, cx| {
+                this.search_in(folder.clone(), window, cx);
             }))
             .on_action(cx.listener(|this, _: &GoBack, window, cx| this.go_back(window, cx)))
             .child(bar)

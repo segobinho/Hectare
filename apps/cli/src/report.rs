@@ -87,7 +87,8 @@ pub(crate) fn write_text(
     write_notes(output, scan)
 }
 
-fn write_notes(output: &mut impl Write, scan: &Scan) -> io::Result<()> {
+/// Diz como a varredura foi feita e o que ficou de fora.
+pub(crate) fn write_notes(output: &mut impl Write, scan: &Scan) -> io::Result<()> {
     if let Some(reason) = scan.fallback {
         writeln!(output, "\nVarredura pasta por pasta: {reason}.")?;
         if reason == FallbackReason::Denied {
@@ -278,7 +279,7 @@ fn readable(name: &[u8]) -> String {
 }
 
 /// Troca caracteres de controle, que poderiam comandar o terminal.
-fn printable(text: &str) -> String {
+pub(crate) fn printable(text: &str) -> String {
     let mut clean = String::with_capacity(text.len());
     for letter in text.chars() {
         if letter.is_control() {

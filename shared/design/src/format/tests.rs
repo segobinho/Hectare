@@ -1,5 +1,5 @@
 use super::{Language, local_date};
-use hectare_core::{ByteSize, Timestamp};
+use hectare_core::{Age, ByteSize, FileKind, Timestamp};
 use jiff::tz::{TimeZone, offset};
 
 const PT: Language = Language::Portuguese;
@@ -52,4 +52,23 @@ fn codes_return_to_the_same_language() {
         assert_eq!(Language::from_code(language.code()), Some(language));
     }
     assert_eq!(Language::from_code("xx"), None);
+}
+
+#[test]
+fn kinds_ages_and_columns_follow_the_language() {
+    let (portuguese, english) = (Language::Portuguese, Language::English);
+    assert_eq!(portuguese.kind(FileKind::Archive), "Compactados");
+    assert_eq!(english.kind(FileKind::Archive), "Archives");
+    assert_eq!(portuguese.age(Age::Older), "Mais de 2 anos");
+    assert_eq!(english.age(Age::Older), "Over 2 years");
+    // Onde a vírgula separa os decimais, ela não pode separar as colunas.
+    assert_eq!(portuguese.column_separator(), ';');
+    assert_eq!(english.column_separator(), ',');
+    for language in Language::ALL {
+        let mut names: Vec<_> = FileKind::ALL.map(|kind| language.kind(kind)).into();
+        names.extend(Age::ALL.map(|age| language.age(age)));
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), FileKind::ALL.len() + Age::ALL.len());
+    }
 }

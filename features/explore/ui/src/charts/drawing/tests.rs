@@ -1,8 +1,8 @@
 use super::{Area, ChartKind, Coloring, Drawing, Request};
-use hectare_core::{Batch, ByteSize, DirId, Item, ItemPath, Preview, Tree, TreeBuilder};
+use hectare_core::{Batch, ByteSize, DirId, FileKind, Item, ItemPath, Preview, Tree, TreeBuilder};
 use hectare_session::Content;
 use hectare_testkit::nested::{dir, file, tree};
-use hectare_viz::{FileKind, Key, Point, Tone};
+use hectare_viz::{Key, Point, Tone};
 use std::sync::Arc;
 
 const KINDS: [ChartKind; 2] = [ChartKind::Treemap, ChartKind::Sunburst];

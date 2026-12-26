@@ -12,10 +12,10 @@
 mod disk;
 mod svg;
 
-use hectare_core::Tree;
+use hectare_core::{Age, FileKind, Tree};
 use hectare_viz::{
-    Age, Arc, Chart, ColorBy, FileKind, Rect, SunburstOptions, Tile, Tone, TreemapOptions,
-    sunburst, tones, treemap,
+    Arc, Chart, ColorBy, Rect, SunburstOptions, Tile, Tone, TreemapOptions, sunburst, tones,
+    treemap,
 };
 use std::{env, fs, path::Path};
 use svg::{Palette, Rgb};

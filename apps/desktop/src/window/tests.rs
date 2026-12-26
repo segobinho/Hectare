@@ -1,9 +1,10 @@
 use super::{Main, Page, bind_keys};
 use crate::preferences::Store;
 use gpui_kit::{
-    AppContext as _, Entity, TestAppContext, VisualTestContext, component::Root,
+    AppContext as _, Entity, TestAppContext, VisualTestContext, component::Root, px, size,
     test::TestWindowExt as _,
 };
+use hectare_analyze_ui::AnalyzeTab;
 use hectare_design::{Design, Language, Library, Mode};
 use hectare_explore_ui::{ChartKind, Coloring};
 use std::{fs, path::Path};
@@ -263,4 +264,108 @@ fn animations_can_be_turned_off(cx: &mut TestAppContext) {
     assert_eq!(store.preferences().look.animations, Some(false));
     click("animations", cx);
     assert!(!cx.update(|_, cx| cx.reduce_motion()));
+}
+
+/// Abre o lugar de teste e espera a leitura.
+fn read_data(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| window.click(("recent", 0_usize), cx));
+    settle(cx);
+}
+
+/// Quantos resultados o rodapé diz. Só o número: outro teste troca o idioma, que
+/// vale para o processo inteiro.
+fn results(cx: &mut VisualTestContext) -> u64 {
+    let text = cx.update(|window, _| window.find("footer-title").label().unwrap().to_owned());
+    text.split(' ').next().unwrap().parse().unwrap()
+}
+
+#[gpui_kit::test]
+fn the_search_starts_in_the_folder_on_the_screen(cx: &mut TestAppContext) {
+    let folders = folders();
+    let (main, cx) = open(folders.config.path(), cx);
+    // Na tela inicial não há onde procurar.
+    press("ctrl-f", cx);
+    assert_eq!(page(&main, cx), Page::Home);
+
+    read_data(cx);
+    press("ctrl-f", cx);
+    assert_eq!(page(&main, cx), Page::Analyze);
+    assert_eq!(results(cx), 2);
+    // O cursor já está no nome.
+    cx.simulate_input("mar");
+    settle(cx);
+    assert_eq!(results(cx), 1);
+    press("down", cx);
+    press("enter", cx);
+    assert_eq!(page(&main, cx), Page::Explore);
+    let folder = main.read_with(cx, |main, cx| main.session.read(cx).folder().clone());
+    assert_eq!(folder.name(), b"fotos");
+
+    // Agora a tela mostra `fotos`, e é nela que a busca começa.
+    click("search-field", cx);
+    press("escape", cx);
+    assert_eq!(results(cx), 1);
+    assert!(exists("remove-folder", cx));
+    // De outra tela, os filtros continuam como estavam.
+    click("tab-issues", cx);
+    press("ctrl-f", cx);
+    assert!(exists("remove-folder", cx));
+    click("remove-folder", cx);
+    assert_eq!(results(cx), 2);
+}
+
+#[gpui_kit::test]
+fn analyses_wait_for_the_reading(cx: &mut TestAppContext) {
+    let folders = folders();
+    let (main, cx) = open(folders.config.path(), cx);
+    read_data(cx);
+    for tab in ["tab-search", "tab-largest", "tab-kinds", "tab-ages"] {
+        click(tab, cx);
+        assert_eq!(page(&main, cx), Page::Analyze);
+    }
+    cx.update(|window, cx| window.click("read-again", cx));
+    cx.update(|window, cx| window.render_frame(cx));
+    // Ler de novo mostra a leitura, e as análises esperam por ela.
+    assert_eq!(page(&main, cx), Page::Explore);
+    for tab in ["tab-search", "tab-largest", "tab-kinds", "tab-ages"] {
+        cx.update(|window, cx| window.click(tab, cx));
+        assert_eq!(page(&main, cx), Page::Explore);
+    }
+    cx.update(|window, cx| window.press("ctrl-f", cx));
+    assert_eq!(page(&main, cx), Page::Explore);
+    settle(cx);
+    click("tab-kinds", cx);
+    assert_eq!(page(&main, cx), Page::Analyze);
+}
+
+#[gpui_kit::test]
+fn a_long_path_never_pushes_the_bar_out_of_the_window(cx: &mut TestAppContext) {
+    let folders = folders();
+    let (_main, cx) = open(folders.config.path(), cx);
+    // O caminho de uma pasta temporária sozinho já passa desta largura.
+    read_data(cx);
+    cx.simulate_resize(size(px(640.), px(480.)));
+    settle(cx);
+    let (bar, button) = cx.update(|window, _| {
+        let right = |id| window.find(id).bounds().right();
+        (right("title-bar"), right("open-settings"))
+    });
+    assert!(bar <= px(640.), "{bar:?}");
+    // Depois dele ainda vêm os botões da janela.
+    assert!(button < bar - px(60.), "{button:?} de {bar:?}");
+}
+
+#[gpui_kit::test]
+fn settings_return_to_the_same_analysis(cx: &mut TestAppContext) {
+    let folders = folders();
+    let (main, cx) = open(folders.config.path(), cx);
+    read_data(cx);
+    click("tab-largest", cx);
+    press("ctrl-,", cx);
+    assert_eq!(page(&main, cx), Page::Settings);
+    press("escape", cx);
+    assert_eq!(page(&main, cx), Page::Analyze);
+    let tab = main.read_with(cx, |main, cx| main.analyzer.read(cx).tab());
+    assert_eq!(tab, Some(AnalyzeTab::Largest));
+    assert_eq!(results(cx), 2);
 }

@@ -1,12 +1,10 @@
 //! O que cada cor quer dizer.
 
 use super::{Charts, Coloring, paint::swatch};
-use gpui_kit::{
-    App, Div, ParentElement as _, SharedString, Styled as _, component::h_flex, div,
-    prelude::FluentBuilder as _,
-};
-use hectare_design::{ActiveDesign as _, Corner, Part, STEPS, Space, TextSize};
-use hectare_viz::{Age, FileKind, Tone};
+use gpui_kit::{App, Div, ParentElement as _, SharedString, Styled as _, component::h_flex};
+use hectare_core::{Age, FileKind};
+use hectare_design::{ActiveDesign as _, Language, STEPS, Space, TextSize, components::sample};
+use hectare_viz::Tone;
 use rust_i18n::t;
 
 impl Charts {
@@ -26,7 +24,7 @@ impl Charts {
             .text_size(design.text(TextSize::Small))
             .text_color(design.colors.muted)
             .children(
-                entries(self.coloring, found)
+                entries(self.coloring, found, design.look.language)
                     .into_iter()
                     .map(|(tone, name)| entry(tone, name, cx)),
             )
@@ -36,29 +34,26 @@ impl Charts {
 fn entry(tone: Tone, name: SharedString, cx: &App) -> Div {
     let design = cx.design();
     let (swatch, is_outlined) = swatch(tone, &design.colors);
+    let outline = is_outlined.then_some(design.colors.chart.neutral_border);
     h_flex()
         .gap(design.space(Space::Small) / 1.5)
-        .child(
-            div()
-                .flex_shrink_0()
-                .size(design.part(Part::Sample))
-                .rounded(design.corner(Corner::Small))
-                .bg(swatch.fill)
-                .when(is_outlined, |this| {
-                    this.border_1()
-                        .border_color(design.colors.chart.neutral_border)
-                }),
-        )
+        .child(sample(swatch.fill, outline, cx))
         .child(name)
 }
 
 /// Cores e nomes, na ordem em que aparecem.
-pub(super) fn entries(coloring: Coloring, found: &[Tone]) -> Vec<(Tone, SharedString)> {
+pub(super) fn entries(
+    coloring: Coloring,
+    found: &[Tone],
+    language: Language,
+) -> Vec<(Tone, SharedString)> {
     let mut entries: Vec<(Tone, SharedString)> = match coloring {
         Coloring::Kind => FileKind::ALL
-            .map(|kind| (Tone::Kind(kind), kind_name(kind)))
+            .map(|kind| (Tone::Kind(kind), language.kind(kind).into()))
             .into(),
-        Coloring::Age => Age::ALL.map(|age| (Tone::Age(age), age_name(age))).into(),
+        Coloring::Age => Age::ALL
+            .map(|age| (Tone::Age(age), language.age(age).into()))
+            .into(),
         Coloring::Depth => depths(found),
     };
     if found.contains(&Tone::Undated) {
@@ -88,29 +83,4 @@ fn depths(found: &[Tone]) -> Vec<(Tone, SharedString)> {
             (Tone::Depth(depth), name.into())
         })
         .collect()
-}
-
-fn kind_name(kind: FileKind) -> SharedString {
-    match kind {
-        FileKind::Video => t!("legend.video"),
-        FileKind::Image => t!("legend.image"),
-        FileKind::Audio => t!("legend.audio"),
-        FileKind::Document => t!("legend.document"),
-        FileKind::Archive => t!("legend.archive"),
-        FileKind::Program => t!("legend.program"),
-        FileKind::Code => t!("legend.code"),
-        FileKind::Other => t!("legend.other"),
-    }
-    .into()
-}
-
-fn age_name(age: Age) -> SharedString {
-    match age {
-        Age::Month => t!("legend.month"),
-        Age::HalfYear => t!("legend.half_year"),
-        Age::Year => t!("legend.year"),
-        Age::TwoYears => t!("legend.two_years"),
-        Age::Older => t!("legend.older"),
-    }
-    .into()
 }

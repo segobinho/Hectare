@@ -1,6 +1,6 @@
 //! Menu do botão direito, igual na tabela e no gráfico.
 
-use crate::actions::{CopyPath, EnterFolder};
+use crate::actions::{CopyPath, EnterFolder, SearchFolder};
 use gpui_kit::{
     App, ClipboardItem, Entity,
     assets::IconName,
@@ -38,6 +38,14 @@ pub(crate) fn item_menu(
                     session.update(cx, |session, cx| session.enter(folder.clone(), cx));
                 }),
         )
+        .item({
+            let search = SearchFolder(path.clone());
+            PopupMenuItem::new(t!("menu.search"))
+                .icon(Icon::new(IconName::Search))
+                .on_click(move |_, window, cx| {
+                    window.dispatch_action(Box::new(search.clone()), cx);
+                })
+        })
     })
     .item({
         let session = session.clone();

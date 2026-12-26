@@ -37,7 +37,6 @@ As imagens usam dados inventados. As telas aprovadas estão em `docs/telas.md`.
 | `treemap.rs`, `sunburst.rs` | posição de cada forma |
 | `geometry.rs` | ponto, retângulo e arco |
 | `hit.rs` | item em uma posição |
-| `kind.rs` | tipo de arquivo pela extensão |
 | `color.rs` | significado das cores |
 
 ### Gráfico na janela
@@ -88,6 +87,8 @@ As imagens usam dados inventados. As telas aprovadas estão em `docs/telas.md`.
 | Backspace, Alt+↑ | volta para a pasta de cima |
 | Ctrl+C | copia o caminho |
 | Esc | tira a seleção |
+
+"Buscar nesta pasta", no menu, é um pedido para a janela, porque a busca é de outra fatia.
 
 ## Decisões
 

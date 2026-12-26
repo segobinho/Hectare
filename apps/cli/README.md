@@ -1,20 +1,44 @@
 # Hectare no terminal
 
-O comando `hectare`. Ele só lê opções e mostra resultados: a varredura fica em `features/scan`.
+O comando `hectare`. Ele só lê opções e mostra resultados: a varredura fica em `features/scan`, e a busca, em `features/analyze`.
 
 ```
 hectare scan <PASTA> [--json] [--threads N] [--engine MOTOR] [--elevate] [--ignore PASTA] [--top N]
+hectare search <PASTA> [NOME]... [--kind TIPO] [--larger-than TAMANHO] [--unchanged-for DIAS | --age FAIXA]
+               [--csv | --json] [--output ARQUIVO] [--top N]
 hectare volumes [--json]
 ```
 
-`scan` varre uma pasta, e `volumes` lista os discos.
+`scan` varre uma pasta, `search` varre e procura arquivos dentro dela, e `volumes` lista os discos.
 
-- `--json`: mostra o resultado no formato descrito abaixo.
+Em `scan` e `search`:
+
 - `--threads N`: quantas threads leem o disco, até 32. Sem ela, usa duas por núcleo.
 - `--engine MOTOR`: como varrer. `mft` lê a tabela de arquivos do NTFS direto do disco e exige um terminal de administrador ou `--elevate`. `folders` lê pasta por pasta. `auto`, o padrão, usa a MFT em um disco NTFS inteiro, se houver permissão. Quando a MFT não pode ser usada, a varredura é feita pasta por pasta e o motivo aparece.
 - `--elevate`: se ler a MFT exigir administrador, o Windows pede a permissão. Só um processo auxiliar a recebe, e ele termina junto com a varredura. Vale para um disco inteiro, ou com `--engine mft`. Se você recusar, a varredura é feita pasta por pasta.
 - `--ignore PASTA`: não lê esta pasta. Ela aparece marcada como ignorada e sem tamanho. Pode ser repetida.
+
+Só em `scan`:
+
+- `--json`: mostra o resultado no formato descrito abaixo.
 - `--top N`: quantos itens da pasta mostrar, do maior para o menor. O padrão é 20.
+
+Só em `search`:
+
+- `NOME`: palavras do nome, em qualquer ordem. Maiúsculas e acentos não importam.
+- `--kind TIPO`: `video`, `image`, `audio`, `document`, `archive`, `program`, `code` ou `other`.
+- `--larger-than TAMANHO`: só o que ocupa mais que isto, como `500MB` ou `1,5GB`.
+- `--unchanged-for DIAS`: só o que não muda há mais dias que isto.
+- `--age FAIXA`: só uma faixa: `month`, `half-year`, `year`, `two-years` ou `older`.
+- `--csv`, `--json`: planilha ou dados, nos formatos descritos em `features/analyze`.
+- `--output ARQUIVO`: grava a planilha ou os dados neste arquivo. No PowerShell, prefira esta opção a `>`, que pode trocar os acentos.
+- `--top N`: quantos arquivos mostrar. O padrão é 20 na tela e todos em CSV e JSON.
+
+Por exemplo, os vídeos com mais de 1 GB que não mudam há um ano:
+
+```
+hectare search D:\ --kind video --larger-than 1GB --unchanged-for 365
+```
 
 O progresso aparece na saída de erros, e só quando ela é um terminal.
 
@@ -25,7 +49,7 @@ O progresso aparece na saída de erros, e só quando ela é um terminal.
 | 2 | opção inválida |
 | 3 | a varredura terminou, mas parte do disco não pôde ser lida |
 
-## Formato do JSON
+## Formato do JSON de `scan` e `volumes`
 
 O número em `format` muda quando um campo sai ou muda de sentido. Campos novos podem aparecer sem mudar o número.
 

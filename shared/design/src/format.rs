@@ -1,11 +1,11 @@
 //! Números, tamanhos e datas no formato de cada idioma.
 
-use hectare_core::{ByteSize, Timestamp};
+use hectare_core::{Age, ByteSize, FileKind, Timestamp};
 use jiff::{civil::Date, tz::TimeZone};
+use serde::{Deserialize, Serialize};
 
 #[cfg(test)]
 mod tests;
-use serde::{Deserialize, Serialize};
 
 /// Idioma das telas.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -68,6 +68,51 @@ impl Language {
         match self {
             Self::Portuguese => '.',
             Self::English => ',',
+        }
+    }
+
+    /// Entre as colunas de um arquivo de planilha. Onde a vírgula separa os
+    /// decimais, a planilha espera ponto e vírgula.
+    #[must_use]
+    pub const fn column_separator(self) -> char {
+        match self {
+            Self::Portuguese => ';',
+            Self::English => ',',
+        }
+    }
+
+    /// Nome de um tipo de arquivo.
+    #[must_use]
+    pub const fn kind(self, kind: FileKind) -> &'static str {
+        let [portuguese, english] = match kind {
+            FileKind::Video => ["Vídeos", "Videos"],
+            FileKind::Image => ["Imagens", "Images"],
+            FileKind::Audio => ["Áudio", "Audio"],
+            FileKind::Document => ["Documentos", "Documents"],
+            FileKind::Archive => ["Compactados", "Archives"],
+            FileKind::Program => ["Programas", "Programs"],
+            FileKind::Code => ["Código", "Code"],
+            FileKind::Other => ["Outros", "Other"],
+        };
+        match self {
+            Self::Portuguese => portuguese,
+            Self::English => english,
+        }
+    }
+
+    /// Nome de uma faixa de idade.
+    #[must_use]
+    pub const fn age(self, age: Age) -> &'static str {
+        let [portuguese, english] = match age {
+            Age::Month => ["Este mês", "This month"],
+            Age::HalfYear => ["Até 6 meses", "Up to 6 months"],
+            Age::Year => ["6 meses a 1 ano", "6 months to 1 year"],
+            Age::TwoYears => ["1 a 2 anos", "1 to 2 years"],
+            Age::Older => ["Mais de 2 anos", "Over 2 years"],
+        };
+        match self {
+            Self::Portuguese => portuguese,
+            Self::English => english,
         }
     }
 

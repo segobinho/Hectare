@@ -3,8 +3,8 @@
 //! [`tones`] diz o que a cor de cada forma significa. Quem escolhe a cor é o
 //! tema em uso, na tela. Assim, um tema novo não muda o cálculo.
 
-use crate::{Chart, FileKind, Key};
-use hectare_core::{EntryKind, NodeId, Timestamp, Tree};
+use crate::{Chart, Key};
+use hectare_core::{Age, EntryKind, FileKind, NodeId, Timestamp, Tree};
 use std::collections::HashMap;
 
 #[cfg(test)]
@@ -37,46 +37,6 @@ pub enum Tone {
     Depth(u16),
     /// Soma de itens pequenos.
     Smaller,
-}
-
-/// Faixa de tempo desde a última mudança.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum Age {
-    /// Até 30 dias, ou com data no futuro.
-    Month,
-    /// Até 182 dias.
-    HalfYear,
-    /// Até 365 dias.
-    Year,
-    /// Até 730 dias.
-    TwoYears,
-    /// Mais que isso.
-    Older,
-}
-
-impl Age {
-    /// Todas as faixas, da mais recente para a mais antiga.
-    pub const ALL: [Self; 5] = [
-        Self::Month,
-        Self::HalfYear,
-        Self::Year,
-        Self::TwoYears,
-        Self::Older,
-    ];
-
-    /// Faixa de um item modificado em `modified`.
-    #[must_use]
-    pub fn at(now: Timestamp, modified: Timestamp) -> Self {
-        const DAY: i64 = 24 * 60 * 60;
-        let seconds = now.unix() - modified.unix();
-        match seconds {
-            _ if seconds <= 30 * DAY => Self::Month,
-            _ if seconds <= 182 * DAY => Self::HalfYear,
-            _ if seconds <= 365 * DAY => Self::Year,
-            _ if seconds <= 730 * DAY => Self::TwoYears,
-            _ => Self::Older,
-        }
-    }
 }
 
 /// Significado da cor de cada forma, na ordem de [`Chart::cells`].

@@ -1,6 +1,6 @@
 //! Tipo de arquivo, pela extensão.
 
-use hectare_core::{Entry, Extension};
+use crate::{Entry, Extension};
 
 #[cfg(test)]
 mod tests;
@@ -45,7 +45,10 @@ impl FileKind {
         Self::of_extension(entry.extension())
     }
 
-    pub(crate) fn of_extension(extension: Extension<'_>) -> Self {
+    /// Tipo de uma extensão da árvore. Serve para fazer a conta uma vez por
+    /// extensão, com [`Tree::extensions`](crate::Tree::extensions).
+    #[must_use]
+    pub fn of_extension(extension: Extension<'_>) -> Self {
         match extension {
             Extension::Known(extension) => Self::from_extension(extension),
             Extension::None | Extension::Other => Self::Other,

@@ -4,8 +4,9 @@
 
 mod args;
 mod report;
+mod search;
 
-use args::{Args, Command, ScanArgs, VolumesArgs};
+use args::{Args, Command, ReadArgs, ScanArgs, SearchArgs, VolumesArgs};
 use clap::Parser;
 use hectare_core::Completeness;
 use hectare_scan::{Control, Options, Scan, ScanError, run_helper, scan, volumes};
@@ -31,6 +32,7 @@ fn main() -> ExitCode {
     }
     let result = match Args::parse().command {
         Command::Scan(args) => show_scan(&args),
+        Command::Search(args) => show_search(&args),
         Command::Volumes(args) => show_volumes(&args),
     };
     match result {
@@ -51,7 +53,7 @@ fn main() -> ExitCode {
 /// Varre e mostra. Devolve se tudo pôde ser lido.
 fn show_scan(args: &ScanArgs) -> Result<bool, Box<dyn Error>> {
     let start = Instant::now();
-    let scan = scan_with_progress(args)?;
+    let scan = scan_with_progress(&args.read)?;
     let elapsed = start.elapsed();
     let mut output = io::stdout().lock();
     if args.json {
@@ -60,7 +62,18 @@ fn show_scan(args: &ScanArgs) -> Result<bool, Box<dyn Error>> {
         report::write_text(&mut output, &scan, args.top, elapsed)?;
     }
     output.flush()?;
-    Ok(scan.tree.root().completeness() == Completeness::Complete)
+    Ok(is_complete(&scan))
+}
+
+/// Varre e procura. Devolve se tudo pôde ser lido.
+fn show_search(args: &SearchArgs) -> Result<bool, Box<dyn Error>> {
+    let scan = scan_with_progress(&args.read)?;
+    search::run(args, &scan)?;
+    Ok(is_complete(&scan))
+}
+
+fn is_complete(scan: &Scan) -> bool {
+    scan.tree.root().completeness() == Completeness::Complete
 }
 
 /// Mostra os discos. O resultado sempre está completo.
@@ -76,7 +89,7 @@ fn show_volumes(args: &VolumesArgs) -> Result<bool, Box<dyn Error>> {
     Ok(true)
 }
 
-fn scan_with_progress(args: &ScanArgs) -> Result<Scan, ScanError> {
+fn scan_with_progress(args: &ReadArgs) -> Result<Scan, ScanError> {
     let control = Control::new();
     let options = Options {
         threads: args.threads,

@@ -8,6 +8,7 @@
 
 #![forbid(unsafe_code)]
 
+mod age;
 mod aggregate;
 mod batch;
 mod builder;
@@ -15,6 +16,7 @@ mod error;
 mod ext;
 mod hardlinks;
 mod identity;
+mod kind;
 mod names;
 mod node;
 mod outline;
@@ -26,10 +28,12 @@ mod sort;
 mod store;
 mod tree;
 
+pub use age::Age;
 pub use batch::{Batch, FileKey, Item};
 pub use builder::{DirIds, SharedFile, TreeBuilder};
 pub use error::TreeError;
 pub use ext::{ExtId, Extension};
+pub use kind::FileKind;
 pub use node::{Attributes, DirId, EntryKind, NodeId, Timestamp};
 pub use path::ItemPath;
 pub use preview::{Outline, Preview, PreviewFolder, PreviewItem};

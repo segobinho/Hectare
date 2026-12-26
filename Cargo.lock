@@ -3345,11 +3345,42 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
+name = "hectare-analyze"
+version = "0.1.0"
+dependencies = [
+ "criterion",
+ "hectare-core",
+ "hectare-testkit",
+ "icu_normalizer",
+ "jiff 1.1.1",
+ "proptest",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
+name = "hectare-analyze-ui"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "hectare-analyze",
+ "hectare-core",
+ "hectare-design",
+ "hectare-session",
+ "hectare-testkit",
+ "jiff 1.1.1",
+ "rust-i18n",
+ "tempfile",
+]
+
+[[package]]
 name = "hectare-app"
 version = "0.1.0"
 dependencies = [
  "embed-resource",
  "gpui-kit",
+ "hectare-analyze-ui",
+ "hectare-core",
  "hectare-design",
  "hectare-explore-ui",
  "hectare-scan",
@@ -3367,8 +3398,10 @@ name = "hectare-cli"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "hectare-analyze",
  "hectare-core",
  "hectare-scan",
+ "jiff 1.1.1",
  "serde_json",
  "tempfile",
 ]

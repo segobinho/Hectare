@@ -12,6 +12,26 @@
     "pt-BR": "Ler de novo",
     "en": "Read again"
   },
+  "bar.search": {
+    "pt-BR": "Buscar",
+    "en": "Search"
+  },
+  "tab.search": {
+    "pt-BR": "Buscar",
+    "en": "Search"
+  },
+  "tab.largest": {
+    "pt-BR": "Maiores",
+    "en": "Largest"
+  },
+  "tab.kinds": {
+    "pt-BR": "Tipos",
+    "en": "Types"
+  },
+  "tab.ages": {
+    "pt-BR": "Idade",
+    "en": "Age"
+  },
   "tab.explore": {
     "pt-BR": "Explorar",
     "en": "Explore"

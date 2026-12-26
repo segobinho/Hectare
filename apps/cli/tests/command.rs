@@ -207,3 +207,56 @@ fn an_ignored_folder_is_marked() {
     let ignored = entries.iter().find(|entry| entry["name"] == "grande");
     assert_eq!(ignored.unwrap()["ignored"], true);
 }
+
+#[test]
+fn search_finds_by_name_and_size() {
+    let root = sample();
+    let folder = root.path().to_str().unwrap();
+    let (code, output, _) = hectare(&["search", folder, "MÉDIO"], None);
+    assert_eq!(code, 0);
+    assert!(output.starts_with("1 arquivos encontrados"), "{output}");
+    assert!(output.contains("medio.txt"), "{output}");
+
+    let (_, output, _) = hectare(&["search", folder, "--larger-than", "90KB"], None);
+    assert!(output.starts_with("1 arquivos encontrados"), "{output}");
+    let path = Path::new(folder).join("grande").join("a.bin");
+    assert!(output.contains(path.to_str().unwrap()), "{output}");
+
+    let filters = ["search", folder, "--kind", "document", "--age", "month"];
+    let (_, output, _) = hectare(&filters, None);
+    assert!(output.starts_with("2 arquivos encontrados"), "{output}");
+    let (_, output, _) = hectare(&["search", folder, "--unchanged-for", "1"], None);
+    assert!(output.starts_with("0 arquivos encontrados"), "{output}");
+
+    let (_, output, _) = hectare(&["search", folder, "--top", "1"], None);
+    assert!(output.contains("e mais 2"), "{output}");
+}
+
+#[test]
+fn search_exports_a_spreadsheet_or_data() {
+    let root = sample();
+    let folder = root.path().to_str().unwrap();
+    let (code, output, _) = hectare(&["search", folder, "--json"], None);
+    let data: Value = serde_json::from_str(&output).unwrap();
+    assert_eq!((code, data["files"].as_array().unwrap().len()), (0, 3));
+    assert_eq!(data["files"][0]["name"], "a.bin");
+
+    let place = TempDir::new().unwrap();
+    let file = place.path().join("lista.csv");
+    let args = ["search", folder, "--csv", "--top", "2", "--output"];
+    let (code, output, _) = hectare(&args, Some(&file));
+    assert_eq!(code, 0);
+    assert!(output.starts_with("2 arquivos em "), "{output}");
+    let text = fs::read_to_string(&file).unwrap();
+    assert_eq!(text.lines().count(), 3);
+    assert!(text.contains("a.bin;"), "{text}");
+
+    // Sem dizer o formato, não dá para gravar.
+    let (code, ..) = hectare(&["search", folder, "--output"], Some(&file));
+    assert_eq!(code, 2);
+    let (code, ..) = hectare(&["search", folder, "--csv", "--json"], None);
+    assert_eq!(code, 2);
+    let missing = place.path().join("não existe/lista.csv");
+    let (code, _, errors) = hectare(&args, Some(&missing));
+    assert_eq!(code, 1, "{errors}");
+}

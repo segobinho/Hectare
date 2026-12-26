@@ -14,13 +14,11 @@ mod color;
 mod geometry;
 mod group;
 mod hit;
-mod kind;
 mod sunburst;
 mod treemap;
 
 pub use chart::{Cell, Chart, Key, Measure};
-pub use color::{Age, ColorBy, Tone, tones};
+pub use color::{ColorBy, Tone, tones};
 pub use geometry::{Arc, Point, Rect};
-pub use kind::FileKind;
 pub use sunburst::{SunburstOptions, sunburst};
 pub use treemap::{Tile, TreemapOptions, treemap};

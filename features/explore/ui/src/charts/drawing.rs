@@ -7,7 +7,7 @@ use hectare_viz::{
     Arc as Slice, Cell, Chart, ColorBy, Key, Point, Rect, SunburstOptions, Tile, Tone,
     TreemapOptions, sunburst, tones, treemap,
 };
-use std::{collections::HashMap, sync::Arc, time::SystemTime};
+use std::{collections::HashMap, sync::Arc};
 
 #[cfg(test)]
 mod tests;
@@ -133,7 +133,9 @@ impl Drawing {
     fn find_tones(&self) -> Vec<Tone> {
         let by = match self.request.coloring {
             Coloring::Kind => ColorBy::Kind,
-            Coloring::Age => ColorBy::Age { now: now() },
+            Coloring::Age => ColorBy::Age {
+                now: Timestamp::now(),
+            },
             Coloring::Depth => ColorBy::Depth,
         };
         match &*self.shapes {
@@ -313,14 +315,4 @@ fn shapes(tree: &Tree, folder: NodeId, request: &Request) -> Option<Shapes> {
 fn index<S>(chart: &Chart<S>) -> HashMap<Key, usize> {
     let cells = chart.cells().iter().enumerate();
     cells.map(|(position, cell)| (cell.key, position)).collect()
-}
-
-fn now() -> Timestamp {
-    let elapsed = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
-    // Com o relógio antes de 1970, tudo pareceria antigo de qualquer forma.
-    let seconds = elapsed.map(|elapsed| elapsed.as_secs()).ok();
-    seconds
-        .and_then(|seconds| i64::try_from(seconds).ok())
-        .and_then(Timestamp::from_unix)
-        .unwrap_or(Timestamp::LAST)
 }
