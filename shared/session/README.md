@@ -1,0 +1,28 @@
+# hectare-session
+
+O que está aberto agora: o lugar, a árvore, a pasta atual, a seleção e a ordem. As telas de todas as fatias leem e mudam o mesmo estado, sem se conhecerem.
+
+## Regras
+
+- Não lê disco. Quem lê entrega o resultado com o número da leitura.
+- Um resultado atrasado, de uma leitura já trocada por outra, é descartado.
+- Os itens são guardados pelo caminho, e não pelo número na árvore, que muda a cada leitura.
+- A pasta atual sempre existe. Se ela sumir, a mais próxima que existe toma o lugar.
+
+## Como funciona
+
+1. `start` abre um lugar e devolve o número da leitura.
+2. `show_preview` mostra o que já foi lido, e `show_tree` mostra o resultado.
+3. As telas observam a `Session` e se atualizam quando ela muda.
+
+## Decisões
+
+- **Ler o mesmo lugar de novo mantém o que está na tela.** O resultado antigo só sai quando chega o primeiro número novo. Sem isso, a tabela piscava em leituras rápidas.
+- **Selecionar abre as pastas acima do item.** Assim, a seleção feita em outra tela sempre aparece na tabela.
+- **Um modelo só, em vez de mensagens entre telas.** Com mensagens, cada tela nova precisaria conhecer as outras.
+
+## Como testar
+
+```
+cargo test -p hectare-session
+```

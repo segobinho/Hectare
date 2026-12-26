@@ -498,7 +498,10 @@ Cada uma só entra na etapa que precisa dela, com a justificativa no plano da et
 | `crossbeam-deque` | fila de trabalho | uma fila com roubo e sem trava é difícil de acertar |
 | `rustix` | chamadas do Linux | API segura, sem custo extra |
 | `windows-sys` | chamadas do Windows | só declarações, compila rápido |
-| `thiserror`, `tracing` (a partir da Etapa 9) | erros e registros | padrão da comunidade |
+| `thiserror` | erros | padrão da comunidade |
+| `serde`, `serde_json` | temas e preferências | já vêm com o `gpui-kit` |
+| `sys-locale`, `jiff` | idioma do sistema e datas no fuso local | já vêm com o `gpui-kit` |
+| `embed-resource` | ícone do programa no Windows | já vem com o `gpui-kit` |
 | `zstd` | snapshots | compactação madura |
 | `notify` | avisos de mudança | cobre os três sistemas |
 | `trash` | Lixeira | regras diferentes em cada sistema |
@@ -836,15 +839,15 @@ Esta etapa é só de planejamento visual. Nenhuma tela do produto é programada 
 1. **Objetivo.** Primeiro aplicativo: escolher um volume, varrer e navegar pela tabela.
 2. **Justificativa técnica.** Prova cedo que a varredura e o GPUI funcionam juntos sem travar.
 3. **Funcionalidades.** Lista de volumes, escolha de pasta, progresso, cancelar, tabela em árvore, ordenação, caminho clicável, temas claro e escuro carregados de arquivos, português e inglês, opção de varredura rápida, pastas ignoradas e lista de erros.
-4. **Arquivos, módulos e crates.** `hectare-app`: `main.rs`, `settings.rs`. `hectare-session`: `model.rs`, `selection.rs`. `hectare-design`: `theme.rs`, `components/`, `i18n.rs`. `hectare-scan-ui`: `volumes.rs`, `progress.rs`, `issues.rs`. `hectare-explore-ui`: `table.rs`, `breadcrumb.rs`. Os textos traduzidos ficam na pasta de cada fatia.
-5. **Dependências.** `gpui`, `gpui-kit`, `rust-i18n` e `serde` para as preferências.
+4. **Arquivos, módulos e crates.** `hectare-app`: `main.rs`, `window.rs`, `settings.rs`, `preferences.rs`. `hectare-session`: `session.rs`. `hectare-design`: `design.rs`, `theme.rs`, `components/`. `hectare-scan-ui`: `reader.rs`, `home.rs`, `progress.rs`, `issues.rs`. `hectare-explore-ui`: `table.rs`, `rows.rs`, `breadcrumb.rs`. Os textos traduzidos ficam na pasta de cada fatia.
+5. **Dependências.** `gpui-kit`, `rust-i18n`, `serde`, `serde_json`, `sys-locale`, `jiff` e `embed-resource`. O `tracing` ficou de fora: os erros já aparecem na tela, e ainda não há uso para registros técnicos.
 6. **Estratégia de implementação.** Começar com dados gerados, sem disco. Ligar a varredura depois que a tabela estiver fluida com 1 milhão de itens. As telas seguem o desenho aprovado na Etapa 8. Se algo precisar mudar, você vê a proposta antes do código.
 7. **Decisões arquiteturais.** Estado em um modelo central. As telas não fazem trabalho pesado. Resultado atrasado é descartado.
 8. **Testes.** Modelo sem janela, telas com as ferramentas do GPUI, teclado, troca de idioma, cancelamento e nova varredura no meio da anterior.
 9. **Critérios de aceitação.** Todas as ações funcionam por mouse e teclado. Nenhum texto fica fora da tradução. As telas conferem com o desenho aprovado na Etapa 8, e você valida no seu computador.
 10. **Desempenho.** Janela pronta em até 1 s. Rolagem da tabela com 95% dos quadros em até 16,7 ms.
 11. **Riscos e dificuldades.** O GPUI é novo e pode ter falhas no Windows. A versão fixa e o isolamento nos crates de tela limitam o impacto.
-12. **Definição de concluída.** Lista comum, mais o programa aberto e usado por você no Windows.
+12. **Definição de concluída.** Lista comum, mais o resultado visto por você em imagens e vídeo. O seu uso no Windows ficou anotado como pendente.
 
 ## Etapa 10: gráficos interativos, versão 0.1
 

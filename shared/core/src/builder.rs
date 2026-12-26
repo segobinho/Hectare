@@ -9,12 +9,17 @@ use crate::{
     names::{NameArena, NamePages},
     node::{DirId, DirInfo, EntryKind, Flags, Node, NodeId},
     pages::Pages,
+    path::ItemPath,
+    preview::Growth,
     store::Store,
     tree::Tree,
 };
-use std::sync::{
-    Arc,
-    atomic::{AtomicU32, Ordering},
+use std::{
+    collections::HashMap,
+    sync::{
+        Arc,
+        atomic::{AtomicU32, Ordering},
+    },
 };
 
 #[cfg(test)]
@@ -103,13 +108,15 @@ impl Limits {
 /// ```
 #[derive(Debug)]
 pub struct TreeBuilder {
-    store: Store,
+    pub(crate) store: Store,
     ids: DirIds,
     limits: Limits,
     /// Reaproveitado entre lotes, para conferir números repetidos.
     new_dirs: Vec<DirId>,
     /// Pasta entregue em partes que ainda não terminou.
     open: Option<DirId>,
+    /// Pastas já achadas por [`TreeBuilder::preview`].
+    pub(crate) found: HashMap<ItemPath, NodeId>,
 }
 
 impl TreeBuilder {
@@ -154,6 +161,7 @@ impl TreeBuilder {
             limits,
             new_dirs: Vec::new(),
             open: None,
+            found: HashMap::new(),
         }
     }
 
@@ -193,7 +201,9 @@ impl TreeBuilder {
         if let Some(last) = self.new_dirs.last() {
             self.store.dirs.grow(last.index() + 1, DirInfo::VACANT);
         }
+        let mut growth = Growth::default();
         for (id, (name, item)) in (first..).map(NodeId).zip(&batch.items) {
+            growth.add(item);
             let name = self.store.names.copy(&batch.names, *name);
             self.push(id, parent, name, item);
         }
@@ -209,6 +219,7 @@ impl TreeBuilder {
             info.set_children(first, count);
             flags.set(Flags::PARTIAL, batch.incomplete);
         }
+        growth.climb(&mut self.store, parent);
         self.open = batch.continues.then_some(batch.dir);
         Ok(())
     }
@@ -243,6 +254,7 @@ impl TreeBuilder {
         let dir = node.dir().ok_or(TreeError::NotADir)?;
         self.clear(dir);
         self.store.dirs[dir.index()] = DirInfo::unread(id);
+        self.store.node_mut(id).flags.set(Flags::IGNORED, false);
         Ok(dir)
     }
 
@@ -328,7 +340,7 @@ impl TreeBuilder {
         self.new_dirs.clear();
         self.new_dirs
             .extend(items.iter().filter_map(|(_, item)| match item.content {
-                Content::Dir(id) => Some(id),
+                Content::Dir { id, .. } => Some(id),
                 Content::Leaf { .. } => None,
             }));
         self.new_dirs.sort_unstable();
@@ -348,9 +360,15 @@ impl TreeBuilder {
 
     fn push(&mut self, id: NodeId, parent: NodeId, name: u32, item: &Item) {
         let node = match item.content {
-            Content::Dir(dir) => {
-                self.store.dirs[dir.index()] = DirInfo::unread(id);
-                Node::new_dir(parent, name, dir)
+            Content::Dir { id: dir, ignored } => {
+                let mut info = DirInfo::unread(id);
+                let mut node = Node::new_dir(parent, name, dir);
+                if ignored {
+                    info.set_children(0, 0);
+                    node.flags.set(Flags::IGNORED, true);
+                }
+                self.store.dirs[dir.index()] = info;
+                node
             }
             Content::Leaf {
                 kind,

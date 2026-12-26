@@ -58,6 +58,18 @@ jobs:
             echo "::notice::$t $(tail -c 2500 teste.txt | sed -z 's/%/%25/g;s/\n/%0A/g')"
           done
           exit ${falhou:-0}
+      # Um processo por teste. O de cancelar vem antes, com o disco ainda frio.
+      - name: Leitura comum em uma pasta grande
+        shell: bash
+        env:
+          HECTARE_LARGE_FOLDER: 'C:\'
+        run: |
+          cargo test --locked --release -p hectare-scan --test large_folder --no-run
+          for t in cancelling following; do
+            cargo test --locked --release -p hectare-scan --test large_folder "$t" -- --ignored --nocapture > teste.txt 2>&1 || falhou=1
+            echo "::notice::$t $(tail -c 2500 teste.txt | sed -z 's/%/%25/g;s/\n/%0A/g')"
+          done
+          exit ${falhou:-0}
       - name: Comparar os dois motores
         shell: bash
         env:

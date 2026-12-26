@@ -1,0 +1,141 @@
+use super::{Content, Place, Session, Sort};
+use gpui_kit::{AppContext as _, Entity, TestAppContext};
+use hectare_core::{Batch, ByteSize, Direction, Item, ItemPath, Preview, SortKey, TreeBuilder};
+use std::{path::PathBuf, sync::Arc};
+
+fn place(path: &str) -> Place {
+    Place {
+        path: PathBuf::from(path),
+        name: path.to_owned().into(),
+    }
+}
+
+fn path(names: &[&str]) -> ItemPath {
+    names
+        .iter()
+        .fold(ItemPath::root(), |path, name| path.child(name.as_bytes()))
+}
+
+/// Árvore com a pasta `a`, que contém o arquivo `b`.
+fn tree() -> Arc<hectare_core::Tree> {
+    let mut builder = TreeBuilder::new(b"/").unwrap();
+    let dir = builder.dir_ids().next().unwrap();
+    let mut root = Batch::new(builder.root_dir());
+    root.push(b"a", Item::dir(dir)).unwrap();
+    builder.add(&root).unwrap();
+    let mut inside = Batch::new(dir);
+    let size = ByteSize::new(1);
+    inside.push(b"b", Item::file(size, size)).unwrap();
+    builder.add(&inside).unwrap();
+    Arc::new(builder.finish().unwrap())
+}
+
+fn session(cx: &mut TestAppContext) -> Entity<Session> {
+    cx.update(|cx| cx.new(|_| Session::default()))
+}
+
+#[gpui_kit::test]
+fn discards_results_of_an_older_reading(cx: &mut TestAppContext) {
+    session(cx).update(cx, |session, cx| {
+        let old = session.start(place("/um"), cx);
+        let new = session.start(place("/dois"), cx);
+        session.show_tree(old, tree(), cx);
+        assert!(matches!(session.content(), Content::Live(_)));
+        session.show_tree(new, tree(), cx);
+        assert!(matches!(session.content(), Content::Ready(_)));
+        // Um aviso que ficou no caminho não apaga o resultado da seguinte.
+        session.show_preview(old, Arc::new(Preview::default()), cx);
+        assert!(matches!(session.content(), Content::Ready(_)));
+        session.close(cx);
+        session.show_tree(new, tree(), cx);
+        assert!(matches!(session.content(), Content::Empty));
+    });
+}
+
+#[gpui_kit::test]
+fn reading_again_keeps_the_place_on_screen(cx: &mut TestAppContext) {
+    session(cx).update(cx, |session, cx| {
+        session.start(place("/um"), cx);
+        session.enter(path(&["a"]), cx);
+        session.select(Some(path(&["a", "b"])), cx);
+        let again = session.start(place("/um"), cx);
+        assert_eq!(session.folder(), &path(&["a"]));
+        session.show_tree(again, tree(), cx);
+        assert_eq!(session.folder(), &path(&["a"]));
+        assert_eq!(session.selected(), Some(&path(&["a", "b"])));
+
+        let again = session.start(place("/um"), cx);
+        assert!(matches!(session.content(), Content::Ready(_)));
+        session.show_preview(again, Arc::new(Preview::default()), cx);
+        assert!(matches!(session.content(), Content::Live(_)));
+
+        session.show_tree(again, tree(), cx);
+        session.start(place("/dois"), cx);
+        assert!(matches!(session.content(), Content::Live(_)));
+        assert_eq!(session.folder(), &ItemPath::root());
+        assert_eq!(session.selected(), None);
+    });
+}
+
+#[gpui_kit::test]
+fn a_folder_that_vanished_goes_back_to_the_nearest_one(cx: &mut TestAppContext) {
+    session(cx).update(cx, |session, cx| {
+        let reading = session.start(place("/um"), cx);
+        session.enter(path(&["a", "sumiu", "x"]), cx);
+        session.show_tree(reading, tree(), cx);
+        assert_eq!(session.folder(), &path(&["a"]));
+    });
+}
+
+#[gpui_kit::test]
+fn going_up_selects_where_it_came_from(cx: &mut TestAppContext) {
+    session(cx).update(cx, |session, cx| {
+        session.enter(path(&["a", "b", "c"]), cx);
+        session.enter(ItemPath::root(), cx);
+        assert_eq!(session.selected(), Some(&path(&["a"])));
+        assert!(!session.go_up(cx));
+        session.enter(path(&["a"]), cx);
+        assert_eq!(session.selected(), None);
+        assert!(session.go_up(cx));
+        assert_eq!(session.selected(), Some(&path(&["a"])));
+    });
+}
+
+#[gpui_kit::test]
+fn selecting_opens_the_folders_above(cx: &mut TestAppContext) {
+    session(cx).update(cx, |session, cx| {
+        session.select(Some(path(&["a", "b", "c"])), cx);
+        let expected = [ItemPath::root(), path(&["a"]), path(&["a", "b"])];
+        assert_eq!(session.visible_folders(), expected);
+        // Uma pasta aberta dentro de uma fechada não aparece.
+        session.set_open(path(&["a"]), false, cx);
+        assert_eq!(session.visible_folders(), [ItemPath::root()]);
+        assert_eq!(session.selected(), Some(&path(&["a"])));
+        session.set_open(path(&["a"]), true, cx);
+        assert_eq!(session.visible_folders(), expected);
+    });
+}
+
+#[gpui_kit::test]
+fn choosing_a_column_twice_reverses_it(cx: &mut TestAppContext) {
+    session(cx).update(cx, |session, cx| {
+        let sort = |key, direction| Sort { key, direction };
+        assert_eq!(session.sort(), sort(SortKey::Disk, Direction::Descending));
+        session.sort_by(SortKey::Name, cx);
+        assert_eq!(session.sort(), sort(SortKey::Name, Direction::Ascending));
+        session.sort_by(SortKey::Name, cx);
+        assert_eq!(session.sort(), sort(SortKey::Name, Direction::Descending));
+    });
+}
+
+#[gpui_kit::test]
+fn full_path_starts_at_the_place(cx: &mut TestAppContext) {
+    session(cx).update(cx, |session, cx| {
+        assert_eq!(session.full_path(&ItemPath::root()), None);
+        let root = if cfg!(windows) { "C:\\" } else { "/" };
+        session.start(place(root), cx);
+        let separator = std::path::MAIN_SEPARATOR;
+        let expected = format!("{root}a{separator}b");
+        assert_eq!(session.full_path(&path(&["a", "b"])), Some(expected));
+    });
+}

@@ -86,9 +86,10 @@ pub(crate) use windows::{read_volume, scan_mft};
 
 #[cfg(windows)]
 mod windows {
-    use super::{Engine, FallbackReason};
+    use super::{Engine, FallbackReason, UsedEngine};
     use crate::{
         Control, Issues, Media, Options,
+        follow::Target,
         helper::{self, Job},
         mft::{self, MftError, Request, Sink, Table, TreeSink},
         sys::windows::{
@@ -112,8 +113,8 @@ mod windows {
     /// Tenta varrer pela MFT. Devolve `Ok(None)` se não for o caso de tentar.
     pub(crate) fn scan_mft(
         options: &Options,
-        (shown, opened): (&Path, &Path),
-        control: &Control,
+        target: Target<'_>,
+        opened: &Path,
     ) -> Result<Option<(Tree, Issues)>, FallbackReason> {
         if options.engine == Engine::Folders {
             return Ok(None);
@@ -136,26 +137,26 @@ mod windows {
             threads: options.thread_count() as u8,
         };
         let result = match RawVolume::open(drive) {
-            Ok(volume) => scan_here(volume, &job, shown, control),
+            Ok(volume) => scan_here(volume, &job, target),
             Err(error) if options.elevate && error.kind() == io::ErrorKind::PermissionDenied => {
-                helper::scan(&job, shown, control, helper::GRACE, helper::elevate)
+                helper::scan(&job, target, helper::GRACE, helper::elevate)
             }
             Err(error) => Err(FallbackReason::from_read(&error)),
         };
         // Se falhou, a outra varredura começa do zero.
-        result.map(Some).inspect_err(|_| control.restart())
+        result.map(Some).inspect_err(|_| target.control.restart())
     }
 
     /// Lê o volume e monta a árvore, tudo neste processo.
     fn scan_here(
         volume: RawVolume,
         job: &Job,
-        shown: &Path,
-        control: &Control,
+        target: Target<'_>,
     ) -> Result<(Tree, Issues), FallbackReason> {
-        let mut sink = TreeSink::new(shown)?;
-        let damaged = read_volume(volume, job, control, &mut sink)?;
-        Ok(mft::finish(sink, damaged, shown, control)?)
+        target.control.use_engine(UsedEngine::Mft);
+        let mut sink = TreeSink::new(target)?;
+        let damaged = read_volume(volume, job, target.control, &mut sink)?;
+        Ok(mft::finish(sink, damaged)?)
     }
 
     /// Lê a tabela do volume e entrega os itens. Devolve quantos registros não

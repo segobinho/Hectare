@@ -1,0 +1,21 @@
+{
+  "name": "Planta",
+  "name_en": "Blueprint",
+  "font": "IBM Plex Sans",
+  "radius": 0,
+  "spacing": 0.9,
+  "light": {
+    "bar": "#FFFFFF",
+    "background": "#FFFFFF",
+    "text": "#14171A",
+    "accent": "#C2185B",
+    "selection": "#FBE3EC",
+    "selection_text": "#8E0E40"
+  },
+  "dark": {
+    "bar": "#111315",
+    "background": "#111315",
+    "text": "#ECEEF0",
+    "accent": "#FF7BAC"
+  }
+}

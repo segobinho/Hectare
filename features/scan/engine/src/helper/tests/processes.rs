@@ -7,6 +7,7 @@ use super::super::windows::{GRACE, Output, answer, run_if_asked, scan};
 use super::{Endless, everything};
 use crate::{
     Control, Engine, FallbackReason, Issues, Options, UsedEngine,
+    follow::Target,
     helper::Job,
     mft::{self, ROOT, Request, Table, tests::request},
     sys::windows::{elevate, pipe::Pipe, process, raw_volume},
@@ -139,8 +140,7 @@ fn scan_with_grace(
     let keep = Arc::clone(&started);
     let outcome = scan(
         &job(threads),
-        Path::new("X:\\"),
-        control,
+        Target::plain(Path::new("X:\\"), control),
         grace,
         move |name| {
             let helper = launch(role)(name)?;
@@ -244,12 +244,17 @@ fn cancelling_before_the_answer_opens_nothing() {
             control.cancel();
         });
         // A pessoa só responde depois do cancelamento.
-        scan(&job(1), Path::new("X:\\"), &control, GRACE, move |name| {
-            thread::sleep(Duration::from_millis(400));
-            let result = command("few", name).stderr(Stdio::null()).status();
-            sender.send(result.unwrap().success()).unwrap();
-            Err(io::ErrorKind::Other.into())
-        })
+        scan(
+            &job(1),
+            Target::plain(Path::new("X:\\"), &control),
+            GRACE,
+            move |name| {
+                thread::sleep(Duration::from_millis(400));
+                let result = command("few", name).stderr(Stdio::null()).status();
+                sender.send(result.unwrap().success()).unwrap();
+                Err(io::ErrorKind::Other.into())
+            },
+        )
         .unwrap()
     });
     assert!(start.elapsed() < Duration::from_millis(350));
@@ -261,22 +266,37 @@ fn cancelling_before_the_answer_opens_nothing() {
 #[test]
 fn a_refusal_has_its_own_reason() {
     let refuse = |_: &str| Err(io::Error::from_raw_os_error(1223));
-    let result = scan(&job(1), Path::new("X:\\"), &Control::new(), GRACE, refuse);
+    let result = scan(
+        &job(1),
+        Target::plain(Path::new("X:\\"), &Control::new()),
+        GRACE,
+        refuse,
+    );
     assert_eq!(result.unwrap_err(), FallbackReason::Refused);
     let fail = |_: &str| Err(io::Error::from_raw_os_error(225));
-    let result = scan(&job(1), Path::new("X:\\"), &Control::new(), GRACE, fail);
+    let result = scan(
+        &job(1),
+        Target::plain(Path::new("X:\\"), &Control::new()),
+        GRACE,
+        fail,
+    );
     assert_eq!(result.unwrap_err(), FallbackReason::Helper(Some(225)));
 }
 
 #[test]
 fn whoever_connects_first_must_be_the_helper() {
     let start = Instant::now();
-    let result = scan(&job(1), Path::new("X:\\"), &Control::new(), GRACE, |name| {
-        // Este processo entra no lugar do auxiliar.
-        let intruder = Pipe::connect(name)?;
-        std::mem::forget(intruder);
-        launch("absent")("sem nome")
-    });
+    let result = scan(
+        &job(1),
+        Target::plain(Path::new("X:\\"), &Control::new()),
+        GRACE,
+        |name| {
+            // Este processo entra no lugar do auxiliar.
+            let intruder = Pipe::connect(name)?;
+            std::mem::forget(intruder);
+            launch("absent")("sem nome")
+        },
+    );
     assert_eq!(result.unwrap_err(), FallbackReason::Helper(None));
     // É recusado na hora, sem esperar que ele diga algo.
     assert!(start.elapsed() < Duration::from_secs(10));
@@ -368,14 +388,14 @@ fn scan_volume(drive: char, control: &Control) -> (Tree, Issues) {
         threads: 8,
     };
     let launch = |name: &str| elevate::run_as_admin(&arguments("real", name).join(" "));
-    scan(&job, &root, control, GRACE, launch).unwrap()
+    scan(&job, Target::plain(&root, control), GRACE, launch).unwrap()
 }
 
 fn scan_here(drive: char) -> (Tree, Issues) {
     let options = Options {
         engine: Engine::Mft,
         threads: NonZeroUsize::new(8),
-        elevate: false,
+        ..Options::default()
     };
     let root = PathBuf::from(format!("{drive}:\\"));
     let scan = crate::scan(&root, &options, &Control::new()).unwrap();
@@ -511,10 +531,15 @@ fn the_helper_costs_little() {
     let file = tempfile::NamedTempFile::new().unwrap();
     let before = peak_memory().unwrap();
     let path = file.path().to_owned();
-    let (tree, _) = scan(&job(8), shown, &Control::new(), GRACE, move |name| {
-        let mut command = command("many", name);
-        command.env(PEAK, path).spawn().map(OwnedHandle::from)
-    })
+    let (tree, _) = scan(
+        &job(8),
+        Target::plain(shown, &Control::new()),
+        GRACE,
+        move |name| {
+            let mut command = command("many", name);
+            command.env(PEAK, path).spawn().map(OwnedHandle::from)
+        },
+    )
     .unwrap();
     let own = peak_memory().unwrap() - before;
     let other: u64 = fs::read_to_string(file.path()).unwrap().parse().unwrap();
@@ -526,9 +551,9 @@ fn the_helper_costs_little() {
     let without = || {
         let disk = Endless::new(MANY, Duration::ZERO);
         let (control, table) = (Control::new(), Table::open(&disk).unwrap());
-        let mut sink = mft::TreeSink::new(shown).unwrap();
+        let mut sink = mft::TreeSink::new(Target::plain(shown, &control)).unwrap();
         mft::scan(&disk, &table, &request(8), &control, &mut sink).unwrap();
-        mft::finish(sink, 0, shown, &control).unwrap();
+        mft::finish(sink, 0).unwrap();
     };
     let time = |work: &dyn Fn()| {
         let start = Instant::now();

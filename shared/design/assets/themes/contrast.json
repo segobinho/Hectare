@@ -1,0 +1,23 @@
+{
+  "name": "Alto contraste",
+  "name_en": "High contrast",
+  "font": "Atkinson Hyperlegible",
+  "radius": 2,
+  "spacing": 1.2,
+  "light": {
+    "bar": "#000000",
+    "background": "#FFFFFF",
+    "text": "#000000",
+    "accent": "#0033CC",
+    "muted": "#333333",
+    "border": "#000000"
+  },
+  "dark": {
+    "bar": "#000000",
+    "background": "#000000",
+    "text": "#FFFFFF",
+    "accent": "#FFE600",
+    "muted": "#DDDDDD",
+    "border": "#FFFFFF"
+  }
+}

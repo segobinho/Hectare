@@ -1,11 +1,14 @@
 //! Quem recebe os itens, na ordem em que a árvore os aceita.
 
 use super::{MftError, pipeline::Marks};
-use crate::worker::PART_BYTES;
+use crate::{
+    follow::{Publisher, Target},
+    ignored::{Decision, Spot},
+    worker::PART_BYTES,
+};
 use hectare_core::{
     Attributes, Batch, ByteSize, DirId, FileKey, Item, Timestamp, Tree, TreeBuilder,
 };
-use std::path::Path;
 
 /// Número da pasta por onde a varredura começa.
 pub(crate) const FIRST_DIR: u32 = 0;
@@ -42,24 +45,54 @@ pub(crate) struct Leaf {
 /// Monta a árvore neste processo.
 #[derive(Debug)]
 pub(crate) struct TreeSink<'a> {
-    shown: &'a Path,
+    target: Target<'a>,
+    publisher: Publisher<'a>,
     tree: TreeBuilder,
-    /// Identificação de cada pasta na árvore, pelo número.
-    dirs: Vec<DirId>,
+    /// O destino de cada pasta, pelo número.
+    dirs: Vec<Folder>,
     /// A pasta atual e o que falta entregar dela.
-    batch: Option<(DirId, Batch)>,
+    batch: Option<Open>,
+}
+
+/// O destino do conteúdo de uma pasta.
+#[derive(Clone, Copy, Debug)]
+enum Folder {
+    Shown {
+        id: DirId,
+        spot: Option<Spot>,
+    },
+    /// Está em uma pasta ignorada, ou é uma. O que vier dela é descartado.
+    Skipped,
+}
+
+/// A pasta que está recebendo itens.
+#[derive(Debug)]
+enum Open {
+    Shown {
+        id: DirId,
+        spot: Option<Spot>,
+        batch: Batch,
+    },
+    Skipped,
 }
 
 impl<'a> TreeSink<'a> {
-    /// `shown` é o caminho que aparece como raiz.
-    pub(crate) fn new(shown: &'a Path) -> Result<Self, MftError> {
-        let tree = TreeBuilder::new(shown.as_os_str().as_encoded_bytes())?;
+    pub(crate) fn new(target: Target<'a>) -> Result<Self, MftError> {
+        let tree = TreeBuilder::new(target.shown.as_os_str().as_encoded_bytes())?;
         Ok(Self {
-            shown,
-            dirs: vec![tree.root_dir()],
+            target,
+            publisher: Publisher::new(target.control),
+            dirs: vec![Folder::Shown {
+                id: tree.root_dir(),
+                spot: target.ignored.start(),
+            }],
             tree,
             batch: None,
         })
+    }
+
+    pub(super) const fn target(&self) -> Target<'a> {
+        self.target
     }
 
     /// Entrega a árvore. Se nada chegou, ela fica vazia e incompleta.
@@ -70,27 +103,32 @@ impl<'a> TreeSink<'a> {
 
     /// Entrega a árvore sem esperar o resto da pasta atual.
     pub(crate) fn finish_early(mut self) -> Result<Tree, MftError> {
-        if let Some((_, batch)) = &mut self.batch {
+        if let Some(Open::Shown { batch, .. }) = &mut self.batch {
             batch.mark_incomplete();
         }
         self.finish()
     }
 
     fn close(&mut self) -> Result<(), MftError> {
-        if let Some((_, batch)) = self.batch.take() {
+        if let Some(Open::Shown { batch, .. }) = self.batch.take() {
             self.tree.add(&batch)?;
+            self.publisher.offer(&mut self.tree);
         }
         Ok(())
     }
 
     fn push(&mut self, name: &[u8], item: Item) -> Result<(), MftError> {
-        let (dir, batch) = self.batch.as_mut().ok_or(MftError::Inconsistent)?;
+        let open = self.batch.as_mut().ok_or(MftError::Inconsistent)?;
+        let Open::Shown { id, batch, .. } = open else {
+            return Ok(());
+        };
         batch.push(name, item)?;
         // Uma pasta enorme vai em partes.
         if batch.bytes() >= PART_BYTES {
             batch.mark_continues();
             self.tree.add(batch)?;
-            *batch = Batch::new(*dir);
+            *batch = Batch::new(*id);
+            self.publisher.offer(&mut self.tree);
         }
         Ok(())
     }
@@ -100,20 +138,38 @@ impl Sink for TreeSink<'_> {
     fn open(&mut self, dir: u32, incomplete: bool) -> Result<(), MftError> {
         self.close()?;
         let dir = *self.dirs.get(dir as usize).ok_or(MftError::Inconsistent)?;
-        let mut batch = Batch::new(dir);
-        if incomplete {
-            batch.mark_incomplete();
-        }
-        self.batch = Some((dir, batch));
+        self.batch = Some(match dir {
+            Folder::Skipped => Open::Skipped,
+            Folder::Shown { id, spot } => {
+                let mut batch = Batch::new(id);
+                if incomplete {
+                    batch.mark_incomplete();
+                }
+                Open::Shown { id, spot, batch }
+            }
+        });
         Ok(())
     }
 
     fn dir(&mut self, name: &[u8]) -> Result<u32, MftError> {
         // Cabe: o distribuidor falha antes de passar de 32 bits.
         let number = self.dirs.len() as u32;
+        let open = self.batch.as_ref().ok_or(MftError::Inconsistent)?;
+        let &Open::Shown { spot, .. } = open else {
+            self.dirs.push(Folder::Skipped);
+            return Ok(number);
+        };
         let id = self.tree.dir_ids().next()?;
-        self.dirs.push(id);
-        self.push(name, Item::dir(id))?;
+        match self.target.ignored.decide(spot, name) {
+            Decision::Skip => {
+                self.dirs.push(Folder::Skipped);
+                self.push(name, Item::ignored_dir(id))?;
+            }
+            Decision::Read(spot) => {
+                self.dirs.push(Folder::Shown { id, spot });
+                self.push(name, Item::dir(id))?;
+            }
+        }
         Ok(number)
     }
 
@@ -122,7 +178,7 @@ impl Sink for TreeSink<'_> {
     }
 
     fn restart(&mut self) -> Result<(), MftError> {
-        *self = Self::new(self.shown)?;
+        *self = Self::new(self.target)?;
         Ok(())
     }
 }

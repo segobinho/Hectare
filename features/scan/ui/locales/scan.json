@@ -1,0 +1,299 @@
+{
+  "_version": 2,
+  "disk.name": {
+    "pt-BR": "Disco %{letter}",
+    "en": "Drive %{letter}"
+  },
+  "home.title": {
+    "pt-BR": "O que você quer medir?",
+    "en": "What do you want to measure?"
+  },
+  "home.used": {
+    "pt-BR": "%{size} usados",
+    "en": "%{size} used"
+  },
+  "home.free": {
+    "pt-BR": "%{size} livres",
+    "en": "%{size} free"
+  },
+  "home.read_disk": {
+    "pt-BR": "Ler disco",
+    "en": "Read drive"
+  },
+  "home.read_named": {
+    "pt-BR": "Ler %{name}",
+    "en": "Read %{name}"
+  },
+  "home.read_today": {
+    "pt-BR": "Lido há menos de um dia",
+    "en": "Read less than a day ago"
+  },
+  "home.read_yesterday": {
+    "pt-BR": "Lido há 1 dia",
+    "en": "Read 1 day ago"
+  },
+  "home.read_days": {
+    "pt-BR": "Lido há %{days} dias",
+    "en": "Read %{days} days ago"
+  },
+  "home.choose_folder": {
+    "pt-BR": "Escolher pasta",
+    "en": "Choose folder"
+  },
+  "home.no_disks": {
+    "pt-BR": "Não foi possível listar os discos",
+    "en": "The drives could not be listed"
+  },
+  "home.no_disks_detail": {
+    "pt-BR": "Você ainda pode escolher uma pasta.",
+    "en": "You can still choose a folder."
+  },
+  "recent.title": {
+    "pt-BR": "Recentes",
+    "en": "Recent"
+  },
+  "recent.place": {
+    "pt-BR": "Local",
+    "en": "Location"
+  },
+  "recent.size": {
+    "pt-BR": "Tamanho",
+    "en": "Size"
+  },
+  "recent.date": {
+    "pt-BR": "Lido em",
+    "en": "Read on"
+  },
+  "fast.home_title": {
+    "pt-BR": "Leitura rápida em discos NTFS",
+    "en": "Fast read on NTFS drives"
+  },
+  "fast.home_detail": {
+    "pt-BR": "O Windows pede permissão de administrador. O Hectare usa só para ler, nunca para alterar.",
+    "en": "Windows asks for administrator permission. Hectare only uses it to read, never to change anything."
+  },
+  "fast.option_title": {
+    "pt-BR": "Leitura rápida em NTFS",
+    "en": "Fast read on NTFS"
+  },
+  "fast.option_detail": {
+    "pt-BR": "Pede permissão de administrador a cada leitura",
+    "en": "Asks for administrator permission on each read"
+  },
+  "ignored.title": {
+    "pt-BR": "Pastas ignoradas",
+    "en": "Ignored folders"
+  },
+  "ignored.none": {
+    "pt-BR": "Nenhuma.",
+    "en": "None."
+  },
+  "ignored.one": {
+    "pt-BR": "1 pasta.",
+    "en": "1 folder."
+  },
+  "ignored.many": {
+    "pt-BR": "%{count} pastas.",
+    "en": "%{count} folders."
+  },
+  "ignored.when": {
+    "pt-BR": "Vale a partir da próxima leitura.",
+    "en": "Applies from the next read."
+  },
+  "ignored.add": {
+    "pt-BR": "Adicionar",
+    "en": "Add"
+  },
+  "ignored.remove": {
+    "pt-BR": "Remover",
+    "en": "Remove"
+  },
+  "ignored.remove_named": {
+    "pt-BR": "Remover %{path}",
+    "en": "Remove %{path}"
+  },
+  "progress.title": {
+    "pt-BR": "Lendo %{name}",
+    "en": "Reading %{name}"
+  },
+  "progress.amount": {
+    "pt-BR": "%{items} itens, %{disk}",
+    "en": "%{items} items, %{disk}"
+  },
+  "progress.amount_of": {
+    "pt-BR": "%{items} itens, %{disk} de %{total}",
+    "en": "%{items} items, %{disk} of %{total}"
+  },
+  "progress.hint": {
+    "pt-BR": "Você já pode explorar. Os números crescem até o fim da leitura.",
+    "en": "You can explore now. Numbers grow until the read ends."
+  },
+  "engine.fast": {
+    "pt-BR": "Leitura rápida",
+    "en": "Fast read"
+  },
+  "engine.common": {
+    "pt-BR": "Leitura comum",
+    "en": "Standard read"
+  },
+  "engine.waiting": {
+    "pt-BR": "Esperando a permissão",
+    "en": "Waiting for permission"
+  },
+  "action.read_again": {
+    "pt-BR": "Ler de novo",
+    "en": "Read again"
+  },
+  "action.try_again": {
+    "pt-BR": "Tentar de novo",
+    "en": "Try again"
+  },
+  "action.close": {
+    "pt-BR": "Fechar",
+    "en": "Close"
+  },
+  "notice.cancelled": {
+    "pt-BR": "Leitura cancelada.",
+    "en": "Read cancelled."
+  },
+  "notice.cancelled_detail": {
+    "pt-BR": "Os totais estão incompletos.",
+    "en": "Totals are incomplete."
+  },
+  "notice.refused": {
+    "pt-BR": "Lido sem permissão de administrador.",
+    "en": "Read without administrator permission."
+  },
+  "notice.refused_detail": {
+    "pt-BR": "A leitura foi mais lenta e pode faltar alguma pasta protegida.",
+    "en": "The read was slower and some protected folder may be missing."
+  },
+  "notice.slow": {
+    "pt-BR": "A leitura rápida não funcionou neste disco.",
+    "en": "Fast read did not work on this drive."
+  },
+  "notice.slow_detail": {
+    "pt-BR": "O Hectare usou a leitura comum. Ela é mais lenta e pode faltar alguma pasta protegida.",
+    "en": "Hectare used the standard read. It is slower and some protected folder may be missing."
+  },
+  "failure.title": {
+    "pt-BR": "Não foi possível abrir %{path}.",
+    "en": "Could not open %{path}."
+  },
+  "failure.missing": {
+    "pt-BR": "Confira se o disco está conectado e se a pasta existe.",
+    "en": "Check that the drive is connected and the folder exists."
+  },
+  "failure.denied": {
+    "pt-BR": "Você não tem permissão para abrir este lugar.",
+    "en": "You do not have permission to open this place."
+  },
+  "failure.not_folder": {
+    "pt-BR": "Isto é um arquivo. Escolha uma pasta.",
+    "en": "This is a file. Choose a folder."
+  },
+  "failure.too_many": {
+    "pt-BR": "Há mais itens do que o Hectare consegue mostrar.",
+    "en": "There are more items than Hectare can show."
+  },
+  "failure.other": {
+    "pt-BR": "O sistema não deixou ler este lugar.",
+    "en": "The system did not let Hectare read this place."
+  },
+  "issues.one_folder": {
+    "pt-BR": "1 pasta não pôde ser lida",
+    "en": "1 folder could not be read"
+  },
+  "issues.folders": {
+    "pt-BR": "%{count} pastas não puderam ser lidas",
+    "en": "%{count} folders could not be read"
+  },
+  "issues.one_item": {
+    "pt-BR": "1 item não pôde ser lido",
+    "en": "1 item could not be read"
+  },
+  "issues.items": {
+    "pt-BR": "%{count} itens não puderam ser lidos",
+    "en": "%{count} items could not be read"
+  },
+  "issues.detail": {
+    "pt-BR": "Os totais podem estar menores que o real.",
+    "en": "Totals may be lower than the real ones."
+  },
+  "issues.cut": {
+    "pt-BR": "Os totais podem estar menores que o real. A lista mostra os primeiros %{count}.",
+    "en": "Totals may be lower than the real ones. The list shows the first %{count}."
+  },
+  "issues.none": {
+    "pt-BR": "Tudo foi lido",
+    "en": "Everything was read"
+  },
+  "issues.none_detail": {
+    "pt-BR": "Nenhuma pasta ficou de fora.",
+    "en": "No folder was left out."
+  },
+  "issues.where": {
+    "pt-BR": "Pasta",
+    "en": "Folder"
+  },
+  "issues.what": {
+    "pt-BR": "O que houve",
+    "en": "What happened"
+  },
+  "issues.todo": {
+    "pt-BR": "O que fazer",
+    "en": "What to do"
+  },
+  "issues.copy": {
+    "pt-BR": "Copiar lista",
+    "en": "Copy list"
+  },
+  "issue.denied": {
+    "pt-BR": "Sem permissão",
+    "en": "No permission"
+  },
+  "issue.damaged_folder": {
+    "pt-BR": "Pasta danificada",
+    "en": "Damaged folder"
+  },
+  "issue.damaged_item": {
+    "pt-BR": "Arquivo danificado",
+    "en": "Damaged file"
+  },
+  "issue.damaged_record": {
+    "pt-BR": "Registro danificado",
+    "en": "Damaged record"
+  },
+  "issue.failed": {
+    "pt-BR": "Falha na leitura (código %{code})",
+    "en": "Read failure (code %{code})"
+  },
+  "todo.reserved": {
+    "pt-BR": "Normal: o Windows reserva esta pasta",
+    "en": "Normal: Windows reserves this folder"
+  },
+  "todo.fast": {
+    "pt-BR": "Leia o disco inteiro com a leitura rápida",
+    "en": "Read the whole drive with fast read"
+  },
+  "todo.permission": {
+    "pt-BR": "Só o dono da pasta pode abrir",
+    "en": "Only the folder owner can open it"
+  },
+  "todo.check_disk": {
+    "pt-BR": "Verifique o disco no sistema",
+    "en": "Check the drive in the system"
+  },
+  "todo.again": {
+    "pt-BR": "Tente ler de novo",
+    "en": "Try reading again"
+  },
+  "issues.reading": {
+    "pt-BR": "Ainda lendo",
+    "en": "Still reading"
+  },
+  "issues.reading_detail": {
+    "pt-BR": "A lista aparece quando a leitura terminar.",
+    "en": "The list appears when the read ends."
+  }
+}

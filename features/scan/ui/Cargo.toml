@@ -1,0 +1,26 @@
+[package]
+name = "hectare-scan-ui"
+description = "Telas da leitura do Hectare: início, andamento, avisos, erros e opções."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+gpui-kit.workspace = true
+hectare-core.workspace = true
+hectare-design.workspace = true
+hectare-scan.workspace = true
+hectare-session.workspace = true
+rust-i18n.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
+serde_json.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

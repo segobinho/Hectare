@@ -1,0 +1,159 @@
+{
+  "_version": 2,
+  "bar.back_to": {
+    "pt-BR": "Voltar para %{name}",
+    "en": "Back to %{name}"
+  },
+  "bar.cancel": {
+    "pt-BR": "Cancelar",
+    "en": "Cancel"
+  },
+  "bar.read_again": {
+    "pt-BR": "Ler de novo",
+    "en": "Read again"
+  },
+  "tab.explore": {
+    "pt-BR": "Explorar",
+    "en": "Explore"
+  },
+  "tab.issues": {
+    "pt-BR": "Erros",
+    "en": "Errors"
+  },
+  "tab.issues_count": {
+    "pt-BR": "Erros (%{count})",
+    "en": "Errors (%{count})"
+  },
+  "damage.title": {
+    "pt-BR": "As preferências não puderam ser lidas.",
+    "en": "The preferences could not be read."
+  },
+  "damage.with_backup": {
+    "pt-BR": "O Hectare voltou aos valores padrão e guardou o arquivo antigo em %{path}.",
+    "en": "Hectare went back to the default values and kept the old file in %{path}."
+  },
+  "damage.without_backup": {
+    "pt-BR": "O Hectare voltou aos valores padrão.",
+    "en": "Hectare went back to the default values."
+  },
+  "damage.close": {
+    "pt-BR": "Fechar",
+    "en": "Close"
+  },
+  "settings.title": {
+    "pt-BR": "Configurações",
+    "en": "Settings"
+  },
+  "settings.back": {
+    "pt-BR": "Voltar",
+    "en": "Back"
+  },
+  "section.look": {
+    "pt-BR": "Aparência",
+    "en": "Appearance"
+  },
+  "section.reading": {
+    "pt-BR": "Leitura",
+    "en": "Reading"
+  },
+  "section.language": {
+    "pt-BR": "Idioma",
+    "en": "Language"
+  },
+  "section.about": {
+    "pt-BR": "Sobre",
+    "en": "About"
+  },
+  "look.theme": {
+    "pt-BR": "Tema",
+    "en": "Theme"
+  },
+  "look.themes": {
+    "pt-BR": "%{count} temas. Os seus ficam em %{path}",
+    "en": "%{count} themes. Yours go in %{path}"
+  },
+  "look.themes_only": {
+    "pt-BR": "%{count} temas",
+    "en": "%{count} themes"
+  },
+  "look.mode": {
+    "pt-BR": "Claro ou escuro",
+    "en": "Light or dark"
+  },
+  "look.light": {
+    "pt-BR": "Claro",
+    "en": "Light"
+  },
+  "look.dark": {
+    "pt-BR": "Escuro",
+    "en": "Dark"
+  },
+  "look.zoom": {
+    "pt-BR": "Tamanho da letra",
+    "en": "Text size"
+  },
+  "theme.failed": {
+    "pt-BR": "O tema “%{file}” tem um erro",
+    "en": "The theme “%{file}” has an error"
+  },
+  "theme.kept": {
+    "pt-BR": "O tema atual continua em uso.",
+    "en": "The current theme stays in use."
+  },
+  "theme.line": {
+    "pt-BR": "Linha %{line}: %{problem}",
+    "en": "Line %{line}: %{problem}"
+  },
+  "theme.open_quote": {
+    "pt-BR": "falta fechar as aspas.",
+    "en": "a closing quote is missing."
+  },
+  "theme.comma": {
+    "pt-BR": "falta ou sobra uma vírgula.",
+    "en": "a comma is missing or extra."
+  },
+  "theme.syntax": {
+    "pt-BR": "o texto não está no formato JSON.",
+    "en": "the text is not in JSON format."
+  },
+  "theme.unknown_field": {
+    "pt-BR": "o campo “%{name}” não existe.",
+    "en": "the field “%{name}” does not exist."
+  },
+  "theme.missing_field": {
+    "pt-BR": "falta o campo “%{name}”.",
+    "en": "the field “%{name}” is missing."
+  },
+  "theme.invalid_color": {
+    "pt-BR": "“%{value}” não é uma cor. Use o formato #RRGGBB.",
+    "en": "“%{value}” is not a color. Use the #RRGGBB format."
+  },
+  "theme.wrong_value": {
+    "pt-BR": "o valor é de outro tipo.",
+    "en": "the value has the wrong type."
+  },
+  "theme.out_of_range": {
+    "pt-BR": "o valor de “%{name}” está fora do limite.",
+    "en": "the value of “%{name}” is out of range."
+  },
+  "theme.unreadable": {
+    "pt-BR": "o arquivo não pôde ser aberto.",
+    "en": "the file could not be opened."
+  },
+  "about.purpose": {
+    "pt-BR": "Veja o que ocupa espaço no seu disco.",
+    "en": "See what takes up space on your drive."
+  },
+  "about.privacy": {
+    "pt-BR": "Código aberto. Nada sobre os seus arquivos sai deste computador.",
+    "en": "Open source. Nothing about your files leaves this computer."
+  },
+  "about.code": {
+    "pt-BR": "Código no GitHub",
+    "en": "Code on GitHub"
+  },
+  "about.licenses": {
+    "pt-BR": "Licenças",
+    "en": "Licenses"
+  }
+}

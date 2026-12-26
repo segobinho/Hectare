@@ -21,13 +21,18 @@ pub(crate) use windows::{GRACE, elevate, run_if_asked, scan};
 /// Trata bytes quaisquer como se viessem do outro processo.
 #[cfg(fuzzing)]
 pub(crate) fn fuzz(data: &[u8]) {
-    use crate::Control;
+    use crate::{Control, follow::Target, ignored::Ignored};
     use std::path::Path;
 
     _ = protocol::Incoming::new(data).order();
     let control = Control::new();
     let mut incoming = protocol::Incoming::new(data);
-    if let Ok((tree, _)) = client::receive(&mut incoming, Path::new("/disco"), &control) {
+    let target = Target {
+        shown: Path::new("/disco"),
+        ignored: &Ignored::none(),
+        control: &control,
+    };
+    if let Ok((tree, _)) = client::receive(&mut incoming, target) {
         assert!(tree.memory().slots <= data.len() + 1);
     }
 }
@@ -41,8 +46,9 @@ mod windows {
         server,
     };
     use crate::{
-        Control, FallbackReason, Issues,
+        Control, FallbackReason, Issues, UsedEngine,
         engine::read_volume,
+        follow::Target,
         mft::{self, MftError, TreeSink},
         sys::windows::{elevate as system, pipe::Pipe, process, raw_volume::RawVolume},
     };
@@ -52,7 +58,6 @@ mod windows {
         ffi::OsString,
         io,
         os::windows::io::OwnedHandle,
-        path::Path,
         process::ExitCode,
         sync::{
             Arc, Mutex,
@@ -85,13 +90,13 @@ mod windows {
     /// Depois de um cancelamento, o auxiliar tem `grace` para enviar o que leu.
     pub(crate) fn scan(
         job: &Job,
-        shown: &Path,
-        control: &Control,
+        target: Target<'_>,
         grace: Duration,
         launch: impl FnOnce(&str) -> io::Result<OwnedHandle> + Send + 'static,
     ) -> Result<(Tree, Issues), FallbackReason> {
+        let control = target.control;
         let failed = |error: io::Error| lost(&error);
-        let nothing = || Ok(mft::finish(TreeSink::new(shown)?, 0, shown, control)?);
+        let nothing = || Ok(mft::finish(TreeSink::new(target)?, 0)?);
         let (pipe, name) = Pipe::create().map_err(failed)?;
         let Some(helper) = start(launch, name, control)? else {
             return nothing();
@@ -126,7 +131,10 @@ mod windows {
             since.elapsed() < grace
         }));
         match incoming.reply() {
-            Ok(Reply::Hello) => greeted.set(true),
+            Ok(Reply::Hello) => {
+                greeted.set(true);
+                control.use_engine(UsedEngine::Mft);
+            }
             Ok(_) => return Err(FallbackReason::Helper(None)),
             Err(_) if control.is_cancelled() => return nothing(),
             Err(error) => return Err(lost(&error)),
@@ -136,7 +144,7 @@ mod windows {
             Err(_) if control.is_cancelled() => return nothing(),
             sent => sent.map_err(failed)?,
         }
-        client::receive(&mut incoming, shown, control)
+        client::receive(&mut incoming, target)
         // O canal fecha aqui, e o auxiliar termina se ainda estiver aberto.
     }
 

@@ -1,11 +1,12 @@
 # Varredura
 
-Lê uma pasta inteira e diz quanto espaço cada parte dela ocupa. Hoje é usada pelo comando `hectare scan`. Também lista os discos, para o comando `hectare volumes`. As telas chegam em outras etapas.
+Lê uma pasta inteira e diz quanto espaço cada parte dela ocupa. É usada pelo programa com janela e pelo comando `hectare scan`. Também lista os discos.
 
-A lógica fica em duas partes:
+Tem três partes:
 
 - `engine/` (`hectare-scan`) lê as pastas.
 - `ntfs/` (`hectare-ntfs`) interpreta os bytes da MFT, a tabela de arquivos do NTFS.
+- `ui/` (`hectare-scan-ui`) tem o início, o andamento, os avisos, a aba de erros e as opções de leitura.
 
 Há dois motores, que dão a mesma árvore:
 
@@ -21,6 +22,7 @@ Há dois motores, que dão a mesma árvore:
 - Cancelar preserva o que já foi lido.
 - O conteúdo dos arquivos nunca é lido. No Windows, alguns são abertos só para perguntar o tamanho.
 - Um arquivo que está na nuvem não é baixado.
+- Uma pasta ignorada aparece na árvore, marcada e sem conteúdo.
 - Todo o `unsafe` fica em `sys/windows/calls.rs`, atrás de funções seguras.
 - O volume é aberto só para leitura.
 - Só o processo auxiliar recebe poder de administrador, e só depois de um pedido claro. Ele apenas lê a MFT.
@@ -41,12 +43,31 @@ Uma pasta enorme é enviada em partes de 128 KB, por um canal só dela. Enquanto
 | Arquivo | Conteúdo |
 | --- | --- |
 | `options.rs`, `progress.rs`, `issue.rs` | escolhas, andamento, cancelamento e problemas |
+| `ignored.rs` | pastas que não devem ser lidas |
+| `follow.rs` | retratos da árvore durante a leitura |
 | `walker.rs`, `worker.rs` | dona da árvore e threads que leem |
 | `sys/windows/` | leitura de NTFS e ReFS |
 | `sys/linux/` | leitura com `getdents64` e `statx` |
 | `sys/portable.rs` | leitura com a biblioteca padrão, para os outros casos |
 | `volume.rs` | lista de discos |
 | `sys/path.rs` | caminhos longos e nomes especiais do Windows |
+
+### Telas
+
+`ui/src/reader.rs` faz a leitura em segundo plano e guarda o que se sabe dela. As telas só mostram esse estado e repassam os pedidos.
+
+1. `Reader::read` abre o lugar na `Session` e chama `scan` fora da janela.
+2. A cada 100 ms, o andamento e o retrato das pastas visíveis vão para a tela.
+3. No fim, a árvore pronta toma o lugar do retrato.
+
+- **A tela espera no máximo 100 ms por uma leitura cancelada.** Um pedido que o disco já recebeu não pode ser desfeito, e em um disco lento levou 0,6 s. A tela já mostra a leitura como cancelada, e o resultado entra quando chegar.
+- **Uma leitura por vez.** Começar outra ou fechar a janela cancela a anterior.
+- **Um lugar que não abre não apaga a leitura anterior dele.**
+- **Cancelada, a leitura não entra nos recentes.** O tamanho estaria errado.
+- **A barra de andamento só aparece em um disco inteiro.** Em uma pasta, não dá para saber o total antes de ler.
+- **Na leitura rápida, a tabela só aparece perto do fim.** A MFT não vem em ordem de pastas, e a árvore é montada depois dela. A quantidade e a barra andam desde o começo.
+
+As telas aprovadas estão em `docs/telas.md`.
 
 ### Motor MFT
 
@@ -113,6 +134,9 @@ O formato usado e as fontes estão em `docs/formato-ntfs.md`.
 - **`crossbeam-deque` para dividir as pastas.** Uma fila que permite roubo sem trava é difícil de escrever certo.
 - **Canal da biblioteca padrão.** Só uma thread recebe, então não é preciso outra dependência.
 - **O progresso é consultado, e não enviado.** Quem mostra decide o ritmo, sem atrasar a leitura.
+- **Os retratos só existem se alguém pedir.** `Control::follow` diz quais pastas estão à vista. Entre dois retratos passam no mínimo 100 ms e 20 vezes o custo do último, então a leitura atrasa no máximo 5%.
+- **As pastas ignoradas viram uma árvore de nomes.** Cada pasta lida sabe em que ponto dela está. Fora desses caminhos não há comparação nenhuma.
+- **Na MFT, o que está em uma pasta ignorada é lido e descartado.** A tabela é uma só para o disco inteiro. O andamento conta esses itens, e o total final não.
 - **Formato `\\?\` no Windows.** Aceita caminhos com mais de 260 caracteres e nomes como `nul` ou terminados em ponto.
 - **`FileIdExtdDirectoryInfo` no Windows.** Uma chamada traz centenas de itens, com o espaço no disco e a identidade de cada arquivo. `FileIdBothDirectoryInfo`, mais comum, também busca o nome curto (8.3) e foi dez vezes mais lenta.
 - **O tamanho de arquivos com vários nomes é confirmado.** O Windows só atualiza a lista no nome usado para gravar. Os outros mostram o tamanho antigo.
@@ -209,5 +233,5 @@ O cache não pôde ser esvaziado por completo, então os números do HD são apr
 - **Motor MFT:** vê pastas que o Windows não deixa listar, como `System Volume Information`. O total pode ser maior que o do motor comum.
 - **macOS:** usa a leitura portátil e não tem lista de discos.
 - Um item cujos dados não puderam ser lidos não aparece na árvore, só nos problemas.
-- Uma leitura presa no sistema, como a de um disco de rede que não responde, atrasa o cancelamento.
+- Uma leitura presa no sistema, como a de um disco de rede que não responde, atrasa o fim da varredura cancelada. A janela não espera por ela, mas o comando `hectare scan` espera.
 - Em uma árvore com muitos milhões de itens, a soma final também entra no tempo do cancelamento.

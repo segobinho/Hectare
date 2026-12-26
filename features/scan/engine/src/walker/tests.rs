@@ -3,10 +3,13 @@
 use super::walk;
 use crate::{
     Control, Estimates, Issues, ScanError,
+    follow::Target,
     sys::{DirReader, Found, Leaf, LeafKind, Links, Size, Visit},
     worker::{Message, PART_BYTES, Shared, run},
 };
-use hectare_core::{Attributes, ByteSize, Completeness, DirId, FileKey, Tree, TreeBuilder};
+use hectare_core::{
+    Attributes, ByteSize, Completeness, DirId, FileKey, ItemPath, Tree, TreeBuilder,
+};
 use std::{
     io,
     ops::ControlFlow,
@@ -73,7 +76,12 @@ fn start(
     threads: usize,
     control: &Control,
 ) -> Result<(Tree, Issues), ScanError> {
-    walk(reader, Path::new("/"), Path::new("/"), threads, control)
+    walk(
+        reader,
+        Target::plain(Path::new("/"), control),
+        Path::new("/"),
+        threads,
+    )
 }
 
 #[test]
@@ -86,7 +94,7 @@ fn one_million_files_arrive_in_small_parts() {
     let control = Control::new();
     let root = Path::new("/");
     let (shared, queues) = Shared::new(
-        &control,
+        Target::plain(root, &control),
         TreeBuilder::new(b"/").unwrap().dir_ids(),
         root,
         TreeBuilder::new(b"/").unwrap().root_dir(),
@@ -242,7 +250,13 @@ fn a_closed_channel_ends_the_thread() {
     let control = Control::new();
     let builder = TreeBuilder::new(b"/").unwrap();
     let root: DirId = builder.root_dir();
-    let (shared, queues) = Shared::new(&control, builder.dir_ids(), Path::new("/"), root, 1);
+    let (shared, queues) = Shared::new(
+        Target::plain(Path::new("/"), &control),
+        builder.dir_ids(),
+        Path::new("/"),
+        root,
+        1,
+    );
     let (sender, receiver) = mpsc::sync_channel(1);
     drop(receiver);
     shared.abort();
@@ -389,4 +403,35 @@ fn ten_million_items_stay_within_the_memory_limit() {
     println!("árvore: {used} bytes, pico: {peak}, tempos: {small_time:?} e {time:?}");
     assert!(peak <= used * 13 / 10 + (32 << 20), "{peak} de {used}");
     assert!(time <= small_time * 12, "{small_time:?} {time:?}");
+}
+
+#[test]
+fn a_slow_folder_does_not_hold_the_previews() {
+    // A pasta mais funda só responde depois que alguém viu o resto.
+    let control = Control::new();
+    control.follow(vec![ItemPath::root(), ItemPath::root().child(b"0000000")]);
+    let seen = AtomicUsize::new(0);
+    let reader = Fake(|depth, visit: &mut Visit<'_>| {
+        if depth < 2 {
+            fill(1, 3, visit);
+            return Ok(());
+        }
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(10) {
+            let preview = control.preview();
+            if let Some(preview) = preview
+                && preview.folders.len() == 2
+                && preview.folders[1].items.len() == 4
+            {
+                assert_eq!(preview.folders[0].disk, ByteSize::new(12));
+                assert_eq!(preview.folders[1].disk, ByteSize::new(6));
+                seen.store(1, Relaxed);
+                break;
+            }
+            thread::sleep(Duration::from_millis(5));
+        }
+        Ok(())
+    });
+    start(&reader, 2, &control).unwrap();
+    assert_eq!(seen.load(Relaxed), 1);
 }

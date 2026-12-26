@@ -496,3 +496,37 @@ fn a_cancelled_scan_says_so() {
     assert!(scan.cancelled);
     assert_eq!(scan.tree.root().completeness(), Completeness::Partial);
 }
+
+#[test]
+fn ignored_folders_appear_but_are_not_read() {
+    let folder = TempDir::new().unwrap();
+    let root = folder.path();
+    for path in ["a/sai/fundo", "sai", "b"] {
+        fs::create_dir_all(root.join(path)).unwrap();
+        fs::write(root.join(path).join("arquivo"), [1; 10]).unwrap();
+    }
+    for threads in [1, 8] {
+        let options = Options {
+            threads: NonZeroUsize::new(threads),
+            ignored: vec![
+                root.join("a").join("sai"),
+                root.join("b"),
+                root.to_path_buf(),
+            ],
+            ..Options::default()
+        };
+        let scan = scan(root, &options, &Control::new()).unwrap();
+        check_rules(&scan.tree);
+        // Só sobra o arquivo da outra pasta chamada `sai`.
+        assert_eq!(scan.tree.root().file_count(), 1);
+        assert_eq!(scan.tree.root().dir_count(), 4);
+        let ignored: Vec<_> = scan
+            .tree
+            .children(scan.tree.root().id())
+            .filter(hectare_core::Entry::is_ignored)
+            .map(|entry| (entry.name().to_vec(), entry.disk().bytes()))
+            .collect();
+        assert_eq!(ignored, [(b"b".to_vec(), 0)]);
+        assert_eq!(scan.tree.root().completeness(), Completeness::Complete);
+    }
+}

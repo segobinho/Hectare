@@ -4,8 +4,10 @@
 //! Quem chama acompanha e cancela por meio de um [`Control`].
 
 mod engine;
+mod follow;
 #[cfg(any(windows, test, fuzzing))]
 mod helper;
+mod ignored;
 mod issue;
 #[cfg(any(windows, test, fuzzing))]
 mod mft;
@@ -22,7 +24,9 @@ pub use options::Options;
 pub use progress::{Control, Progress};
 pub use volume::{Media, Volume, volumes};
 
+use follow::Target;
 use hectare_core::{Tree, TreeError};
+use ignored::Ignored;
 use std::{
     fs::{self, Metadata},
     io,
@@ -106,10 +110,15 @@ pub fn scan(root: &Path, options: &Options, control: &Control) -> Result<Scan, S
     fs::read_dir(&opened).map_err(fail)?;
 
     let threads = options.thread_count();
-    let paths = (&*shown, &*opened);
+    let ignored = Ignored::new(&shown, &options.ignored);
+    let target = Target {
+        shown: &shown,
+        ignored: &ignored,
+        control,
+    };
     let mut fallback = None;
     #[cfg(windows)]
-    match engine::scan_mft(options, paths, control) {
+    match engine::scan_mft(options, target, &opened) {
         Ok(Some((tree, issues))) => {
             return Ok(Scan {
                 tree,
@@ -127,7 +136,7 @@ pub fn scan(root: &Path, options: &Options, control: &Control) -> Result<Scan, S
     if options.engine == Engine::Mft {
         fallback = Some(FallbackReason::Unsupported);
     }
-    let mut scan = scan_folders(paths, &metadata, threads, control)?;
+    let mut scan = scan_folders(target, &opened, &metadata, threads)?;
     scan.fallback = fallback;
     Ok(scan)
 }
@@ -154,34 +163,35 @@ pub fn run_helper() -> Option<ExitCode> {
 
 /// Varre pasta por pasta, com o melhor leitor que o sistema tiver.
 fn scan_folders(
-    paths: (&Path, &Path),
+    target: Target<'_>,
+    opened: &Path,
     metadata: &Metadata,
     threads: usize,
-    control: &Control,
 ) -> Result<Scan, ScanError> {
+    target.control.use_engine(UsedEngine::Folders);
     #[cfg(windows)]
-    if let Some(reader) = sys::windows::dir::NativeReader::new(paths.1) {
-        return scan_with(&reader, paths, threads, control);
+    if let Some(reader) = sys::windows::dir::NativeReader::new(opened) {
+        return scan_with(&reader, target, opened, threads);
     }
     #[cfg(target_os = "linux")]
-    if let Some(reader) = sys::linux::dir::NativeReader::new(paths.1) {
-        return scan_with(&reader, paths, threads, control);
+    if let Some(reader) = sys::linux::dir::NativeReader::new(opened) {
+        return scan_with(&reader, target, opened, threads);
     }
-    scan_with(&PortableReader::new(metadata), paths, threads, control)
+    scan_with(&PortableReader::new(metadata), target, opened, threads)
 }
 
 fn scan_with(
     reader: &impl DirReader,
-    (shown, opened): (&Path, &Path),
+    target: Target<'_>,
+    opened: &Path,
     threads: usize,
-    control: &Control,
 ) -> Result<Scan, ScanError> {
-    let (tree, issues) = walker::walk(reader, shown, opened, threads, control)?;
+    let (tree, issues) = walker::walk(reader, target, opened, threads)?;
     Ok(Scan {
         tree,
         issues,
         estimates: reader.estimates(),
-        cancelled: control.is_cancelled(),
+        cancelled: target.control.is_cancelled(),
         engine: UsedEngine::Folders,
         fallback: None,
     })

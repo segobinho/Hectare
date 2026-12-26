@@ -15,6 +15,7 @@ fn progress_shows_the_end_of_a_long_path() {
         disk: ByteSize::new(1536),
         issues: 0,
         current: Some(format!("{}/fim", "é".repeat(100)).into()),
+        engine: None,
     };
     let line = progress_line(&progress);
     assert!(line.starts_with("12 itens, 1.5 KB  é"), "{line}");

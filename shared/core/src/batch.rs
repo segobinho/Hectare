@@ -21,7 +21,10 @@ pub struct Item {
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Content {
-    Dir(DirId),
+    Dir {
+        id: DirId,
+        ignored: bool,
+    },
     Leaf {
         kind: EntryKind,
         disk: ByteSize,
@@ -48,7 +51,18 @@ impl Item {
     #[must_use]
     pub const fn dir(id: DirId) -> Self {
         Self {
-            content: Content::Dir(id),
+            content: Content::Dir { id, ignored: false },
+        }
+    }
+
+    /// Uma pasta que fica de fora da leitura a pedido.
+    ///
+    /// Ela aparece vazia e sem tamanho, e isso não torna as de cima
+    /// incompletas. Nenhum lote pode ser entregue para ela.
+    #[must_use]
+    pub const fn ignored_dir(id: DirId) -> Self {
+        Self {
+            content: Content::Dir { id, ignored: true },
         }
     }
 

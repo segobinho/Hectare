@@ -95,6 +95,8 @@ impl Flags {
     pub(crate) const SHARED: Self = Self(1 << 4);
     /// O item saiu da árvore, e a posição dele está vazia.
     pub(crate) const REMOVED: Self = Self(1 << 5);
+    /// A pasta ficou de fora da leitura a pedido.
+    pub(crate) const IGNORED: Self = Self(1 << 8);
     const ONLINE_ONLY: Self = Self(1 << 6);
     const COMPRESSED: Self = Self(1 << 7);
 

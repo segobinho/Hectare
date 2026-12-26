@@ -190,3 +190,20 @@ fn elevate_changes_nothing_for_a_folder() {
     assert_eq!((code, errors.as_str()), (0, ""));
     assert!(!output.contains("Varredura pasta por pasta"), "{output}");
 }
+
+#[test]
+fn an_ignored_folder_is_marked() {
+    let root = sample();
+    let ignored = root.path().join("grande");
+    let ignored = ignored.to_str().unwrap();
+    let (code, output, _) = hectare(&["scan", "--ignore", ignored], Some(root.path()));
+    assert_eq!(code, 0);
+    assert!(output.contains("(ignorada)"), "{output}");
+    let args = ["scan", "--json", "--ignore", ignored];
+    let (_, output, _) = hectare(&args, Some(root.path()));
+    let report: Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(report["root"]["logical_bytes"], 20_001);
+    let entries = report["entries"].as_array().unwrap();
+    let ignored = entries.iter().find(|entry| entry["name"] == "grande");
+    assert_eq!(ignored.unwrap()["ignored"], true);
+}

@@ -1,0 +1,29 @@
+{
+  "_version": 2,
+  "column.name": { "pt-BR": "Nome", "en": "Name" },
+  "column.size": { "pt-BR": "Tamanho", "en": "Size" },
+  "column.share": { "pt-BR": "%", "en": "%" },
+  "column.items": { "pt-BR": "Itens", "en": "Items" },
+  "column.modified": { "pt-BR": "Alterado", "en": "Changed" },
+  "row.ignored": { "pt-BR": "%{name} (ignorada)", "en": "%{name} (ignored)" },
+  "row.hidden.one": {
+    "pt-BR": "mais 1 item aparece no fim da leitura",
+    "en": "1 more item appears when the read ends"
+  },
+  "row.hidden.many": {
+    "pt-BR": "mais %{count} itens aparecem no fim da leitura",
+    "en": "%{count} more items appear when the read ends"
+  },
+  "empty.title": { "pt-BR": "Esta pasta está vazia", "en": "This folder is empty" },
+  "empty.detail": { "pt-BR": "Não há arquivos para mostrar.", "en": "There are no files to show." },
+  "waiting.title": { "pt-BR": "Lendo os arquivos", "en": "Reading the files" },
+  "waiting.detail": {
+    "pt-BR": "Os primeiros números aparecem em instantes.",
+    "en": "The first numbers will appear shortly."
+  },
+  "menu.enter": { "pt-BR": "Entrar na pasta", "en": "Enter folder" },
+  "menu.copy_path": { "pt-BR": "Copiar caminho", "en": "Copy path" },
+  "path.computer": { "pt-BR": "Este PC", "en": "This PC" },
+  "path.hidden": { "pt-BR": "Pastas do meio do caminho", "en": "Folders in the middle of the path" },
+  "selection.none": { "pt-BR": "Escolha um item na tabela.", "en": "Pick an item in the table." }
+}

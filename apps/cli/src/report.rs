@@ -64,6 +64,7 @@ pub(crate) fn write_text(
             EntryKind::File | EntryKind::Other => "",
         };
         let partial = match entry.completeness() {
+            _ if entry.is_ignored() => " (ignorada)",
             Completeness::Complete => "",
             Completeness::PartialBelow | Completeness::Partial => " (incompleta)",
         };
@@ -254,6 +255,7 @@ fn entry_json(entry: &Entry<'_>) -> Value {
     if entry.kind() == EntryKind::Dir {
         value["files"] = entry.file_count().into();
         value["dirs"] = entry.dir_count().into();
+        value["ignored"] = entry.is_ignored().into();
     }
     if entry.kind() == EntryKind::File {
         value["online_only"] = entry.attributes().online_only.into();

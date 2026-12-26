@@ -45,6 +45,9 @@ pub(crate) struct ScanArgs {
     /// disco inteiro, ou com `--engine mft`.
     #[arg(long)]
     pub(crate) elevate: bool,
+    /// Pasta que não deve ser lida. Pode aparecer mais de uma vez.
+    #[arg(long, value_name = "PASTA")]
+    pub(crate) ignore: Vec<PathBuf>,
     /// Quantos itens mostrar.
     #[arg(long, value_name = "N", default_value_t = 20)]
     pub(crate) top: usize,

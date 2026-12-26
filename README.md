@@ -2,7 +2,7 @@
 
 Analisador de armazenamento em Rust, com interface em [GPUI](https://github.com/zed-industries/gpui). Mostra o que ocupa espaço no disco e ajuda a liberar.
 
-**Situação:** em desenvolvimento, na Etapa 7 de 16. Já é possível varrer uma pasta ou um disco pelo terminal e, com a sua permissão, ler um disco NTFS inteiro pela tabela de arquivos dele. O cálculo do treemap e do sunburst também está pronto. A interface chega na Etapa 9.
+**Situação:** em desenvolvimento, na Etapa 9 de 16. O programa com janela já lê um disco ou uma pasta e mostra o resultado em uma tabela em árvore. Com a sua permissão, lê um disco NTFS inteiro pela tabela de arquivos dele. Os gráficos chegam na Etapa 10.
 
 ## Objetivos
 
@@ -17,18 +17,24 @@ Instale o [Rust](https://rustup.rs). A versão certa é baixada sozinha, a parti
 
 ```
 cargo test
-cargo run --release -- scan <PASTA>
-cargo run --release -- volumes
+cargo run --release -p hectare-app
+cargo run --release -p hectare-cli -- scan <PASTA>
+cargo run --release -p hectare-cli -- volumes
 ```
+
+O primeiro comando abre a janela. No Linux, ela precisa das bibliotecas listadas em `.github/workflows/ci.yml`.
 
 ## Onde encontrar
 
 | Pasta | Conteúdo |
 | --- | --- |
+| `apps/desktop` | programa com janela |
 | `apps/cli` | comando `hectare` |
-| `features/explore` | cálculo dos gráficos |
-| `features/scan` | varredura de pastas |
+| `features/explore` | tabela e cálculo dos gráficos |
+| `features/scan` | varredura, início e andamento |
 | `shared/core` | árvore de arquivos e somas |
+| `shared/design` | guia visual, temas e componentes |
+| `shared/session` | o que está aberto e selecionado |
 | `shared/testkit` | ferramentas de teste |
 | `docs/organizacao.md` | como as pastas são organizadas |
 | `docs/planejamento` | pesquisa, arquitetura, testes e etapas |

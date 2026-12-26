@@ -1,7 +1,7 @@
 //! Escolhas de quem varre.
 
 use crate::Engine;
-use std::{num::NonZeroUsize, thread};
+use std::{num::NonZeroUsize, path::PathBuf, thread};
 
 /// Máximo de threads. Acima disso, o disco já é o limite.
 pub(crate) const MAX_THREADS: usize = 32;
@@ -12,7 +12,7 @@ pub(crate) const MAX_THREADS: usize = 32;
 const THREADS_PER_CORE: usize = 2;
 
 /// Como a varredura deve ser feita.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Options {
     /// Quantas threads leem pastas, até 32. Sem valor, duas por núcleo.
     pub threads: Option<NonZeroUsize>,
@@ -23,6 +23,10 @@ pub struct Options {
     /// Só um processo auxiliar a recebe. Ele é este mesmo programa, que
     /// precisa chamar [`run_helper`](crate::run_helper) ao começar.
     pub elevate: bool,
+    /// Pastas que aparecem na árvore marcadas como ignoradas, sem conteúdo nem
+    /// tamanho. Precisam estar escritas como a raiz escolhida: um atalho para
+    /// a mesma pasta não conta. As que estão fora da raiz não fazem diferença.
+    pub ignored: Vec<PathBuf>,
 }
 
 impl Options {

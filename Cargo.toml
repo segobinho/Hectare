@@ -2,7 +2,19 @@
 resolver = "3"
 # Cada crate é listado pelo nome: a descoberta automática falharia nas pastas
 # `docs/` que ficam ao lado dos crates de cada fatia.
-members = ["apps/cli", "features/explore/layout", "features/scan/engine", "features/scan/ntfs", "shared/core", "shared/testkit"]
+members = [
+  "apps/cli",
+  "apps/desktop",
+  "features/explore/layout",
+  "features/explore/ui",
+  "features/scan/engine",
+  "features/scan/ntfs",
+  "features/scan/ui",
+  "shared/core",
+  "shared/design",
+  "shared/session",
+  "shared/testkit",
+]
 
 [workspace.package]
 version = "0.1.0"
@@ -16,13 +28,24 @@ publish = false
 clap = { version = "4.6", features = ["derive"] }
 criterion = { version = "0.8", default-features = false }
 crossbeam-deque = "0.8"
+embed-resource = "3.0"
+# Versão exata: o GPUI ainda muda bastante de uma para outra.
+gpui-kit = { version = "=1.1.0", default-features = false, features = ["gpui-pre", "component", "assets", "x11"] }
 hectare-core = { path = "shared/core" }
+hectare-design = { path = "shared/design" }
+hectare-explore-ui = { path = "features/explore/ui" }
 hectare-ntfs = { path = "features/scan/ntfs" }
 hectare-scan = { path = "features/scan/engine" }
+hectare-scan-ui = { path = "features/scan/ui" }
+hectare-session = { path = "shared/session" }
 hectare-testkit = { path = "shared/testkit" }
+jiff = "1.1"
 proptest = { version = "1.12", default-features = false, features = ["std"] }
 rustix = { version = "1.1", default-features = false, features = ["std"] }
+rust-i18n = "4.2"
+serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+sys-locale = "0.3"
 tempfile = "3.27"
 thiserror = "2.0"
 windows-sys = "0.61"

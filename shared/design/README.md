@@ -1,6 +1,6 @@
 # Guia visual
 
-Define como o Hectare se apresenta: nome, símbolo, cores, letras, componentes e textos. Foi desenhado na Etapa 8. O código chega na Etapa 9, no crate `hectare-design`.
+Define como o Hectare se apresenta: nome, símbolo, cores, letras, componentes e textos. Foi desenhado na Etapa 8. O código é o crate `hectare-design`.
 
 <img src="docs/simbolo.svg" alt="Símbolo do Hectare" width="96">
 
@@ -18,7 +18,33 @@ Nenhuma tela escreve uma cor, um tamanho ou uma letra. Ela pede pelo nome da fun
 
 Um tema novo é um arquivo novo na pasta de temas. O programa aplica a mudança com a janela aberta. Se o arquivo tiver erro, o tema atual continua e a tela mostra a linha do problema.
 
-Um teste automático, na Etapa 9, vai procurar valores soltos nos crates de tela.
+O teste `screens` do `hectare-testkit` procura valores soltos e textos sem tradução nos crates de tela.
+
+### Criar um tema
+
+1. Copie um arquivo de `assets/themes/` para a pasta de temas. O caminho dela aparece em Configurações, Aparência.
+2. Mude o nome do arquivo e o campo `name`. O nome do arquivo identifica o tema nas preferências.
+3. Mude as cores e salve. O programa confere a pasta uma vez por segundo.
+
+| Campo | Conteúdo |
+| --- | --- |
+| `name`, `name_en` | nome em português e em inglês. O segundo é opcional |
+| `font` | uma das letras do programa ou uma instalada no sistema |
+| `radius`, `spacing` | canto em pixels e multiplicador das distâncias |
+| `light`, `dark` | as cores de cada modo |
+
+Em cada modo, só as quatro cores principais e as dos gráficos são obrigatórias. Um arquivo com o nome de um tema do programa fica no lugar dele.
+
+## Código
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| `design.rs` | `Design`: o tema em uso e as medidas, ao alcance de qualquer tela |
+| `theme.rs`, `color.rs` | leitura do arquivo e cores calculadas |
+| `library.rs`, `watch.rs` | temas do programa e da pasta |
+| `format.rs` | números, tamanhos e datas no idioma em uso |
+| `assets.rs` | letras, ícones e símbolo |
+| `components/` | peças que as telas usam |
 
 ## Temas
 
@@ -85,7 +111,7 @@ Sempre vêm com ícone e texto. A cor sozinha nunca diz o que aconteceu.
 - A pessoa pode usar 90%, 100% ou 115% do tamanho.
 - Ícones Lucide, de traço, com 16 pixels. Ícone sem texto só na engrenagem e no X, com nome para leitores de tela.
 
-As quatro letras são distribuídas com a licença SIL Open Font, e os ícones com a licença ISC. Os arquivos entram na Etapa 9, com as licenças.
+As quatro letras são distribuídas com a licença SIL Open Font, e os ícones com a licença ISC. Os arquivos estão em `assets/fonts`, com as licenças.
 
 ## Componentes
 
@@ -128,10 +154,12 @@ Botões, campos, escolhas e linhas têm os estados normal, mouse, foco do teclad
 - Tela de exploração em 1920 × 1080 e 3840 × 2160.
 - Programa de teste em GPUI: tabela com 1 milhão de linhas e 10 mil retângulos com 95% dos quadros em até 7 ms, e troca de tema com a janela aberta. O sunburst com 3 mil arcos ficou em 7,6 ms.
 
-Falta conferir no programa real, na Etapa 9: a letra Figtree dentro do GPUI e a escala do Windows em 125%, 150% e 200%.
+No programa real, a Figtree aparece com os pesos certos e os algarismos alinhados.
 
 ## Cuidados no GPUI
 
-- `ThemeRegistry::watch_dir` avisa só na primeira leitura. As seguintes chegam por `observe_global`, que também permite ler `failed_files`.
-- A cor da linha selecionada vinda do arquivo fica translúcida. O valor certo precisa ser aplicado depois de carregar o tema.
-- O botão de perigo do `gpui-kit` é claro por padrão. O do Hectare usa a cor cheia.
+- O texto do `gpui-kit` tem 0,875 do tamanho do tema. `Design` desconta isso.
+- `TitleBar` precisa receber a cor do texto. Sem ela, os botões da janela somem no modo claro.
+- Um pedido de desenhar de novo feito durante o desenho se perde. Use `window.defer`.
+- Um botão só com ícone tem largura fixa. A folga lateral espreme o ícone, e por isso existe `bar_icon_button`.
+- Tab e Shift+Tab só funcionam dentro de `Root`.

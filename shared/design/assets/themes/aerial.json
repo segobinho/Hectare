@@ -1,0 +1,33 @@
+{
+  "name": "Vista aérea",
+  "name_en": "Aerial view",
+  "font": "Figtree",
+  "radius": 3,
+  "spacing": 1.0,
+  "light": {
+    "bar": "#0E3A42",
+    "background": "#FFFFFF",
+    "text": "#10292E",
+    "accent": "#F2C14E",
+    "panel": "#F3F7F6",
+    "chart_folder": "#EEF4F3",
+    "muted": "#4F666B",
+    "border": "#718A8E",
+    "divider": "#DCE6E6",
+    "selection": "#FBE9BF",
+    "selection_text": "#3B2C04",
+    "fill": "#2C7480"
+  },
+  "dark": {
+    "bar": "#0E3A42",
+    "background": "#0B2227",
+    "text": "#EAF4F4",
+    "accent": "#F2C14E",
+    "panel": "#0E292F",
+    "chart_folder": "#12313A",
+    "muted": "#9DB8BC",
+    "border": "#5E858E",
+    "divider": "#1D3F46",
+    "fill": "#7FB9C2"
+  }
+}

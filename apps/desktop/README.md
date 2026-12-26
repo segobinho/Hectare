@@ -1,0 +1,63 @@
+# Aplicativo
+
+O Hectare com janela. Você escolhe um disco ou uma pasta, acompanha a leitura e navega pelo resultado.
+
+```
+cargo run --release -p hectare-app
+```
+
+## Regras
+
+- Não tem regra própria sobre arquivos nem sobre leitura. Só junta as telas das fatias.
+- A janela nunca espera o disco. Leitura, ordenação e gravação das preferências rodam fora dela.
+- Tudo funciona por mouse e por teclado.
+
+## Como funciona
+
+1. `main.rs` chama `run_helper` antes de tudo: na leitura rápida, o Windows abre este mesmo programa como administrador, e nesse caso não há janela.
+2. `preferences.rs` lê as escolhas da pessoa, e o `hectare-design` aplica o tema e o idioma.
+3. `window.rs` monta a barra do topo, as abas e a tela de cada momento.
+4. `settings.rs` tem as páginas de aparência, idioma e sobre. As opções de leitura vêm da fatia de varredura.
+
+| Atalho | Ação |
+| --- | --- |
+| F5 | ler de novo |
+| Shift+F5 | cancelar a leitura |
+| Ctrl+, | configurações |
+| Esc | sair das configurações |
+
+Os atalhos da tabela estão no README da exploração.
+
+## Preferências
+
+Ficam em `preferences.json`, na pasta de configuração do usuário:
+
+| Sistema | Pasta |
+| --- | --- |
+| Windows | `%APPDATA%\Hectare` |
+| Linux | `$XDG_CONFIG_HOME/Hectare` ou `~/.config/Hectare` |
+| macOS | `~/Library/Application Support/Hectare` |
+
+Os temas da pessoa ficam em `themes`, dentro dela. O formato está no guia visual.
+
+## Decisões
+
+- **Um campo ausente ou desconhecido não estraga o arquivo.** Versões diferentes do programa podem ler as mesmas preferências.
+- **Um arquivo danificado vira uma cópia.** O programa abre com os valores padrão, avisa e guarda o antigo como `preferences-damaged.json`.
+- **A gravação usa um arquivo novo, trocado no fim.** Uma queda de energia não deixa o arquivo pela metade.
+- **A pasta de configuração é achada com três variáveis de ambiente.** São poucas linhas, e dispensam mais uma dependência direta.
+- **A leitura continua ao voltar ao início.** A barra mostra um botão para retornar a ela.
+- **Abas e botões de funções futuras não aparecem.** Nada na tela deixa de funcionar.
+
+## Como testar
+
+```
+cargo test -p hectare-app
+```
+
+Os testes abrem a janela inteira em um ambiente simulado, com pastas temporárias, cliques e teclas.
+
+## Limites conhecidos
+
+- O tamanho e a posição da janela não são lembrados.
+- "Licenças" abre a página do projeto. Os textos completos entram junto com o instalador.

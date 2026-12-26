@@ -85,8 +85,9 @@ Quando duas fatias precisam da mesma coisa, ela sobe para `shared`, com justific
 | Integração | `tests/` do próprio crate |
 | Desempenho | `benches/` do próprio crate |
 | Fuzzing | `fuzz/` do próprio crate |
-| Telas | `tests/` da pasta `ui/` da fatia |
+| Telas | `tests/` da pasta `ui/` da fatia, ou ao lado do arquivo quando o teste precisa do estado interno |
 | Regras de pastas | `shared/testkit/tests/architecture.rs` |
+| Textos e valores soltos nas telas | `shared/testkit/tests/screens.rs` |
 
 O nome do teste diz o comportamento esperado, como `blocks_windows_folder_in_any_case`.
 

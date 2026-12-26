@@ -15,7 +15,7 @@ pub(crate) use sink::{FIRST_DIR, Leaf, Sink, TreeSink};
 use crate::{Control, Issues, Operation};
 use hectare_core::{Tree, TreeError};
 use hectare_ntfs::{FileRef, NtfsError};
-use std::{io, path::Path};
+use std::io;
 use thiserror::Error;
 
 #[cfg(test)]
@@ -64,18 +64,14 @@ pub(crate) fn scan(
 }
 
 /// Termina a árvore e registra os problemas.
-pub(crate) fn finish(
-    sink: TreeSink<'_>,
-    damaged: u64,
-    shown: &Path,
-    control: &Control,
-) -> Result<(Tree, Issues), MftError> {
+pub(crate) fn finish(sink: TreeSink<'_>, damaged: u64) -> Result<(Tree, Issues), MftError> {
+    let target = sink.target();
     let mut issues = Issues::default();
     let error = io::Error::from(io::ErrorKind::InvalidData);
     for _ in 0..damaged {
-        let path = || shown.join("$MFT");
+        let path = || target.shown.join("$MFT");
         issues.add(path, Operation::ReadRecord, &error);
-        control.add_issue();
+        target.control.add_issue();
     }
     Ok((sink.finish()?, issues))
 }

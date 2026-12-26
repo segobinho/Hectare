@@ -5,6 +5,7 @@ use super::{
 };
 use crate::{
     Control, FallbackReason, Issues,
+    follow::Target,
     mft::{
         self, MftError, Sink, Source, Table, TreeSink,
         tests::{Disk, Endless, dir, file, paths, request},
@@ -19,10 +20,10 @@ const SHOWN: &str = "X:\\";
 /// Varre sem auxiliar.
 fn direct(source: &impl Source) -> (Tree, Issues) {
     let (shown, control) = (Path::new(SHOWN), Control::new());
-    let mut sink = TreeSink::new(shown).unwrap();
+    let mut sink = TreeSink::new(Target::plain(shown, &control)).unwrap();
     let table = Table::open(source).unwrap();
     let damaged = mft::scan(source, &table, &request(1), &control, &mut sink).unwrap();
-    mft::finish(sink, damaged, shown, &control).unwrap()
+    mft::finish(sink, damaged).unwrap()
 }
 
 /// O que o auxiliar enviaria.
@@ -41,7 +42,7 @@ fn messages(source: &impl Source) -> Vec<u8> {
 fn read(bytes: &[u8], control: &Control) -> Result<(Tree, Issues), FallbackReason> {
     let mut incoming = Incoming::new(bytes);
     match incoming.reply() {
-        Ok(Reply::Hello) => receive(&mut incoming, Path::new(SHOWN), control),
+        Ok(Reply::Hello) => receive(&mut incoming, Target::plain(Path::new(SHOWN), control)),
         _ => Err(FallbackReason::Helper(None)),
     }
 }
@@ -141,7 +142,11 @@ fn progress_arrives_during_the_work() {
     .unwrap();
     let bytes = output.into_inner().unwrap();
     let seen = Control::new();
-    receive(&mut Incoming::new(&bytes[..]), Path::new(SHOWN), &seen).unwrap();
+    receive(
+        &mut Incoming::new(&bytes[..]),
+        Target::plain(Path::new(SHOWN), &seen),
+    )
+    .unwrap();
     let progress = seen.progress();
     assert_eq!((progress.items, progress.disk.bytes()), (7, 4096));
 }
@@ -258,7 +263,8 @@ fn items_that_make_no_sense_are_refused() {
     let leaf = [&[0, 1, 0, b'a'][..], &[1; 20]].concat();
     let shared = [&[16, 1, 0, b'b'][..], &[1; 24]].concat();
     let try_with = |parts: &[&[u8]]| {
-        let mut sink = TreeSink::new(Path::new(SHOWN)).unwrap();
+        let control = Control::new();
+        let mut sink = TreeSink::new(Target::plain(Path::new(SHOWN), &control)).unwrap();
         deliver(&parts.concat(), &mut sink).and_then(|()| sink.finish())
     };
     assert!(try_with(&[&open, &folder, &leaf, &shared, &[0x80, 1, 0, 0, 0]]).is_ok());

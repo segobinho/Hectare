@@ -1,14 +1,17 @@
 # Exploração
 
-Mostra o que ocupa espaço em uma pasta já lida, em treemap e em sunburst. Por enquanto só existe o cálculo dos gráficos. A tabela e as telas chegam nas Etapas 9 e 10.
+Mostra o que ocupa espaço em uma pasta já lida: em uma tabela em árvore e, no cálculo que já está pronto, em treemap e em sunburst. Os gráficos entram na tela na Etapa 10.
 
-A lógica fica em `layout/` (`hectare-viz`). Ela recebe a árvore do `hectare-core` e devolve uma lista de formas pronta para pintar.
+- `layout/` (`hectare-viz`) calcula os gráficos, sem tela.
+- `ui/` (`hectare-explore-ui`) tem a tabela, o caminho clicável e o rodapé com o item selecionado.
+
+O `hectare-viz` recebe a árvore do `hectare-core` e devolve uma lista de formas pronta para pintar.
 
 | Treemap | Sunburst |
 | --- | --- |
 | ![Treemap por tipo de arquivo](layout/tests/images/treemap-tipo.svg) | ![Sunburst por tipo de arquivo](layout/tests/images/sunburst-tipo.svg) |
 
-As imagens usam dados inventados. O visual do programa é decidido na Etapa 8.
+As imagens usam dados inventados. As telas aprovadas estão em `docs/telas.md`.
 
 ## Regras
 
@@ -37,7 +40,41 @@ As imagens usam dados inventados. O visual do programa é decidido na Etapa 8.
 | `kind.rs` | tipo de arquivo pela extensão |
 | `color.rs` | significado das cores e paleta provisória |
 
+### Tabela
+
+1. A `Session` muda, e `table.rs` pede as linhas das pastas abertas.
+2. `rows.rs` monta a lista fora da janela, com a ordem de cada pasta guardada de uma vez para outra.
+3. A tabela cria só as linhas visíveis.
+
+| Arquivo | Conteúdo |
+| --- | --- |
+| `table.rs` | a tabela, os atalhos e a ligação com a `Session` |
+| `table/files.rs` | conteúdo das células e menu do item |
+| `rows.rs` | a árvore aberta transformada em lista de linhas |
+| `columns.rs` | colunas e larguras |
+| `breadcrumb.rs`, `selection_bar.rs` | caminho no topo e rodapé |
+| `actions.rs` | atalhos |
+
+| Tecla | Ação |
+| --- | --- |
+| ↑ ↓ | muda de item |
+| → ← | abre e fecha a pasta |
+| Enter | entra na pasta |
+| Backspace, Alt+↑ | volta para a pasta de cima |
+| Ctrl+C | copia o caminho |
+| Esc | tira a seleção |
+
 ## Decisões
+
+**Tabela**
+
+- **As linhas são preparadas fora da janela.** Ordenar uma pasta com um milhão de itens leva tempo, e a tela continua respondendo com as linhas anteriores.
+- **A mesma lista serve para a leitura em andamento e para a pronta.** A ordem é igual nas duas, e a tabela não salta quando a leitura termina.
+- **Se a janela for estreita, as colunas menos importantes saem.** O nome e o tamanho ficam sempre.
+- **Uma pasta ignorada aparece sem tamanho.** Um zero diria que ela está vazia.
+
+**Gráficos**
+
 
 - **Squarified, de Bruls, Huizing e van Wijk.** Mantém os retângulos perto do quadrado. A decisão está em `docs/decisoes/0011-treemap-squarified.md`.
 - **As maiores pastas abrem primeiro, sem recursão.** Se o limite acabar, só as menores ficam fechadas. Pastas muito fundas não estouram a pilha.
@@ -55,7 +92,8 @@ As imagens usam dados inventados. O visual do programa é decidido na Etapa 8.
 ## Como testar
 
 ```
-cargo test -p hectare-viz
+cargo test -p hectare-viz -p hectare-explore-ui
+cargo run -p hectare-explore-ui --example tabela
 cargo bench -p hectare-viz
 ```
 
@@ -74,9 +112,20 @@ Ryzen 5 5600X, Windows 11, tela 4K. Cada tempo é uma mediana.
 | Tipo que mais pesa em cada pasta, 3,3 milhões de itens | 79 ms |
 | Item sob o mouse, com 10 mil itens na mesma pasta | 7,8 µs |
 
+Tabela com 1 milhão de linhas, em janela de 1600 × 900 e tela de 144 Hz:
+
+| Medida | Resultado |
+| --- | --- |
+| Quadros durante a rolagem, 95% | 7,0 ms |
+| Pior quadro ao rolar ou trocar a ordem | 14,4 ms |
+| Ordenar por tamanho, nome ou data | 0,1 s |
+| Memória do programa inteiro | 139 MB |
+
+O exemplo `medir` e o teste `a_folder_with_a_million_items_is_sorted_fast` repetem estas medidas.
+
 ## Limites conhecidos
 
 - Espaço livre e espaço não identificado do disco ainda não aparecem. Eles chegam na Etapa 10.
 - O tipo vem só da extensão. O conteúdo do arquivo nunca é lido.
-- A paleta só foi conferida em fundo escuro. O tema claro é definido na Etapa 8.
+- A paleta só foi conferida em fundo escuro. O tema claro entra na Etapa 10.
 - Um item enorme ao lado de poucos pequenos ainda pode gerar retângulos finos.

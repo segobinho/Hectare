@@ -197,6 +197,12 @@ impl<'a> Entry<'a> {
         self.node.flags.has(Flags::SHARED)
     }
 
+    /// Indica que a pasta ficou de fora da leitura a pedido.
+    #[must_use]
+    pub const fn is_ignored(&self) -> bool {
+        self.node.flags.has(Flags::IGNORED)
+    }
+
     /// O que o arquivo tem de especial. Em pastas, é sempre o padrão.
     #[must_use]
     pub const fn attributes(&self) -> Attributes {

@@ -3,7 +3,7 @@
 O comando `hectare`. Ele só lê opções e mostra resultados: a varredura fica em `features/scan`.
 
 ```
-hectare scan <PASTA> [--json] [--threads N] [--engine MOTOR] [--elevate] [--top N]
+hectare scan <PASTA> [--json] [--threads N] [--engine MOTOR] [--elevate] [--ignore PASTA] [--top N]
 hectare volumes [--json]
 ```
 
@@ -13,6 +13,7 @@ hectare volumes [--json]
 - `--threads N`: quantas threads leem o disco, até 32. Sem ela, usa duas por núcleo.
 - `--engine MOTOR`: como varrer. `mft` lê a tabela de arquivos do NTFS direto do disco e exige um terminal de administrador ou `--elevate`. `folders` lê pasta por pasta. `auto`, o padrão, usa a MFT em um disco NTFS inteiro, se houver permissão. Quando a MFT não pode ser usada, a varredura é feita pasta por pasta e o motivo aparece.
 - `--elevate`: se ler a MFT exigir administrador, o Windows pede a permissão. Só um processo auxiliar a recebe, e ele termina junto com a varredura. Vale para um disco inteiro, ou com `--engine mft`. Se você recusar, a varredura é feita pasta por pasta.
+- `--ignore PASTA`: não lê esta pasta. Ela aparece marcada como ignorada e sem tamanho. Pode ser repetida.
 - `--top N`: quantos itens da pasta mostrar, do maior para o menor. O padrão é 20.
 
 O progresso aparece na saída de erros, e só quando ela é um terminal.
@@ -54,6 +55,7 @@ Cada item tem:
 | `shared` | o tamanho foi contado em outro nome do mesmo arquivo |
 | `complete` | o item e tudo dentro dele foram lidos |
 | `files`, `dirs` | só em pastas, a contagem em todos os níveis |
+| `ignored` | só em pastas: não foi lida, a pedido |
 | `online_only` | só em arquivos: o conteúdo está na nuvem |
 | `compressed` | só em arquivos: o conteúdo está compactado no disco |
 

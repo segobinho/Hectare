@@ -1,5 +1,5 @@
 use super::{MftError, ROOT, Request, Source, Table, TreeSink, assemble::ORPHANS};
-use crate::{Control, Issues, Operation};
+use crate::{Control, Issues, Operation, follow::Target, ignored::Ignored};
 use hectare_core::{Completeness, EntryKind, Tree};
 use hectare_ntfs::{FileRef, NtfsError};
 use hectare_testkit::{
@@ -33,9 +33,9 @@ fn scan(
     control: &Control,
 ) -> Result<(Tree, Issues), MftError> {
     let shown = Path::new("X:\\");
-    let mut sink = TreeSink::new(shown)?;
+    let mut sink = TreeSink::new(Target::plain(shown, control))?;
     let damaged = super::scan(source, &Table::open(source)?, request, control, &mut sink)?;
-    super::finish(sink, damaged, shown, control)
+    super::finish(sink, damaged)
 }
 
 /// Um disco na memória. Os registros que faltam ficam em branco.
@@ -777,8 +777,9 @@ impl Source for Endless {
 
 #[test]
 fn cancelling_before_the_first_read_gives_an_incomplete_tree() {
-    let sink = TreeSink::new(Path::new("/disco")).unwrap();
-    let (tree, issues) = super::finish(sink, 0, Path::new("/disco"), &Control::new()).unwrap();
+    let control = Control::new();
+    let sink = TreeSink::new(Target::plain(Path::new("/disco"), &control)).unwrap();
+    let (tree, issues) = super::finish(sink, 0).unwrap();
     assert_eq!((tree.root().file_count(), issues.total()), (0, 0));
     assert_ne!(tree.root().completeness(), Completeness::Complete);
 }
@@ -832,4 +833,48 @@ fn three_million_files_stay_within_the_memory_limit() {
     let ratio = peak as f64 / own as f64;
     println!("{elapsed:?}, pico de {peak}, árvore de {own}, {ratio:.2} vezes");
     assert!(ratio <= 2.3, "{ratio:.2}");
+}
+
+#[test]
+fn an_ignored_folder_appears_empty() {
+    // Uma pasta pode vir antes ou depois da que a contém.
+    let disk = Disk::new()
+        .with(30, file(41, "fundo", 1))
+        .with(31, dir(5, "a"))
+        .with(32, file(31, "fica", 1))
+        .with(40, dir(31, "sai"))
+        .with(41, dir(40, "dentro"))
+        .with(42, file(40, "some", 1))
+        .with(43, dir(5, "sai"))
+        .with(44, file(43, "também fica", 1));
+    let image = disk.image();
+    let shown = Path::new("X:\\");
+    let shown = &std::path::absolute(shown).unwrap();
+    let ignored = Ignored::new(shown, &[shown.join("a").join("sai")]);
+    let control = Control::new();
+    control.follow(vec![hectare_core::ItemPath::root()]);
+    let target = Target {
+        shown,
+        ignored: &ignored,
+        control: &control,
+    };
+    let mut sink = TreeSink::new(target).unwrap();
+    let table = Table::open(&image).unwrap();
+    super::scan(&image, &table, &request(1), &control, &mut sink).unwrap();
+    let (tree, _) = super::finish(sink, 0).unwrap();
+    check_rules(&tree);
+    assert_eq!(
+        names(&tree),
+        ["a", "a/fica", "a/sai", "sai", "sai/também fica"]
+    );
+    let a = tree
+        .children(tree.root().id())
+        .find(|entry| entry.name() == b"a");
+    let marks: Vec<_> = tree
+        .children(a.unwrap().id())
+        .map(|entry| (entry.name().to_vec(), entry.is_ignored()))
+        .collect();
+    assert!(marks.contains(&(b"sai".to_vec(), true)) && marks.contains(&(b"fica".to_vec(), false)));
+    assert_eq!(tree.root().completeness(), Completeness::Complete);
+    assert!(control.preview().is_some());
 }

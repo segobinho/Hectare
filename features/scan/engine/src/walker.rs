@@ -2,16 +2,17 @@
 
 use crate::{
     Control, Issues, ScanError,
+    follow::{INTERVAL, Publisher, Target},
     options::MAX_THREADS,
     sys::{DirReader, Size, os_string},
     worker::{self, Message, PART_BYTES, Shared},
 };
-use hectare_core::{Batch, ByteSize, Tree, TreeBuilder, TreeError};
+use hectare_core::{ByteSize, Tree, TreeBuilder, TreeError};
 use std::{
     path::{MAIN_SEPARATOR, Path},
     sync::{
         atomic::{AtomicUsize, Ordering},
-        mpsc::{self, Receiver},
+        mpsc::{self, Receiver, RecvTimeoutError},
     },
     thread,
 };
@@ -26,17 +27,16 @@ const QUEUE: usize = 32;
 // montagem e uma parte à espera. Um lote reserva até o dobro do que usa.
 const _: () = assert!((QUEUE + 2 * MAX_THREADS) * 2 * PART_BYTES <= 32 << 20);
 
-/// Varre `opened` e devolve a árvore, com `shown` como caminho da raiz.
+/// Varre `opened` e devolve a árvore, com `target.shown` como caminho da raiz.
 pub(crate) fn walk(
     reader: &impl DirReader,
-    shown: &Path,
+    target: Target<'_>,
     opened: &Path,
     threads: usize,
-    control: &Control,
 ) -> Result<(Tree, Issues), ScanError> {
-    let mut builder = TreeBuilder::new(shown.as_os_str().as_encoded_bytes())?;
+    let mut builder = TreeBuilder::new(target.shown.as_os_str().as_encoded_bytes())?;
     let (shared, queues) = Shared::new(
-        control,
+        target,
         builder.dir_ids(),
         opened,
         builder.root_dir(),
@@ -59,14 +59,15 @@ pub(crate) fn walk(
         }
         // Sem isto, o canal nunca se fecharia.
         drop(sender);
-        receive(&mut builder, receiver).map_err(|error| {
+        let mut publisher = Publisher::new(target.control);
+        receive(&mut builder, &mut publisher, receiver).map_err(|error| {
             shared.abort();
             ScanError::Tree(error)
         })
     });
     received?;
     let issues = shared.into_result()?;
-    correct_shared_files(reader, &mut builder, threads, control);
+    correct_shared_files(reader, &mut builder, threads, target.control);
     Ok((builder.finish()?, issues))
 }
 
@@ -124,20 +125,37 @@ fn correct_shared_files(
 
 /// Recebe tudo até as threads terminarem. Em caso de erro, fecha o canal, e
 /// isso libera quem estiver esperando para enviar.
-fn receive(builder: &mut TreeBuilder, receiver: Receiver<Message>) -> Result<(), TreeError> {
-    for message in receiver {
+fn receive(
+    builder: &mut TreeBuilder,
+    publisher: &mut Publisher<'_>,
+    receiver: Receiver<Message>,
+) -> Result<(), TreeError> {
+    while let Some(message) = next(&receiver, builder, publisher) {
         match message {
             Message::Whole(batch) => builder.add(&batch)?,
-            Message::Parts(parts) => receive_parts(builder, &parts)?,
+            // Uma pasta enorme não aceita outra no meio.
+            Message::Parts(parts) => {
+                while let Some(part) = next(&parts, builder, publisher) {
+                    builder.add(&part)?;
+                }
+            }
         }
     }
     Ok(())
 }
 
-/// Recebe uma pasta enorme sem aceitar outra no meio.
-fn receive_parts(builder: &mut TreeBuilder, parts: &Receiver<Batch>) -> Result<(), TreeError> {
-    for part in parts {
-        builder.add(&part)?;
+/// Espera a próxima mensagem. Um disco lento não atrasa os retratos.
+fn next<T>(
+    receiver: &Receiver<T>,
+    builder: &mut TreeBuilder,
+    publisher: &mut Publisher<'_>,
+) -> Option<T> {
+    loop {
+        publisher.offer(builder);
+        match receiver.recv_timeout(INTERVAL) {
+            Ok(message) => return Some(message),
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => return None,
+        }
     }
-    Ok(())
 }

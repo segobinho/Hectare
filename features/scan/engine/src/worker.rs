@@ -2,6 +2,8 @@
 
 use crate::{
     Control, Issues, Operation,
+    follow::Target,
+    ignored::{Decision, Ignored, Spot},
     sys::{self, DirReader, Found, LeafKind, Links},
 };
 use crossbeam_deque::{Injector, Steal, Stealer, Worker as Queue};
@@ -45,6 +47,7 @@ pub(crate) struct Job {
     parent: Arc<Path>,
     name: OsString,
     dir: DirId,
+    spot: Option<Spot>,
 }
 
 impl Job {
@@ -60,6 +63,7 @@ impl Job {
 #[derive(Debug)]
 pub(crate) struct Shared<'a> {
     control: &'a Control,
+    ignored: &'a Ignored,
     ids: DirIds,
     start: Injector<Job>,
     stealers: Vec<Stealer<Job>>,
@@ -76,7 +80,7 @@ pub(crate) struct Shared<'a> {
 impl<'a> Shared<'a> {
     /// Prepara `threads` filas, com a raiz à espera de quem chegar primeiro.
     pub(crate) fn new(
-        control: &'a Control,
+        target: Target<'a>,
         ids: DirIds,
         root: &Path,
         root_dir: DirId,
@@ -89,9 +93,11 @@ impl<'a> Shared<'a> {
             parent: root.into(),
             name: OsString::new(),
             dir: root_dir,
+            spot: target.ignored.start(),
         });
         let shared = Self {
-            control,
+            control: target.control,
+            ignored: target.ignored,
             ids,
             start,
             stealers: queues.iter().map(Queue::stealer).collect(),
@@ -206,7 +212,7 @@ pub(crate) fn run<R: DirReader>(
         let _finished = Finished(shared);
         let path = job.path();
         shared.control.enter(&path);
-        let mut listing = Listing::new(shared, queue, sender, &path, job.dir);
+        let mut listing = Listing::new(shared, queue, sender, &path, &job);
         if let Err(error) = reader.read(&path, &mut buffer, &mut |found| listing.receive(found))
             && shared.report(&path, None, Operation::ListDir, &error)
         {
@@ -232,6 +238,7 @@ struct Listing<'a> {
     subdirs: Vec<Job>,
     parts: Option<SyncSender<Batch>>,
     dir: DirId,
+    spot: Option<Spot>,
     items: u64,
     disk: u64,
 }
@@ -242,17 +249,18 @@ impl<'a> Listing<'a> {
         queue: &'a Queue<Job>,
         sender: &'a SyncSender<Message>,
         path: &'a Arc<Path>,
-        dir: DirId,
+        job: &Job,
     ) -> Self {
         Self {
             shared,
             queue,
             sender,
             path,
-            batch: Batch::new(dir),
+            batch: Batch::new(job.dir),
             subdirs: Vec::new(),
             parts: None,
-            dir,
+            dir: job.dir,
+            spot: job.spot,
             items: 0,
             disk: 0,
         }
@@ -282,12 +290,18 @@ impl<'a> Listing<'a> {
         match found {
             Found::Dir { name } => {
                 let dir = self.shared.ids.next()?;
-                self.batch.push(name, Item::dir(dir))?;
-                self.subdirs.push(Job {
-                    parent: Arc::clone(self.path),
-                    name: sys::os_string(name),
-                    dir,
-                });
+                match self.shared.ignored.decide(self.spot, name) {
+                    Decision::Skip => self.batch.push(name, Item::ignored_dir(dir))?,
+                    Decision::Read(spot) => {
+                        self.batch.push(name, Item::dir(dir))?;
+                        self.subdirs.push(Job {
+                            parent: Arc::clone(self.path),
+                            name: sys::os_string(name),
+                            dir,
+                            spot,
+                        });
+                    }
+                }
                 self.items += 1;
             }
             Found::Leaf { name, leaf } => {
