@@ -17,6 +17,7 @@ fn look() -> Look {
         mode: Mode::Dark,
         zoom: Zoom::Normal,
         language: Language::Portuguese,
+        animations: None,
     }
 }
 

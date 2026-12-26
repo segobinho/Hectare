@@ -1,7 +1,7 @@
 //! Estado central, sem desenhar nada.
 
 use gpui_kit::{Context, SharedString};
-use hectare_core::{Direction, ItemPath, Preview, SortKey, Tree};
+use hectare_core::{ByteSize, Direction, ItemPath, Preview, SortKey, Tree};
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
@@ -20,6 +20,15 @@ pub struct Place {
     pub name: SharedString,
 }
 
+/// Espaço de um disco, como o sistema informa.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DiskSpace {
+    /// Tamanho do disco.
+    pub total: ByteSize,
+    /// Espaço livre.
+    pub free: ByteSize,
+}
+
 /// Número de uma leitura. Uma nova invalida os resultados das anteriores.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Reading(u64);
@@ -34,6 +43,19 @@ pub enum Content {
     Live(Arc<Preview>),
     /// A leitura terminou ou foi cancelada.
     Ready(Arc<Tree>),
+}
+
+impl Content {
+    /// Indica se é a mesma leitura, sem comparar os itens.
+    #[must_use]
+    pub fn is_same(&self, other: &Self) -> bool {
+        match (self, other) {
+            (Self::Empty, Self::Empty) => true,
+            (Self::Live(a), Self::Live(b)) => Arc::ptr_eq(a, b),
+            (Self::Ready(a), Self::Ready(b)) => Arc::ptr_eq(a, b),
+            _ => false,
+        }
+    }
 }
 
 /// Ordem da tabela.
@@ -71,6 +93,7 @@ impl Sort {
 #[derive(Debug, Default)]
 pub struct Session {
     place: Option<Place>,
+    disk: Option<DiskSpace>,
     content: Content,
     reading: u64,
     folder: ItemPath,
@@ -90,11 +113,20 @@ impl Session {
             self.selected = None;
             self.open.clear();
             self.content = Content::Live(Arc::default());
+            self.disk = None;
         }
         self.place = Some(place);
         self.reading += 1;
         cx.notify();
         Reading(self.reading)
+    }
+
+    /// Informa o espaço do disco, se o lugar aberto for um disco inteiro.
+    pub fn set_disk(&mut self, disk: Option<DiskSpace>, cx: &mut Context<'_, Self>) {
+        if self.disk != disk {
+            self.disk = disk;
+            cx.notify();
+        }
     }
 
     /// Troca o nome mostrado do lugar aberto, como ao mudar o idioma.
@@ -158,6 +190,12 @@ impl Session {
     #[must_use]
     pub const fn place(&self) -> Option<&Place> {
         self.place.as_ref()
+    }
+
+    /// Espaço do disco aberto. É `None` em uma pasta comum.
+    #[must_use]
+    pub const fn disk(&self) -> Option<DiskSpace> {
+        self.disk
     }
 
     /// O que há para mostrar.

@@ -43,3 +43,21 @@ fn an_expensive_preview_is_followed_by_a_long_rest() {
     let cost = Duration::from_millis(30);
     assert_eq!(rest_after(cost), Duration::from_millis(600));
 }
+
+#[test]
+fn the_summary_for_a_chart_comes_only_when_asked() {
+    let control = Control::new();
+    control.follow(vec![ItemPath::root()]);
+    Publisher::new(&control).offer(&mut tree());
+    assert!(control.preview().unwrap().outline.is_none());
+    control.outline(ItemPath::root());
+    Publisher::new(&control).offer(&mut tree());
+    let preview = control.preview().unwrap();
+    let outline = preview.outline.as_ref().unwrap();
+    assert_eq!(outline.folder, ItemPath::root());
+    assert_eq!(outline.tree.root().disk(), preview.folders[0].disk);
+    // Uma pasta que ainda não apareceu não tem resumo.
+    control.outline(ItemPath::root().child(b"b"));
+    Publisher::new(&control).offer(&mut tree());
+    assert!(control.preview().unwrap().outline.is_none());
+}

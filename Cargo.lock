@@ -3359,6 +3359,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "windows 0.62.2",
 ]
 
 [[package]]
@@ -3405,7 +3406,9 @@ dependencies = [
  "hectare-design",
  "hectare-session",
  "hectare-testkit",
+ "hectare-viz",
  "rust-i18n",
+ "serde",
 ]
 
 [[package]]

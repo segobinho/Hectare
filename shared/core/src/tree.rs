@@ -203,6 +203,16 @@ impl<'a> Entry<'a> {
         self.node.flags.has(Flags::IGNORED)
     }
 
+    /// Quantos itens esta linha soma, em um resumo feito por
+    /// [`TreeBuilder::outline`]. Nos itens de verdade, é `None`.
+    #[must_use]
+    pub fn left_out(&self) -> Option<u32> {
+        self.node
+            .flags
+            .has(Flags::LEFT_OUT)
+            .then(|| self.file_count())
+    }
+
     /// O que o arquivo tem de especial. Em pastas, é sempre o padrão.
     #[must_use]
     pub const fn attributes(&self) -> Attributes {

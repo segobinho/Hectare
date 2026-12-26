@@ -853,10 +853,10 @@ Esta etapa é só de planejamento visual. Nenhuma tela do produto é programada 
 
 1. **Objetivo.** Mostrar de imediato o que ocupa espaço.
 2. **Justificativa técnica.** É o motivo principal para usar o programa e fecha a primeira versão utilizável.
-3. **Funcionalidades.** Treemap e sunburst, dica ao passar o mouse, seleção ligada à tabela, entrar e voltar com transição, espaço livre e não identificado, legenda e gráfico crescendo durante a varredura.
-4. **Arquivos, módulos e crates.** `hectare-explore-ui`: `charts/{treemap,sunburst,tooltip,legend,transition}.rs`.
-5. **Dependências.** Nenhuma nova.
-6. **Estratégia de implementação.** Elemento próprio do GPUI que recebe a lista de `hectare-viz` e pinta. Primeiro estático, depois interação e, por fim, transição. O sombreamento em almofada só entra se a medição permitir.
+3. **Funcionalidades.** Treemap e sunburst, dica ao passar o mouse, seleção ligada à tabela, entrar e voltar com transição, espaço livre e não identificado em uma faixa acima do gráfico, legenda, divisória ajustável, opção de animações e gráfico crescendo durante a varredura.
+4. **Arquivos, módulos e crates.** `hectare-explore-ui`: `explorer.rs`, `disk_strip.rs`, `menu.rs`, `charts.rs` e `charts/{drawing,picture,paint,keyboard,legend,tooltip}.rs`. `hectare-core`: `outline.rs`.
+5. **Dependências.** `windows`, que o GPUI já usa, só para saber se as animações estão ligadas no Windows.
+6. **Estratégia de implementação.** Elemento próprio do GPUI que recebe a lista de `hectare-viz` e pinta. Primeiro estático, depois interação e, por fim, transição. O sombreamento em almofada ficou de fora.
 7. **Decisões arquiteturais.** O arranjo roda em segundo plano, e a tela pinta o último pronto. No máximo 10 mil retângulos ou 3 mil arcos.
 8. **Testes.** Clique e teclado simulados, seleção igual entre tabela e gráfico, redimensionamento, telas de alta densidade e imagens de referência.
 9. **Critérios de aceitação.** O item sob o mouse é sempre o destacado. Toda informação do gráfico também está na tabela. A opção de reduzir movimento é respeitada.

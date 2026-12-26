@@ -2,7 +2,7 @@
 
 Analisador de armazenamento em Rust, com interface em [GPUI](https://github.com/zed-industries/gpui). Mostra o que ocupa espaço no disco e ajuda a liberar.
 
-**Situação:** em desenvolvimento, na Etapa 9 de 16. O programa com janela já lê um disco ou uma pasta e mostra o resultado em uma tabela em árvore. Com a sua permissão, lê um disco NTFS inteiro pela tabela de arquivos dele. Os gráficos chegam na Etapa 10.
+**Situação:** em desenvolvimento, na Etapa 10 de 16. O programa com janela já lê um disco ou uma pasta e mostra o resultado em uma tabela em árvore, em treemap e em sunburst. Com a sua permissão, lê um disco NTFS inteiro pela tabela de arquivos dele.
 
 ## Objetivos
 
@@ -30,7 +30,7 @@ O primeiro comando abre a janela. No Linux, ela precisa das bibliotecas listadas
 | --- | --- |
 | `apps/desktop` | programa com janela |
 | `apps/cli` | comando `hectare` |
-| `features/explore` | tabela e cálculo dos gráficos |
+| `features/explore` | tabela e gráficos |
 | `features/scan` | varredura, início e andamento |
 | `shared/core` | árvore de arquivos e somas |
 | `shared/design` | guia visual, temas e componentes |

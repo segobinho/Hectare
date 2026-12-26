@@ -5,4 +5,4 @@
 
 mod session;
 
-pub use session::{Content, Place, Reading, Session, Sort};
+pub use session::{Content, DiskSpace, Place, Reading, Session, Sort};

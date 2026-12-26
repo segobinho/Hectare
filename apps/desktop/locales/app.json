@@ -88,6 +88,14 @@
     "pt-BR": "Escuro",
     "en": "Dark"
   },
+  "look.animations": {
+    "pt-BR": "Animações",
+    "en": "Animations"
+  },
+  "look.animations_detail": {
+    "pt-BR": "O gráfico se transforma ao trocar de pasta.",
+    "en": "The chart transforms when you change folders."
+  },
   "look.zoom": {
     "pt-BR": "Tamanho da letra",
     "en": "Text size"

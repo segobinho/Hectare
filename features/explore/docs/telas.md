@@ -10,6 +10,8 @@ Nomes e tamanhos nas imagens são inventados. Cores, letras e componentes estão
 
 Um clique seleciona nos dois lados e abre as pastas da tabela até o item. Dois cliques entram na pasta. O caminho no topo volta.
 
+Acima do gráfico, na raiz de um disco, uma faixa mostra o espaço em arquivos, o não identificado e o livre. A linha entre a tabela e o gráfico pode ser arrastada.
+
 ## Sunburst
 
 ![Sunburst](telas/sunburst.png)
@@ -39,5 +41,5 @@ Diz que não há arquivos para mostrar.
 - Teclado: setas movem e abrem, Enter entra, Backspace volta, Delete adiciona à limpeza e Esc fecha.
 - Toda informação do gráfico também está na tabela.
 - Nomes longos terminam em reticências, e o nome completo aparece na dica.
-- Em janelas maiores a tabela mantém a largura, e o gráfico ocupa o resto.
+- Em janelas maiores a tabela mantém a largura escolhida, e o gráfico ocupa o resto.
 - Uma pasta só abre no gráfico quando há espaço para mostrar o conteúdo.

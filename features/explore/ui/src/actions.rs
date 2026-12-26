@@ -1,4 +1,4 @@
-//! Atalhos de teclado da tabela.
+//! Atalhos de teclado da tabela e do gráfico.
 
 use gpui_kit::{App, KeyBinding, actions};
 
@@ -13,6 +13,14 @@ actions!(
         Expand,
         /// Fecha a pasta selecionada ou passa para a pasta que contém o item.
         Collapse,
+        /// Passa para o próximo item da mesma pasta, no gráfico.
+        SelectNext,
+        /// Passa para o item anterior da mesma pasta, no gráfico.
+        SelectPrevious,
+        /// Passa para o maior item dentro da pasta selecionada, no gráfico.
+        SelectInside,
+        /// Passa para a pasta que contém o item selecionado, no gráfico.
+        SelectOutside,
         /// Tira a seleção.
         Deselect,
         /// Copia o caminho do item selecionado.
@@ -21,6 +29,7 @@ actions!(
 );
 
 pub(crate) const CONTEXT: &str = "FileTable";
+pub(crate) const CHART: &str = "Chart";
 
 const COPY: &str = if cfg!(target_os = "macos") {
     "cmd-c"
@@ -40,5 +49,14 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("left", Collapse, inside),
         KeyBinding::new("escape", Deselect, inside),
         KeyBinding::new(COPY, CopyPath, inside),
+        KeyBinding::new("right", SelectNext, Some(CHART)),
+        KeyBinding::new("left", SelectPrevious, Some(CHART)),
+        KeyBinding::new("down", SelectInside, Some(CHART)),
+        KeyBinding::new("up", SelectOutside, Some(CHART)),
+        KeyBinding::new("enter", EnterFolder, Some(CHART)),
+        KeyBinding::new("backspace", LeaveFolder, Some(CHART)),
+        KeyBinding::new("alt-up", LeaveFolder, Some(CHART)),
+        KeyBinding::new("escape", Deselect, Some(CHART)),
+        KeyBinding::new(COPY, CopyPath, Some(CHART)),
     ]);
 }

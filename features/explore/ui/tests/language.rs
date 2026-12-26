@@ -6,12 +6,12 @@ use gpui_kit::{
     TestAppContext, VisualTestContext, Window, component::v_flex, test::TestWindowExt as _,
 };
 use hectare_design::{Design, Language, Library, Look};
-use hectare_explore_ui::{FileTable, breadcrumb};
+use hectare_explore_ui::{ExplorePreferences, Explorer, breadcrumb};
 use hectare_session::{Place, Session};
 
 struct Screen {
     session: Entity<Session>,
-    table: Entity<FileTable>,
+    explorer: Entity<Explorer>,
 }
 
 impl Render for Screen {
@@ -19,7 +19,7 @@ impl Render for Screen {
         v_flex()
             .size_full()
             .child(breadcrumb(&self.session, |_, _| {}, cx))
-            .child(self.table.clone())
+            .child(self.explorer.clone())
     }
 }
 
@@ -49,13 +49,15 @@ fn changing_the_language_translates_the_screen(cx: &mut TestAppContext) {
             };
             session.start(place, cx);
         });
-        let table = cx.new(|cx| FileTable::new(session.clone(), window, cx));
-        Screen { session, table }
+        let preferences = ExplorePreferences::default();
+        let explorer = cx.new(|cx| Explorer::new(session.clone(), preferences, window, cx));
+        Screen { session, explorer }
     });
     settle(cx);
     cx.update(|window, _| {
         assert_eq!(window.find("home").label(), Some("Este PC"));
         assert_eq!(window.find("sort-Size").label(), Some("Tamanho"));
+        assert!(window.try_find("chart").is_some());
     });
     cx.update(|_, cx| Design::change(cx, |look| look.language = Language::English));
     settle(cx);

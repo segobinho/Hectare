@@ -134,7 +134,7 @@ O formato usado e as fontes estão em `docs/formato-ntfs.md`.
 - **`crossbeam-deque` para dividir as pastas.** Uma fila que permite roubo sem trava é difícil de escrever certo.
 - **Canal da biblioteca padrão.** Só uma thread recebe, então não é preciso outra dependência.
 - **O progresso é consultado, e não enviado.** Quem mostra decide o ritmo, sem atrasar a leitura.
-- **Os retratos só existem se alguém pedir.** `Control::follow` diz quais pastas estão à vista. Entre dois retratos passam no mínimo 100 ms e 20 vezes o custo do último, então a leitura atrasa no máximo 5%.
+- **Os retratos só existem se alguém pedir.** `Control::follow` diz quais pastas estão à vista. Entre dois retratos passam no mínimo 100 ms e 20 vezes o custo do último, então a leitura atrasa no máximo 5%. `Control::outline` pede também o resumo de uma pasta para o gráfico, dentro do mesmo limite.
 - **As pastas ignoradas viram uma árvore de nomes.** Cada pasta lida sabe em que ponto dela está. Fora desses caminhos não há comparação nenhuma.
 - **Na MFT, o que está em uma pasta ignorada é lido e descartado.** A tabela é uma só para o disco inteiro. O andamento conta esses itens, e o total final não.
 - **Formato `\\?\` no Windows.** Aceita caminhos com mais de 260 caracteres e nomes como `nul` ou terminados em ponto.

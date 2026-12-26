@@ -14,10 +14,11 @@ mod svg;
 
 use hectare_core::Tree;
 use hectare_viz::{
-    Age, Arc, Chart, ColorBy, FileKind, Palette, Rect, Rgb, SunburstOptions, Tile, Tone,
-    TreemapOptions, sunburst, tones, treemap,
+    Age, Arc, Chart, ColorBy, FileKind, Rect, SunburstOptions, Tile, Tone, TreemapOptions,
+    sunburst, tones, treemap,
 };
 use std::{env, fs, path::Path};
+use svg::{Palette, Rgb};
 
 /// Compara o texto com o arquivo guardado.
 fn check(name: &str, image: &str) {
@@ -106,8 +107,8 @@ fn treemap_by_age() {
         "Até 1 mês",
         "Até 6 meses",
         "Até 1 ano",
-        "Até 3 anos",
-        "Mais de 3 anos",
+        "Até 2 anos",
+        "Mais de 2 anos",
     ];
     let legend = legend(names.into_iter().zip(Age::ALL.map(Tone::Age)));
     let image = svg::treemap("Treemap por idade", &legend, &tree, &chart, &colors);

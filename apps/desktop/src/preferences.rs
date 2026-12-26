@@ -1,6 +1,7 @@
 //! Lê e guarda as preferências em um arquivo JSON.
 
 use hectare_design::Look;
+use hectare_explore_ui::ExplorePreferences;
 use hectare_scan_ui::ReadingPreferences;
 use serde::{Deserialize, Serialize};
 use std::{
@@ -21,6 +22,7 @@ const THEMES: &str = "themes";
 pub struct Preferences {
     pub look: Look,
     pub reading: ReadingPreferences,
+    pub explore: ExplorePreferences,
 }
 
 /// As preferências e a pasta em que elas ficam.

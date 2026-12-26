@@ -26,7 +26,7 @@ cargo run --release -p hectare-app
 | Ctrl+, | configurações |
 | Esc | sair das configurações |
 
-Os atalhos da tabela estão no README da exploração.
+Os atalhos da tabela e do gráfico estão no README da exploração.
 
 ## Preferências
 
@@ -46,6 +46,7 @@ Os temas da pessoa ficam em `themes`, dentro dela. O formato está no guia visua
 - **Um arquivo danificado vira uma cópia.** O programa abre com os valores padrão, avisa e guarda o antigo como `preferences-damaged.json`.
 - **A gravação usa um arquivo novo, trocado no fim.** Uma queda de energia não deixa o arquivo pela metade.
 - **A pasta de configuração é achada com três variáveis de ambiente.** São poucas linhas, e dispensam mais uma dependência direta.
+- **As animações seguem a opção do Windows até a pessoa escolher.** O GPUI não consulta essa opção, então `animations.rs` pergunta ao Windows com o crate `windows`, que o GPUI já traz.
 - **A leitura continua ao voltar ao início.** A barra mostra um botão para retornar a ela.
 - **Abas e botões de funções futuras não aparecem.** Nada na tela deixa de funcionar.
 

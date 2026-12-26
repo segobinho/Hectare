@@ -19,9 +19,9 @@ pub(crate) struct Group<'a> {
 }
 
 impl Group<'_> {
-    fn hide(&mut self, size: u64) {
+    fn hide(&mut self, size: u64, count: u32) {
         self.smaller += size;
-        self.hidden += 1;
+        self.hidden += count;
     }
 }
 
@@ -42,10 +42,13 @@ pub(crate) fn group(
         if size == 0 {
             continue;
         }
-        if size as f64 >= min {
+        // Em um resumo, o que ficou de fora já vem somado.
+        if let Some(count) = entry.left_out() {
+            group.hide(size, count);
+        } else if size as f64 >= min {
             group.visible.push(entry);
         } else {
-            group.hide(size);
+            group.hide(size, 1);
         }
     }
     let order = |a: &Entry<'_>, b: &Entry<'_>| largest_first(measure, a, b);
@@ -53,7 +56,7 @@ pub(crate) fn group(
         let keep = room.saturating_sub(1);
         group.visible.select_nth_unstable_by(keep, order);
         for entry in group.visible.split_off(keep) {
-            group.hide(measure.of(&entry));
+            group.hide(measure.of(&entry), 1);
         }
     }
     group.visible.sort_unstable_by(order);

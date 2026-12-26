@@ -1,5 +1,6 @@
 use super::group;
 use crate::Measure;
+use hectare_core::{Batch, ByteSize, Item, ItemPath, TreeBuilder};
 use hectare_testkit::nested::{self, Nested, file};
 use proptest::prelude::*;
 
@@ -30,6 +31,23 @@ fn ties_follow_the_name() {
     assert_eq!(names(&items, 0.0, 4).0, ["d", "a", "b", "c"]);
     // Três lugares: dois itens e a soma dos outros.
     assert_eq!(names(&items, 0.0, 3), (vec!["d".into(), "a".into()], 10, 2));
+}
+
+#[test]
+fn what_a_summary_left_out_counts_as_hidden() {
+    let mut builder = TreeBuilder::new(b"/").unwrap();
+    let mut batch = Batch::new(builder.root_dir());
+    for number in 1..=20_u64 {
+        let size = ByteSize::new(number);
+        let name = number.to_string();
+        batch.push(name.as_bytes(), Item::file(size, size)).unwrap();
+    }
+    builder.add(&batch).unwrap();
+    let tree = builder.outline(&ItemPath::root(), 6).unwrap();
+    let group = group(&tree, tree.root().id(), Measure::Disk, 19.0, 100);
+    let shown: Vec<_> = group.visible.iter().map(|entry| entry.name()).collect();
+    assert_eq!(shown, [b"20", b"19"]);
+    assert_eq!((group.smaller, group.hidden), (171, 18));
 }
 
 proptest! {

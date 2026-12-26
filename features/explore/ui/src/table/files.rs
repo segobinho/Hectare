@@ -1,20 +1,19 @@
 //! Conteúdo da tabela: o texto e o desenho de cada célula.
 
 use crate::{
-    actions::{CopyPath, EnterFolder},
     columns::FileColumn,
+    menu::item_menu,
     rows::{ItemView, RowContent, Rows},
 };
 use gpui_kit::{
-    AnyElement, App, ClipboardItem, Context, Div, Edges, Entity, FontWeight,
-    InteractiveElement as _, IntoElement, MouseButton, ParentElement as _, Pixels, SharedString,
-    Stateful, StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window,
-    assets::IconName,
+    AnyElement, App, Context, Div, Edges, Entity, FontWeight, InteractiveElement as _, IntoElement,
+    MouseButton, ParentElement as _, Pixels, SharedString, Stateful,
+    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window,
     component::{
-        Icon, Size,
+        Size,
         button::{Button, ButtonVariants as _},
         h_flex,
-        menu::{PopupMenu, PopupMenuItem},
+        menu::PopupMenu,
         table::{Column, TableDelegate, TableState},
         tooltip::Tooltip,
     },
@@ -22,18 +21,9 @@ use gpui_kit::{
     prelude::FluentBuilder as _,
 };
 use hectare_core::{ByteSize, Direction, ItemPath};
-use hectare_design::{
-    ActiveDesign as _, Part, Space,
-    components::{empty_state, meter},
-};
+use hectare_design::{ActiveDesign as _, Part, Space, components::meter};
 use hectare_session::Session;
 use rust_i18n::t;
-
-pub(super) fn copy_path(session: &Entity<Session>, path: &ItemPath, cx: &mut App) {
-    if let Some(path) = session.read(cx).full_path(path) {
-        cx.write_to_clipboard(ClipboardItem::new_string(path));
-    }
-}
 
 /// O que a tabela pronta precisa saber para desenhar.
 pub(super) struct Files {
@@ -41,7 +31,6 @@ pub(super) struct Files {
     pub(super) rows: Rows,
     pub(super) columns: Vec<(FileColumn, Pixels)>,
     pub(super) selected: Option<usize>,
-    pub(super) is_live: bool,
 }
 
 impl Rows {
@@ -299,46 +288,16 @@ impl TableDelegate for Files {
         let Some(path) = self.rows.path(row) else {
             return menu;
         };
-        let session = self.session.clone();
-        menu.when_some(self.folder_at(row), |menu, folder| {
-            let session = session.clone();
-            menu.item(
-                PopupMenuItem::new(t!("menu.enter"))
-                    .icon(Icon::new(IconName::FolderOpen))
-                    .action(Box::new(EnterFolder))
-                    .on_click(move |_, _, cx| {
-                        session.update(cx, |session, cx| session.enter(folder.clone(), cx));
-                    }),
-            )
-        })
-        .item(
-            PopupMenuItem::new(t!("menu.copy_path"))
-                .icon(Icon::new(IconName::Copy))
-                .action(Box::new(CopyPath))
-                .on_click(move |_, _, cx| copy_path(&session, &path, cx)),
-        )
+        item_menu(menu, &self.session, path, self.folder_at(row).is_some())
     }
 
     fn render_empty(
         &mut self,
         _: &mut Window,
-        cx: &mut Context<'_, TableState<Self>>,
+        _: &mut Context<'_, TableState<Self>>,
     ) -> impl IntoElement {
-        if self.is_live {
-            empty_state(
-                IconName::HardDrive,
-                t!("waiting.title"),
-                t!("waiting.detail"),
-                cx,
-            )
-        } else {
-            empty_state(
-                IconName::FolderOpen,
-                t!("empty.title"),
-                t!("empty.detail"),
-                cx,
-            )
-        }
+        // O gráfico, ao lado, diz por que não há nada.
+        div()
     }
 
     fn render_last_empty_col(

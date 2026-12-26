@@ -40,6 +40,7 @@ Em cada modo, só as quatro cores principais e as dos gráficos são obrigatóri
 | Arquivo | Conteúdo |
 | --- | --- |
 | `design.rs` | `Design`: o tema em uso e as medidas, ao alcance de qualquer tela |
+| `colors.rs` | as cores prontas para a tela, com as dos gráficos |
 | `theme.rs`, `color.rs` | leitura do arquivo e cores calculadas |
 | `library.rs`, `watch.rs` | temas do programa e da pasta |
 | `format.rs` | números, tamanhos e datas no idioma em uso |

@@ -39,6 +39,7 @@ hectare-scan = { path = "features/scan/engine" }
 hectare-scan-ui = { path = "features/scan/ui" }
 hectare-session = { path = "shared/session" }
 hectare-testkit = { path = "shared/testkit" }
+hectare-viz = { path = "features/explore/layout" }
 jiff = "1.1"
 proptest = { version = "1.12", default-features = false, features = ["std"] }
 rustix = { version = "1.1", default-features = false, features = ["std"] }
@@ -48,6 +49,8 @@ serde_json = "1.0"
 sys-locale = "0.3"
 tempfile = "3.27"
 thiserror = "2.0"
+# Mesma versão que o GPUI já usa, para não compilar outra.
+windows = "0.62"
 windows-sys = "0.61"
 
 [workspace.lints.rust]

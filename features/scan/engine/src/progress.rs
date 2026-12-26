@@ -22,6 +22,7 @@ pub struct Control {
     current: Mutex<Option<Arc<Path>>>,
     engine: Mutex<Option<UsedEngine>>,
     followed: Mutex<Option<Arc<[ItemPath]>>>,
+    outlined: Mutex<Option<ItemPath>>,
     preview: Mutex<Option<Arc<Preview>>>,
 }
 
@@ -82,6 +83,12 @@ impl Control {
         *lock(&self.followed) = Some(folders.into());
     }
 
+    /// Pede que cada retrato traga também o resumo desta pasta, em vários
+    /// níveis, para um gráfico.
+    pub fn outline(&self, folder: ItemPath) {
+        *lock(&self.outlined) = Some(folder);
+    }
+
     /// O retrato mais novo.
     #[must_use]
     pub fn preview(&self) -> Option<Arc<Preview>> {
@@ -90,6 +97,12 @@ impl Control {
 
     pub(crate) fn followed(&self) -> Option<Arc<[ItemPath]>> {
         lock(&self.followed).clone()
+    }
+
+    /// Pasta pedida em [`Self::outline`].
+    #[must_use]
+    pub fn outlined(&self) -> Option<ItemPath> {
+        lock(&self.outlined).clone()
     }
 
     pub(crate) fn publish(&self, preview: Preview) {

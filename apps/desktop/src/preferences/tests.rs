@@ -1,5 +1,6 @@
 use super::{DAMAGED, FILE, Preferences, Store};
 use hectare_design::{Language, Look, Mode, Zoom};
+use hectare_explore_ui::{ChartKind, Coloring};
 use std::fs;
 
 fn other() -> Preferences {
@@ -9,10 +10,14 @@ fn other() -> Preferences {
             mode: Mode::Light,
             zoom: Zoom::Large,
             language: Language::English,
+            animations: Some(false),
         },
         ..Preferences::default()
     };
     preferences.reading.fast_read = false;
+    preferences.explore.chart = ChartKind::Sunburst;
+    preferences.explore.coloring = Coloring::Age;
+    preferences.explore.table_width = 500;
     preferences.reading.ignored.push("/dados".into());
     preferences
 }

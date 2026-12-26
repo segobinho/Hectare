@@ -2,12 +2,13 @@
 
 use crate::{
     color::Color,
+    colors::{Colors, hsla},
     format::Language,
     library::{DEFAULT_THEME, Library},
     theme::{Mode, Palette, Theme},
 };
 use gpui_kit::{
-    App, Global, Hsla, Pixels, Rgba, SharedString, Size,
+    App, Global, Pixels, SharedString, Size,
     component::{Theme as KitTheme, ThemeMode},
     px, size,
 };
@@ -56,6 +57,9 @@ pub struct Look {
     pub zoom: Zoom,
     /// Idioma dos textos, números e datas.
     pub language: Language,
+    /// Movimento na troca de pasta. Sem escolha, vale o que o programa já tinha
+    /// dito ao GPUI, que é a opção do sistema.
+    pub animations: Option<bool>,
 }
 
 impl Default for Look {
@@ -65,6 +69,7 @@ impl Default for Look {
             mode: Mode::Dark,
             zoom: Zoom::Normal,
             language: Language::from_system(),
+            animations: None,
         }
     }
 }
@@ -132,6 +137,10 @@ pub enum Part {
     Meter,
     /// Recuo de cada nível da árvore.
     Indent,
+    /// Altura da faixa com o nome da pasta, no treemap.
+    Label,
+    /// Lado da amostra de cor, na legenda.
+    Sample,
     /// Espessura do traço da aba ativa.
     Mark,
 }
@@ -145,32 +154,6 @@ pub enum Corner {
     Control,
     /// Cartões e janelas.
     Large,
-}
-
-/// Cores prontas para desenhar. As funções são as de [`Palette`].
-#[derive(Clone, Copy, Debug)]
-#[expect(missing_docs, reason = "cada campo está descrito em `Palette`")]
-pub struct Colors {
-    pub bar: Hsla,
-    pub bar_text: Hsla,
-    pub bar_muted: Hsla,
-    pub bar_border: Hsla,
-    pub background: Hsla,
-    pub panel: Hsla,
-    pub text: Hsla,
-    pub muted: Hsla,
-    pub border: Hsla,
-    pub divider: Hsla,
-    pub accent: Hsla,
-    pub accent_text: Hsla,
-    pub selection: Hsla,
-    pub selection_text: Hsla,
-    pub fill: Hsla,
-    pub focus: Hsla,
-    pub success: Hsla,
-    pub warning: Hsla,
-    pub danger: Hsla,
-    pub danger_text: Hsla,
 }
 
 /// O tema em uso. As telas pedem cores e medidas por aqui, pelo nome da função.
@@ -225,6 +208,9 @@ impl Design {
         rust_i18n::set_locale(look.language.code());
         let design = Self::new(look, library, &theme);
         design.apply_to_kit(cx);
+        if let Some(animations) = design.look.animations {
+            cx.set_reduce_motion(!animations);
+        }
         cx.set_global(design);
         cx.refresh_windows();
     }
@@ -322,6 +308,8 @@ impl Design {
             Part::Picture => 40.,
             Part::Meter => 6.,
             Part::Indent => 18.,
+            Part::Label => 18.,
+            Part::Sample => 10.,
             Part::Mark => 3.,
         };
         px((base * self.zoom).round())
@@ -424,36 +412,4 @@ impl Design {
             theme.table_row_border = colors.text.opacity(0.);
         });
     }
-}
-
-impl From<&Palette> for Colors {
-    fn from(palette: &Palette) -> Self {
-        Self {
-            bar: hsla(palette.bar),
-            bar_text: hsla(palette.bar_text),
-            bar_muted: hsla(palette.bar_muted),
-            bar_border: hsla(palette.bar_border),
-            background: hsla(palette.background),
-            panel: hsla(palette.panel),
-            text: hsla(palette.text),
-            muted: hsla(palette.muted),
-            border: hsla(palette.border),
-            divider: hsla(palette.divider),
-            accent: hsla(palette.accent),
-            accent_text: hsla(palette.accent_text),
-            selection: hsla(palette.selection),
-            selection_text: hsla(palette.selection_text),
-            fill: hsla(palette.fill),
-            focus: hsla(palette.focus),
-            success: hsla(palette.success),
-            warning: hsla(palette.warning),
-            danger: hsla(palette.danger),
-            danger_text: hsla(palette.danger_text),
-        }
-    }
-}
-
-fn hsla(color: Color) -> Hsla {
-    let [r, g, b] = color.channels();
-    Rgba { r, g, b, a: 1. }.into()
 }

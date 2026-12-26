@@ -1,4 +1,4 @@
-//! A tabela numa janela de teste, com mouse e teclado.
+//! A tabela e o gráfico numa janela de teste, com mouse e teclado.
 
 #![expect(
     clippy::unwrap_used,
@@ -7,19 +7,21 @@
 
 use gpui_kit::{
     AppContext as _, Context, Entity, Focusable as _, IntoElement, ParentElement as _, Render,
-    Styled as _, TestAppContext, VisualTestContext, Window, component::v_flex, div,
-    test::TestWindowExt as _,
+    Styled as _, TestAppContext, VisualTestContext, Window,
+    component::v_flex,
+    div, point, px,
+    test::{ClickOptions, TestWindowExt as _},
 };
 use hectare_core::{Direction, ItemPath, SortKey};
 use hectare_design::{Design, Language, Library, Look, Mode, Zoom};
-use hectare_explore_ui::{FileTable, bind_keys, breadcrumb, selection_bar};
+use hectare_explore_ui::{ExplorePreferences, Explorer, bind_keys, breadcrumb, selection_bar};
 use hectare_session::{Place, Session};
 use hectare_testkit::nested::{dir, file, tree};
 use std::sync::Arc;
 
 struct Screen {
     session: Entity<Session>,
-    table: Entity<FileTable>,
+    explorer: Entity<Explorer>,
     went_home: bool,
 }
 
@@ -33,7 +35,13 @@ impl Render for Screen {
                 move |_, cx| this.update(cx, |this, _| this.went_home = true),
                 cx,
             ))
-            .child(div().flex_1().min_h_0().child(self.table.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .child(self.explorer.clone()),
+            )
             .child(selection_bar(&self.session, None, cx))
     }
 }
@@ -54,6 +62,7 @@ fn open(cx: &mut TestAppContext) -> (Entity<Screen>, &mut VisualTestContext) {
             mode: Mode::Dark,
             zoom: Zoom::Normal,
             language: Language::Portuguese,
+            animations: None,
         };
         Design::apply(look, Library::load(None), cx);
     });
@@ -73,11 +82,12 @@ fn open(cx: &mut TestAppContext) -> (Entity<Screen>, &mut VisualTestContext) {
             let reading = session.start(place, cx);
             session.show_tree(reading, tree, cx);
         });
-        let table = cx.new(|cx| FileTable::new(session.clone(), window, cx));
-        window.focus(&table.focus_handle(cx), cx);
+        let preferences = ExplorePreferences::default();
+        let explorer = cx.new(|cx| Explorer::new(session.clone(), preferences, window, cx));
+        window.focus(&explorer.focus_handle(cx), cx);
         Screen {
             session,
-            table,
+            explorer,
             went_home: false,
         }
     });
@@ -212,4 +222,165 @@ fn copies_the_full_path(cx: &mut TestAppContext) {
     let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
     let expected = std::path::Path::new("/dados").join("texto");
     assert_eq!(copied.as_deref(), expected.to_str());
+}
+
+/// Clica no gráfico, em um ponto dado em partes de um da largura e da altura.
+fn click_chart(x: f32, y: f32, count: usize, cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        let size = window.find("chart").bounds().size;
+        let offset = point(size.width * x, size.height * y);
+        let options = ClickOptions::new().with_offset(offset).with_count(count);
+        window.click_with_options("chart", options, cx);
+    });
+    settle(cx);
+}
+
+#[gpui_kit::test]
+fn a_click_in_the_chart_selects_in_the_table(cx: &mut TestAppContext) {
+    let (screen, cx) = open(cx);
+    // `fotos` fica à esquerda, com `mar` no alto ou à esquerda.
+    click_chart(0.1, 0.3, 1, cx);
+    let photo = selected(&screen, cx).unwrap();
+    assert_eq!(photo, path(&["fotos", "mar"]));
+    // A tabela abriu a pasta para mostrar o item.
+    assert!(is_open(&screen, &["fotos"], cx));
+    cx.update(|window, cx| window.click(("row", 1usize), cx));
+    settle(cx);
+    assert_eq!(selected(&screen, cx), Some(photo));
+    click_chart(0.95, 0.5, 1, cx);
+    assert_eq!(selected(&screen, cx), Some(path(&["texto"])));
+}
+
+#[gpui_kit::test]
+fn a_double_click_in_the_chart_enters_the_folder(cx: &mut TestAppContext) {
+    let (screen, cx) = open(cx);
+    // Em um arquivo, só seleciona.
+    click_chart(0.95, 0.5, 2, cx);
+    assert_eq!(folder(&screen, cx), path(&[]));
+    // Na faixa com o nome da pasta.
+    cx.update(|window, cx| {
+        let options = ClickOptions::new()
+            .with_offset(point(px(20.), px(8.)))
+            .with_count(2);
+        window.click_with_options("chart", options, cx);
+    });
+    settle(cx);
+    assert_eq!(folder(&screen, cx), path(&["fotos"]));
+}
+
+#[gpui_kit::test]
+fn the_keyboard_walks_through_the_chart(cx: &mut TestAppContext) {
+    let (screen, cx) = open(cx);
+    // O clique traz o teclado para o gráfico.
+    click_chart(0.95, 0.5, 1, cx);
+    press(&["escape"], cx);
+    assert_eq!(selected(&screen, cx), None);
+    press(&["right"], cx);
+    assert_eq!(selected(&screen, cx), Some(path(&["fotos"])));
+    press(&["right"], cx);
+    assert_eq!(selected(&screen, cx), Some(path(&["texto"])));
+    // Depois do último não há outro.
+    press(&["right"], cx);
+    assert_eq!(selected(&screen, cx), Some(path(&["texto"])));
+    press(&["left", "down"], cx);
+    assert_eq!(selected(&screen, cx), Some(path(&["fotos", "mar"])));
+    press(&["right"], cx);
+    assert_eq!(selected(&screen, cx), Some(path(&["fotos", "sol"])));
+    press(&["up"], cx);
+    assert_eq!(selected(&screen, cx), Some(path(&["fotos"])));
+    press(&["up"], cx);
+    assert_eq!(selected(&screen, cx), Some(path(&["fotos"])));
+    press(&["enter"], cx);
+    assert_eq!(folder(&screen, cx), path(&["fotos"]));
+    press(&["backspace"], cx);
+    assert_eq!(folder(&screen, cx), path(&[]));
+    press(&["escape"], cx);
+    assert_eq!(selected(&screen, cx), None);
+}
+
+#[gpui_kit::test]
+fn the_divider_gives_space_to_the_table(cx: &mut TestAppContext) {
+    let (screen, cx) = open(cx);
+    let width = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let explorer = screen.read(cx).explorer.clone();
+            explorer.read(cx).preferences(cx).table_width
+        })
+    };
+    let before = cx.update(|window, _| window.find("chart").bounds());
+    let start = cx.update(|window, _| window.find("divider").bounds().center());
+    cx.update(|window, cx| window.drag(start, start + point(px(100.), px(0.)), cx));
+    settle(cx);
+    assert_eq!(width(cx), 472);
+    let after = cx.update(|window, _| window.find("chart").bounds());
+    assert_eq!(before.size.width - after.size.width, px(100.));
+    cx.update(|window, cx| window.double_click("divider", cx));
+    settle(cx);
+    assert_eq!(width(cx), 372);
+}
+
+/// O que um leitor de tela diria do item selecionado no gráfico.
+fn spoken(cx: &mut VisualTestContext) -> Option<String> {
+    cx.update(|window, _| {
+        let chart = window.find("chart");
+        chart.description().map(ToOwned::to_owned)
+    })
+}
+
+#[gpui_kit::test]
+fn the_selection_survives_a_change_of_chart_and_size(cx: &mut TestAppContext) {
+    let (screen, cx) = open(cx);
+    cx.update(|window, cx| window.click(("row", 0usize), cx));
+    settle(cx);
+    let before = spoken(cx).unwrap();
+    assert!(before.starts_with("fotos, "), "{before}");
+    cx.simulate_resize(gpui_kit::size(px(1400.), px(900.)));
+    settle(cx);
+    assert_eq!(spoken(cx).as_ref(), Some(&before));
+    assert_eq!(selected(&screen, cx), Some(path(&["fotos"])));
+    // Uma pasta vazia não tem forma, e o gráfico não marca outra no lugar.
+    press(&["end"], cx);
+    assert_eq!(selected(&screen, cx), Some(path(&["vazia"])));
+    assert_eq!(spoken(cx), None);
+}
+
+#[gpui_kit::test]
+fn an_empty_folder_has_no_chart_and_does_not_get_in_the_way(cx: &mut TestAppContext) {
+    let (screen, cx) = open(cx);
+    press(&["end", "enter"], cx);
+    assert_eq!(folder(&screen, cx), path(&["vazia"]));
+    click_chart(0.5, 0.5, 2, cx);
+    press(&["right", "down", "up", "enter"], cx);
+    assert_eq!(selected(&screen, cx), None);
+    press(&["backspace"], cx);
+    assert_eq!(folder(&screen, cx), path(&[]));
+}
+
+#[gpui_kit::test]
+fn the_table_scrolls_to_what_the_chart_selects(cx: &mut TestAppContext) {
+    let (screen, cx) = open(cx);
+    let files: Vec<_> = (0..300)
+        .map(|number| file(&format!("{number:03}"), 1_000 - number))
+        .collect();
+    let tree = Arc::new(tree(&files).unwrap());
+    let session = cx.update(|_, cx| screen.read(cx).session.clone());
+    let select = |name: &str, cx: &mut VisualTestContext| {
+        session.update(cx, |session, cx| session.select(Some(path(&[name])), cx));
+        settle(cx);
+    };
+    let is_visible = |row: usize, cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.try_find(("row", row)).is_some())
+    };
+    session.update(cx, |session, cx| {
+        let place = session.place().unwrap().clone();
+        let reading = session.start(place, cx);
+        session.show_tree(reading, tree, cx);
+    });
+    settle(cx);
+    assert!(!is_visible(250, cx));
+    select("250", cx);
+    assert!(is_visible(250, cx));
+    // O que já está à vista não sai do lugar.
+    select("252", cx);
+    assert!(is_visible(250, cx));
 }

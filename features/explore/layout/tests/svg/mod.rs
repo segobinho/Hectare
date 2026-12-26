@@ -1,8 +1,12 @@
 //! Desenho simples dos gráficos em SVG.
 
+mod palette;
+
 use hectare_core::{ByteSize, EntryKind, Tree};
-use hectare_viz::{Arc, Cell, Chart, Key, Rgb, Tile};
+use hectare_viz::{Arc, Cell, Chart, Key, Tile};
 use std::{f32::consts::PI, fmt::Write};
+
+pub use palette::{Palette, Rgb};
 
 /// Largura dos gráficos.
 pub const WIDTH: f32 = 680.0;

@@ -16,8 +16,7 @@ pub(crate) enum FileColumn {
     Modified,
 }
 
-/// Da esquerda para a direita. As últimas são as primeiras a sair quando falta
-/// espaço.
+/// Da esquerda para a direita.
 const ALL: [FileColumn; 6] = [
     FileColumn::Name,
     FileColumn::Bar,
@@ -27,11 +26,17 @@ const ALL: [FileColumn; 6] = [
     FileColumn::Modified,
 ];
 
-/// Estas ficam sempre. O nome precisa delas para fazer sentido.
-const ALWAYS: usize = 4;
+/// As que saem quando falta espaço, na ordem em que saem. O nome e o tamanho
+/// ficam sempre.
+const OPTIONAL: [FileColumn; 4] = [
+    FileColumn::Modified,
+    FileColumn::Items,
+    FileColumn::Bar,
+    FileColumn::Share,
+];
 
 /// Menor largura da coluna do nome, em algarismos.
-const NAME: u16 = 24;
+const NAME: u16 = 16;
 
 impl FileColumn {
     pub fn title(self) -> SharedString {
@@ -61,8 +66,9 @@ impl FileColumn {
         // Cabem o maior valor e o título, nos dois idiomas.
         let digits = match self {
             Self::Name => NAME,
-            Self::Bar | Self::Size | Self::Items => 10,
-            Self::Share => 7,
+            Self::Bar => 8,
+            Self::Size | Self::Items => 10,
+            Self::Share => 6,
             Self::Modified => 12,
         };
         design.digits(digits) + design.space(Space::Small)
@@ -72,16 +78,19 @@ impl FileColumn {
 /// Colunas que cabem em `available`, com a largura de cada uma. A do nome fica
 /// com o que sobra.
 pub(crate) fn fit(available: Pixels, design: &Design) -> Vec<(FileColumn, Pixels)> {
-    let widths = ALL.map(|column| (column, column.width(design)));
-    let mut count = ALL.len();
-    let mut used = widths
-        .iter()
-        .fold(Pixels::ZERO, |sum, (_, width)| sum + *width);
-    while count > ALWAYS && used > available {
-        count -= 1;
-        used -= widths[count].1;
+    let mut columns = ALL.map(|column| (column, column.width(design))).to_vec();
+    let used = |columns: &[(FileColumn, Pixels)]| {
+        columns
+            .iter()
+            .fold(Pixels::ZERO, |sum, (_, width)| sum + *width)
+    };
+    for optional in OPTIONAL {
+        if used(&columns) <= available {
+            break;
+        }
+        columns.retain(|(column, _)| *column != optional);
     }
-    let mut columns = widths[..count].to_vec();
-    columns[0].1 += (available - used).max(Pixels::ZERO);
+    let left = available - used(&columns);
+    columns[0].1 += left.max(Pixels::ZERO);
     columns
 }

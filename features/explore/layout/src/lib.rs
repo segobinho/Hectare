@@ -19,7 +19,7 @@ mod sunburst;
 mod treemap;
 
 pub use chart::{Cell, Chart, Key, Measure};
-pub use color::{Age, ColorBy, Palette, Rgb, Tone, tones};
+pub use color::{Age, ColorBy, Tone, tones};
 pub use geometry::{Arc, Point, Rect};
 pub use kind::FileKind;
 pub use sunburst::{SunburstOptions, sunburst};

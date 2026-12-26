@@ -76,7 +76,10 @@ fn preview(tree: &Tree) -> Preview {
             hidden: 0,
         });
     }
-    Preview { folders }
+    Preview {
+        folders,
+        ..Preview::default()
+    }
 }
 
 /// Nome e nível de cada linha.

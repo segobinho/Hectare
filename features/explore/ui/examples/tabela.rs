@@ -1,27 +1,31 @@
-//! Mostra a tabela com dados inventados, sem ler nenhum disco.
+//! Mostra a tabela e os gráficos com dados inventados, sem ler nenhum disco.
 //!
 //! `cargo run -p hectare-explore-ui --example tabela [itens]` abre a janela. Com
-//! uma quantidade, usa uma árvore gerada desse tamanho.
+//! uma quantidade, usa uma árvore gerada desse tamanho. As variáveis `TEMA`,
+//! `MODO=claro`, `GRAFICO=sunburst` e `COR=idade` ou `nivel` mudam a aparência.
 
 use gpui_kit::{
     App, AppContext as _, Bounds, Context, Entity, IntoElement, ParentElement as _, Render,
     Styled as _, TaskExt as _, Window, WindowBounds, WindowOptions,
-    component::{TitleBar, v_flex},
+    component::{TitleBar, h_flex, v_flex},
     div, px, size,
 };
 use hectare_core::{Batch, ByteSize, Item, ItemPath, Timestamp, Tree, TreeBuilder, TreeError};
 use hectare_design::{
-    ActiveDesign as _, Assets, Design, Language, Library, Look, Mode, Part, TextSize, Zoom,
+    ActiveDesign as _, Assets, Design, Language, Library, Look, Mode, Part, Space, TextSize, Zoom,
     load_fonts,
 };
-use hectare_explore_ui::{FileTable, bind_keys, breadcrumb, selection_bar};
-use hectare_session::{Place, Session};
+use hectare_explore_ui::{
+    ChartKind, Coloring, ExplorePreferences, Explorer, bind_keys, breadcrumb, chart_controls,
+    selection_bar,
+};
+use hectare_session::{DiskSpace, Place, Session};
 use hectare_testkit::large::LargeTree;
 use std::{env, sync::Arc};
 
 struct Example {
     session: Entity<Session>,
-    table: Entity<FileTable>,
+    explorer: Entity<Explorer>,
 }
 
 impl Render for Example {
@@ -40,67 +44,126 @@ impl Render for Example {
                     .text_color(design.colors.bar_text)
                     .child(breadcrumb(&self.session, |_, _| {}, cx)),
             )
-            .child(div().flex_1().min_h_0().child(self.table.clone()))
+            .child(
+                h_flex()
+                    .flex_shrink_0()
+                    .h(design.part(Part::Tabs))
+                    .px(design.space(Space::Medium))
+                    .justify_end()
+                    .border_b_1()
+                    .border_color(design.colors.divider)
+                    .child(chart_controls(&self.explorer, cx)),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .w_full()
+                    .child(self.explorer.clone()),
+            )
             .child(selection_bar(&self.session, None, cx))
     }
 }
 
-/// Uma pasta com tamanhos em gigabytes.
-const FOLDERS: [(&str, &[(&str, f64)]); 9] = [
+/// Arquivos inventados: nome, extensões, quantidade e total em gigabytes.
+type Files = (&'static str, &'static [&'static str], u32, f64);
+
+/// Uma pasta, com os arquivos e as pastas dentro dela.
+type Folder = (
+    &'static str,
+    &'static [Files],
+    &'static [(&'static str, Files)],
+);
+
+const FOLDERS: [Folder; 9] = [
+    ("Vídeos", &[("Praia", &["mp4"], 18, 93.0)], &[]),
     (
-        "Vídeos",
+        "Jogos",
+        &[],
         &[
-            ("Praia 11.mp4", 19.4),
-            ("Praia 06.mp4", 9.3),
-            ("Gravação 3.mkv", 7.7),
-            ("Aniversário.mp4", 7.2),
-            ("Praia 20.mp4", 6.6),
-            ("Praia 21.mp4", 6.6),
-            ("Praia 22.mp4", 6.0),
-            ("Praia 23.mp4", 30.2),
+            ("Corrida 4", ("Pista", &["pak", "pak", "mp4"], 12, 27.0)),
+            ("Ilha perdida", ("Dados", &["pak", "wav", "dll"], 14, 27.0)),
+            ("Mundo aberto", ("Mapa", &["dll", "pak", "wav"], 11, 24.0)),
         ],
     ),
     (
-        "Jogos",
-        &[("Corrida 4.pak", 40.0), ("Ilha perdida.pak", 38.0)],
+        "Fotos",
+        &[("Panorama", &["jpg"], 1, 13.0)],
+        &[
+            ("2023", ("IMG", &["jpg"], 22, 16.0)),
+            ("2024", ("IMG", &["jpg"], 24, 15.0)),
+        ],
     ),
-    ("Fotos", &[("2023.zip", 12.0), ("2024.zip", 32.0)]),
     (
         "Downloads",
-        &[("Instalador.exe", 12.0), ("Arquivo.zip", 20.0)],
+        &[("Arquivo", &["zip", "exe", "zip", "pdf"], 20, 32.0)],
+        &[],
     ),
-    ("Projetos", &[("site antigo.zip", 28.0)]),
-    ("Sistema", &[("Dados.dll", 27.0)]),
-    ("Música", &[("Gravação.wav", 21.0)]),
+    (
+        "Projetos",
+        &[],
+        &[
+            ("loja", ("modulo", &["rs", "bin", "rs"], 16, 11.0)),
+            ("site antigo", ("pagina", &["html", "js", "dat"], 15, 9.0)),
+            ("aplicativo", ("tela", &["kt", "kt", "dat"], 16, 8.0)),
+        ],
+    ),
+    (
+        "Sistema",
+        &[("Componente", &["dll", "dat", "sys"], 34, 27.0)],
+        &[],
+    ),
+    ("Música", &[("Faixa", &["flac", "mp3"], 30, 21.0)], &[]),
     (
         "Documentos",
-        &[(
-            "Relatório anual consolidado com todos os anexos e revisões finais do departamento (cópia 2).pdf",
-            16.0,
-        )],
+        &[("Relatório", &["pdf", "docx"], 26, 16.0)],
+        &[],
     ),
-    ("Programas", &[("Editor.exe", 13.0)]),
+    ("Programas", &[("Editor", &["exe", "dll"], 20, 13.0)], &[]),
 ];
+
+/// Põe em `batch` arquivos cada vez menores.
+fn fill(batch: &mut Batch, files: &Files, seed: u32) -> Result<(), TreeError> {
+    let (name, extensions, count, total) = files;
+    let weight = |index: u32| 1.0 / (f64::from(index) + 2.0);
+    let sum: f64 = (0..*count).map(weight).sum();
+    for index in 0..*count {
+        let size = total * weight(index) / sum * f64::from(1 << 30);
+        let size = ByteSize::new(size as u64);
+        let day = i64::from((index * 131 + seed * 57) % 1_100);
+        let date = Timestamp::from_unix(1_798_000_000 - day * 86_400);
+        let extension = extensions[index as usize % extensions.len()];
+        let name = format!("{name} {:02}.{extension}", index + 1);
+        batch.push(name.as_bytes(), Item::file(size, size).with_modified(date))?;
+    }
+    Ok(())
+}
 
 fn invented() -> Result<Tree, TreeError> {
     let mut builder = TreeBuilder::new(b"C:\\")?;
     let ids = builder.dir_ids();
     let mut root = Batch::new(builder.root_dir());
-    let mut inside = Vec::new();
-    for (index, (folder, files)) in FOLDERS.into_iter().enumerate() {
+    let mut batches = Vec::new();
+    for (seed, (name, files, folders)) in (0..).zip(&FOLDERS) {
         let id = ids.next()?;
-        root.push(folder.as_bytes(), Item::dir(id))?;
+        root.push(name.as_bytes(), Item::dir(id))?;
         let mut batch = Batch::new(id);
-        for (day, (name, size)) in files.iter().enumerate() {
-            let size = ByteSize::new((size * f64::from(1 << 30)) as u64);
-            let day = (index * 40 + day * 9) as i64;
-            let date = Timestamp::from_unix(1_798_000_000 - day * 86_400);
-            batch.push(name.as_bytes(), Item::file(size, size).with_modified(date))?;
+        for files in *files {
+            fill(&mut batch, files, seed)?;
         }
-        inside.push(batch);
+        let mut inside = Vec::new();
+        for (name, files) in *folders {
+            let id = ids.next()?;
+            batch.push(name.as_bytes(), Item::dir(id))?;
+            let mut deeper = Batch::new(id);
+            fill(&mut deeper, files, seed)?;
+            inside.push(deeper);
+        }
+        batches.push(batch);
+        batches.append(&mut inside);
     }
     builder.add(&root)?;
-    for batch in &inside {
+    for batch in &batches {
         builder.add(batch)?;
     }
     builder.finish()
@@ -136,6 +199,7 @@ fn open(tree: Arc<Tree>, cx: &mut App) -> gpui_kit::Result<()> {
         },
         zoom: Zoom::Normal,
         language: Language::Portuguese,
+        animations: None,
     };
     Design::apply(look, Library::load(None), cx);
     let bounds = Bounds::centered(None, size(px(1024.), px(640.)), cx);
@@ -153,13 +217,31 @@ fn open(tree: Arc<Tree>, cx: &mut App) -> gpui_kit::Result<()> {
             };
             let reading = session.start(place, cx);
             session.show_tree(reading, tree, cx);
+            let gigabytes = |count: u64| ByteSize::new(count << 30);
+            let disk = DiskSpace {
+                total: gigabytes(500),
+                free: gigabytes(140),
+            };
+            session.set_disk(Some(disk), cx);
             let folder = ItemPath::root().child("Vídeos".as_bytes());
             session.set_open(folder.clone(), true, cx);
-            session.select(Some(folder.child("Aniversário.mp4".as_bytes())), cx);
+            session.select(Some(folder.child("Praia 01.mp4".as_bytes())), cx);
         });
-        let table = cx.new(|cx| FileTable::new(session.clone(), window, cx));
-        window.focus(&gpui_kit::Focusable::focus_handle(&table, cx), cx);
-        cx.new(|_| Example { session, table })
+        let preferences = ExplorePreferences {
+            chart: match env::var("GRAFICO").as_deref() {
+                Ok("sunburst") => ChartKind::Sunburst,
+                _ => ChartKind::Treemap,
+            },
+            coloring: match env::var("COR").as_deref() {
+                Ok("idade") => Coloring::Age,
+                Ok("nivel") => Coloring::Depth,
+                _ => Coloring::Kind,
+            },
+            ..ExplorePreferences::default()
+        };
+        let explorer = cx.new(|cx| Explorer::new(session.clone(), preferences, window, cx));
+        window.focus(&gpui_kit::Focusable::focus_handle(&explorer, cx), cx);
+        cx.new(|_| Example { session, explorer })
     })
     .detach_and_log_err(cx);
     Ok(())

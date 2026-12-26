@@ -13,7 +13,8 @@ O que está aberto agora: o lugar, a árvore, a pasta atual, a seleção e a ord
 
 1. `start` abre um lugar e devolve o número da leitura.
 2. `show_preview` mostra o que já foi lido, e `show_tree` mostra o resultado.
-3. As telas observam a `Session` e se atualizam quando ela muda.
+3. `set_disk` informa o espaço, se o lugar for um disco inteiro.
+4. As telas observam a `Session` e se atualizam quando ela muda.
 
 ## Decisões
 

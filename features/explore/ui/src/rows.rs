@@ -25,12 +25,7 @@ pub(crate) struct Request {
 
 impl Request {
     pub fn is_same(&self, other: &Self) -> bool {
-        let content = match (&self.content, &other.content) {
-            (Content::Empty, Content::Empty) => true,
-            (Content::Live(a), Content::Live(b)) => Arc::ptr_eq(a, b),
-            (Content::Ready(a), Content::Ready(b)) => Arc::ptr_eq(a, b),
-            _ => false,
-        };
+        let content = self.content.is_same(&other.content);
         content && self.folder == other.folder && self.sort == other.sort && self.open == other.open
     }
 }

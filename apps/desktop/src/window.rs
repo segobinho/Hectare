@@ -17,7 +17,7 @@ use hectare_design::{
     components::{BarButton, Tone, bar_button, bar_icon_button, button, notice_band, tab},
     watch_themes,
 };
-use hectare_explore_ui::{FileTable, breadcrumb, selection_bar};
+use hectare_explore_ui::{Explorer, PreferencesChanged, breadcrumb, chart_controls, selection_bar};
 use hectare_scan_ui::{
     Home, IssuesPage, Reader, ReaderEvent, progress_band, reading_hint, reading_notice,
 };
@@ -76,7 +76,7 @@ pub struct Main {
     session: Entity<Session>,
     reader: Entity<Reader>,
     home: Entity<Home>,
-    table: Entity<FileTable>,
+    explorer: Entity<Explorer>,
     issues: Entity<IssuesPage>,
     settings: Entity<SettingsPage>,
     focus: FocusHandle,
@@ -92,6 +92,8 @@ impl Main {
         let session = cx.new(|_| Session::default());
         let reading = store.preferences().reading.clone();
         let reader = cx.new(|cx| Reader::new(session.clone(), reading, cx));
+        let explore = store.preferences().explore;
+        let explorer = cx.new(|cx| Explorer::new(session.clone(), explore, window, cx));
         let subscriptions = vec![
             cx.subscribe_in(&reader, window, |this, _, event, window, cx| match event {
                 ReaderEvent::Started => this.show(Page::Explore, window, cx),
@@ -102,6 +104,11 @@ impl Main {
                 cx.notify();
             }),
             cx.observe(&session, |_, _, cx| cx.notify()),
+            // Os botões do gráfico ficam na linha das abas.
+            cx.subscribe(&explorer, |this, _, _: &PreferencesChanged, cx| {
+                this.save(cx);
+                cx.notify();
+            }),
             cx.observe_global::<Design>(|this, cx| {
                 this.save(cx);
                 cx.notify();
@@ -114,7 +121,7 @@ impl Main {
             page: Page::Home,
             previous: Page::Home,
             home: cx.new(|cx| Home::new(reader.clone(), cx)),
-            table: cx.new(|cx| FileTable::new(session.clone(), window, cx)),
+            explorer,
             issues: cx.new(|cx| IssuesPage::new(reader.clone(), cx)),
             settings: cx.new(|cx| SettingsPage::new(reader.clone(), themes.clone(), cx)),
             session,
@@ -140,7 +147,7 @@ impl Main {
         self.page = page;
         // O elemento que tinha o foco saiu da tela, e sem foco os atalhos param.
         let focus = match page {
-            Page::Explore => self.table.focus_handle(cx),
+            Page::Explore => self.explorer.focus_handle(cx),
             Page::Home | Page::Issues | Page::Settings => self.focus.clone(),
         };
         window.focus(&focus, cx);
@@ -176,6 +183,7 @@ impl Main {
         let preferences = Preferences {
             look: cx.design().look.clone(),
             reading: self.reader.read(cx).preferences().clone(),
+            explore: self.explorer.read(cx).preferences(cx),
         };
         let Some(save) = self.store.change(preferences) else {
             return;
@@ -307,10 +315,12 @@ impl Main {
             ("tab-explore", t!("tab.explore"), Page::Explore),
             ("tab-issues", errors, Page::Issues),
         ];
-        row.children(tabs.map(|(id, label, page)| {
+        let tabs = tabs.map(|(id, label, page)| {
             let show = cx.listener(move |this, _, window, cx| this.show(page, window, cx));
             tab(id, label, page == self.page, show, cx)
-        }))
+        });
+        let controls = (self.page == Page::Explore).then(|| chart_controls(&self.explorer, cx));
+        row.children(tabs).child(div().flex_1()).children(controls)
     }
 
     /// Avisa que as preferências voltaram ao padrão.
@@ -339,7 +349,7 @@ impl Main {
     fn page(&self) -> AnyElement {
         match self.page {
             Page::Home => self.home.clone().into_any_element(),
-            Page::Explore => self.table.clone().into_any_element(),
+            Page::Explore => self.explorer.clone().into_any_element(),
             Page::Issues => self.issues.clone().into_any_element(),
             Page::Settings => self.settings.clone().into_any_element(),
         }

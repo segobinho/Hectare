@@ -1,9 +1,10 @@
 //! Entrega retratos da árvore a quem mostra a varredura.
 
 use crate::{Control, ignored::Ignored};
-use hectare_core::TreeBuilder;
+use hectare_core::{Outline, TreeBuilder};
 use std::{
     path::Path,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -19,6 +20,9 @@ const REST: u32 = 20;
 
 /// Itens mostrados de cada pasta. Os outros viram uma contagem.
 const ITEMS: usize = 200;
+
+/// Itens no resumo de um gráfico. É o que ele desenha durante a leitura.
+const SHAPES: usize = 2_000;
 
 /// O que toda varredura precisa saber, qualquer que seja o motor.
 #[derive(Clone, Copy, Debug)]
@@ -64,7 +68,14 @@ impl<'a> Publisher<'a> {
             return;
         }
         if let Some(folders) = self.control.followed() {
-            self.control.publish(tree.preview(&folders, ITEMS));
+            let mut preview = tree.preview(&folders, ITEMS);
+            // Procurar a pasta não custa de novo se ela também foi seguida.
+            preview.outline = self.control.outlined().and_then(|folder| {
+                let tree = tree.outline(&folder, SHAPES)?;
+                let tree = Arc::new(tree);
+                Some(Outline { folder, tree })
+            });
+            self.control.publish(preview);
         }
         self.next = start + rest_after(start.elapsed());
     }

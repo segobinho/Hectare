@@ -228,3 +228,22 @@ fn ignored_folders_apply_from_the_next_reading(cx: &mut TestAppContext) {
         assert!(tree.get(photos).unwrap().is_ignored());
     });
 }
+
+#[gpui_kit::test]
+fn a_reading_brings_the_chart_of_the_open_folder(cx: &mut TestAppContext) {
+    let folder = folder();
+    let (session, reader) = reader(cx);
+    reader.update(cx, |reader, cx| reader.read(folder.path().to_owned(), cx));
+    let asked = |cx: &TestAppContext| {
+        reader.read_with(cx, |reader, _| {
+            let run = reader.run.as_ref().unwrap();
+            run.control.outlined()
+        })
+    };
+    assert_eq!(asked(cx), Some(ItemPath::root()));
+    let photos = ItemPath::root().child(b"fotos");
+    session.update(cx, |session, cx| session.enter(photos.clone(), cx));
+    // Sem deixar a leitura andar, só o aviso da sessão chega ao leitor.
+    cx.update(|_| ());
+    assert_eq!(asked(cx), Some(photos));
+}

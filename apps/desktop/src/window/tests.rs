@@ -5,6 +5,7 @@ use gpui_kit::{
     test::TestWindowExt as _,
 };
 use hectare_design::{Design, Language, Library, Mode};
+use hectare_explore_ui::{ChartKind, Coloring};
 use std::{fs, path::Path};
 use tempfile::TempDir;
 
@@ -204,4 +205,62 @@ fn a_new_theme_file_appears_without_restarting(cx: &mut TestAppContext) {
         .advance_clock(std::time::Duration::from_secs(2));
     settle(cx);
     assert_eq!(count(cx), (built_in + 1, 1));
+}
+
+#[gpui_kit::test]
+fn tab_goes_from_the_table_to_the_chart(cx: &mut TestAppContext) {
+    let folders = folders();
+    let (main, cx) = open(folders.config.path(), cx);
+    cx.update(|window, cx| window.click(("recent", 0_usize), cx));
+    settle(cx);
+    // Os títulos das duas colunas ficam no caminho, porque também são botões.
+    for _ in 0..3 {
+        press("tab", cx);
+    }
+    // Na tabela, a seta para a direita só abre pastas.
+    press("right", cx);
+    press("right", cx);
+    let selected = main.read_with(cx, |main, cx| main.session.read(cx).selected().cloned());
+    assert_eq!(selected.unwrap().names().next(), Some(&b"texto"[..]));
+}
+
+#[gpui_kit::test]
+fn chart_choices_are_saved(cx: &mut TestAppContext) {
+    let folders = folders();
+    let (_main, cx) = open(folders.config.path(), cx);
+    assert!(!exists("chart-sunburst", cx), "só há gráfico em Explorar");
+    cx.update(|window, cx| window.click(("recent", 0_usize), cx));
+    settle(cx);
+    click("chart-sunburst", cx);
+    click("color-age", cx);
+    // A largura é gravada quando o arraste termina.
+    cx.update(|window, cx| {
+        let start = window.find("divider").bounds().center();
+        let end = start + gpui_kit::point(gpui_kit::px(50.), gpui_kit::px(0.));
+        window.drag(start, end, cx);
+    });
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(300));
+    settle(cx);
+    let store = Store::open(Some(folders.config.path().to_owned()));
+    let explore = store.preferences().explore;
+    assert_eq!(explore.table_width, 422);
+    assert_eq!(
+        (explore.chart, explore.coloring),
+        (ChartKind::Sunburst, Coloring::Age)
+    );
+}
+
+#[gpui_kit::test]
+fn animations_can_be_turned_off(cx: &mut TestAppContext) {
+    let folders = folders();
+    let (_main, cx) = open(folders.config.path(), cx);
+    assert!(!cx.update(|_, cx| cx.reduce_motion()));
+    click("open-settings", cx);
+    click("animations", cx);
+    assert!(cx.update(|_, cx| cx.reduce_motion()));
+    let store = Store::open(Some(folders.config.path().to_owned()));
+    assert_eq!(store.preferences().look.animations, Some(false));
+    click("animations", cx);
+    assert!(!cx.update(|_, cx| cx.reduce_motion()));
 }

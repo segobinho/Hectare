@@ -56,6 +56,9 @@ pub struct Attributes {
 pub struct Timestamp(u32);
 
 impl Timestamp {
+    /// O último momento que cabe.
+    pub const LAST: Self = Self(u32::MAX);
+
     /// Cria um momento. Devolve `None` fora do intervalo que cabe em 32 bits.
     ///
     /// O próprio início de 1970 também devolve `None`, porque alguns sistemas
@@ -97,6 +100,8 @@ impl Flags {
     pub(crate) const REMOVED: Self = Self(1 << 5);
     /// A pasta ficou de fora da leitura a pedido.
     pub(crate) const IGNORED: Self = Self(1 << 8);
+    /// Soma dos itens que um resumo deixou de fora.
+    pub(crate) const LEFT_OUT: Self = Self(1 << 9);
     const ONLINE_ONLY: Self = Self(1 << 6);
     const COMPRESSED: Self = Self(1 << 7);
 
@@ -193,6 +198,14 @@ impl Node {
             extra: Timestamp::raw(modified),
             ext,
             flags: Flags::new(kind),
+        }
+    }
+
+    /// O mesmo item, com outro número de pasta.
+    pub(crate) const fn with_dir(self, dir: DirId) -> Self {
+        Self {
+            extra: dir.0,
+            ..self
         }
     }
 

@@ -5,7 +5,7 @@ use gpui_kit::{
     IntoElement, ParentElement as _, Render, SharedString, StatefulInteractiveElement as _,
     Styled as _, Subscription, Window,
     assets::IconName,
-    component::{h_flex, v_flex},
+    component::{h_flex, switch::Switch, v_flex},
     div, img,
 };
 use hectare_design::{
@@ -131,6 +131,17 @@ impl SettingsPage {
                     |zoom, _, cx| Design::change(cx, |look| look.zoom = zoom),
                     cx,
                 ),
+                cx,
+            ))
+            .child(option_row(
+                t!("look.animations"),
+                Some(t!("look.animations_detail").into()),
+                Switch::new("animations")
+                    .checked(!cx.reduce_motion())
+                    .accessibility_label(t!("look.animations"))
+                    .on_change(|is_on, _, cx| {
+                        Design::change(cx, |look| look.animations = Some(*is_on));
+                    }),
                 cx,
             ))
             .child(

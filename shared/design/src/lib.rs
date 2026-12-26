@@ -5,6 +5,7 @@
 
 mod assets;
 mod color;
+mod colors;
 pub mod components;
 mod design;
 mod format;
@@ -14,9 +15,8 @@ mod watch;
 
 pub use assets::{Assets, LOGO, load_fonts};
 pub use color::{Color, InvalidColor};
-pub use design::{
-    ActiveDesign, Colors, Corner, Design, Look, Part, Space, TextSize, Zoom, window_size,
-};
+pub use colors::{ChartColors, Colors, STEPS, Swatch};
+pub use design::{ActiveDesign, Corner, Design, Look, Part, Space, TextSize, Zoom, window_size};
 pub use format::Language;
 pub use library::{DEFAULT_THEME, Failure, Library, LibraryTheme};
 pub use theme::{KINDS, Mode, Palette, Theme, ThemeError, ThemeProblem};

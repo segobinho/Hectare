@@ -1,4 +1,4 @@
-use super::{Age, ColorBy, Palette, Rgb, Tone, tones};
+use super::{Age, ColorBy, Tone, tones};
 use crate::{Chart, FileKind, Key, Rect, SunburstOptions, TreemapOptions, sunburst, treemap};
 use hectare_core::{EntryKind, NodeId, Timestamp, Tree};
 use hectare_testkit::nested::{self, Nested, dir, file};
@@ -92,9 +92,9 @@ fn age_uses_the_given_date() {
         (182, Age::HalfYear),
         (183, Age::Year),
         (365, Age::Year),
-        (366, Age::ThreeYears),
-        (1_095, Age::ThreeYears),
-        (1_096, Age::Older),
+        (366, Age::TwoYears),
+        (730, Age::TwoYears),
+        (731, Age::Older),
     ];
     for (days, expected) in ages {
         let modified = Timestamp::from_unix((2_000 - days) * DAY).unwrap();
@@ -127,120 +127,8 @@ fn folder_age_is_the_most_recent_item() {
 }
 
 #[test]
-fn depth_starts_at_the_chosen_folder_and_stops_at_the_last_color() {
+fn depth_starts_at_the_chosen_folder() {
     let tree = nested::tree(&[dir("a", vec![file("x", 1)])]).unwrap();
     let tones = tones(&tree, &draw(&tree, 400.0), ColorBy::Depth);
     assert_eq!(tones, [Tone::Depth(0), Tone::Depth(1), Tone::Depth(2)]);
-    let palette = Palette::DARK;
-    assert_eq!(palette.color(Tone::Depth(900)), palette.depths[6]);
-}
-
-#[test]
-fn every_tone_uses_its_own_color() {
-    let palette = Palette::DARK;
-    assert_eq!(palette.color(Tone::Kind(FileKind::Video)), palette.kinds[0]);
-    assert_eq!(palette.color(Tone::Kind(FileKind::Other)), palette.kinds[7]);
-    assert_eq!(palette.color(Tone::Age(Age::Older)), palette.ages[4]);
-    assert_eq!(palette.color(Tone::Undated), palette.undated);
-    assert_eq!(palette.color(Tone::Smaller), palette.smaller);
-}
-
-/// Matrizes de Machado, Oliveira e Fernandes (2009), para a perda total de um
-/// tipo de cone, em RGB linear.
-const VISIONS: [(&str, [[f64; 3]; 3]); 4] = [
-    ("comum", [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]),
-    (
-        "protanopia",
-        [
-            [0.152_286, 1.052_583, -0.204_868],
-            [0.114_503, 0.786_281, 0.099_216],
-            [-0.003_882, -0.048_116, 1.051_998],
-        ],
-    ),
-    (
-        "deuteranopia",
-        [
-            [0.367_322, 0.860_646, -0.227_968],
-            [0.280_085, 0.672_501, 0.047_413],
-            [-0.011_820, 0.042_940, 0.968_881],
-        ],
-    ),
-    (
-        "tritanopia",
-        [
-            [1.255_528, -0.076_749, -0.178_779],
-            [-0.078_411, 0.930_809, 0.147_602],
-            [0.004_733, 0.691_367, 0.303_900],
-        ],
-    ),
-];
-
-fn linear(color: Rgb) -> [f64; 3] {
-    [color.0, color.1, color.2].map(|channel| {
-        let value = f64::from(channel) / 255.0;
-        if value <= 0.040_45 {
-            value / 12.92
-        } else {
-            ((value + 0.055) / 1.055).powf(2.4)
-        }
-    })
-}
-
-fn apply(matrix: &[[f64; 3]; 3], value: [f64; 3]) -> [f64; 3] {
-    matrix.map(|row| row.iter().zip(value).map(|(a, b)| a * b).sum())
-}
-
-/// Cor em `OKLab`, em que a distância acompanha a diferença percebida.
-fn oklab(linear: [f64; 3]) -> [f64; 3] {
-    const TO_CONES: [[f64; 3]; 3] = [
-        [0.412_221_470_8, 0.536_332_536_3, 0.051_445_992_9],
-        [0.211_903_498_2, 0.680_699_545_1, 0.107_396_956_6],
-        [0.088_302_461_9, 0.281_718_837_6, 0.629_978_700_5],
-    ];
-    const TO_LAB: [[f64; 3]; 3] = [
-        [0.210_454_255_3, 0.793_617_785_0, -0.004_072_046_8],
-        [1.977_998_495_1, -2.428_592_205_0, 0.450_593_709_9],
-        [0.025_904_037_1, 0.782_771_766_2, -0.808_675_766_0],
-    ];
-    apply(&TO_LAB, apply(&TO_CONES, linear).map(f64::cbrt))
-}
-
-/// Diferença entre duas cores, de 0 a cerca de 100.
-fn difference(a: Rgb, b: Rgb, vision: &[[f64; 3]; 3]) -> f64 {
-    let [a, b] = [a, b]
-        .map(|color| oklab(apply(vision, linear(color)).map(|channel| channel.clamp(0.0, 1.0))));
-    let sum: f64 = a.iter().zip(b).map(|(a, b)| (a - b).powi(2)).sum();
-    100.0 * sum.sqrt()
-}
-
-#[test]
-fn every_pair_of_kinds_stays_distinct_in_color_blindness() {
-    let kinds = Palette::DARK.kinds;
-    for (vision, matrix) in &VISIONS {
-        let least = if *vision == "comum" { 15.0 } else { 8.0 };
-        for (index, &a) in kinds.iter().enumerate() {
-            for &b in &kinds[index + 1..] {
-                let found = difference(a, b, matrix);
-                assert!(found >= least, "{a:?} e {b:?}, visão {vision}: {found:.1}");
-            }
-        }
-    }
-}
-
-#[test]
-fn ordered_colors_get_lighter_in_every_vision() {
-    let palette = Palette::DARK;
-    for (vision, matrix) in &VISIONS {
-        for colors in [&palette.ages[..], &palette.depths[..]] {
-            let light = colors
-                .iter()
-                .map(|&color| oklab(apply(matrix, linear(color)))[0]);
-            let light: Vec<f64> = light.collect();
-            let steps = light.windows(2).map(|pair| pair[1] - pair[0]);
-            assert!(
-                steps.clone().all(|step| step >= 0.05),
-                "{vision}: {light:?}"
-            );
-        }
-    }
 }

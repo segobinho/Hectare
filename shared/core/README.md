@@ -32,6 +32,7 @@ Modelo de dados do Hectare: a árvore de arquivos, com os totais de cada pasta. 
 | `tree.rs`, `sort.rs` | consulta e ordem |
 | `path.rs` | `ItemPath`, o endereço de um item que vale de uma leitura para outra |
 | `preview.rs` | `Preview`, um retrato da árvore ainda em construção |
+| `outline.rs` | resumo de uma pasta em vários níveis, para o gráfico durante a leitura |
 
 ## Decisões
 
@@ -48,6 +49,7 @@ Modelo de dados do Hectare: a árvore de arquivos, com os totais de cada pasta. 
 - **Extensões com até 16 bytes e 65.534 diferentes.** Cabem em 2 bytes por item. `ExtId` permite fazer uma conta por extensão, e não por arquivo. O texto mais longo depois do ponto é tratado como parte do nome, e as extensões que passam da quantidade viram `Extension::Other`.
 
 - **O retrato só tem as pastas pedidas e os maiores itens de cada uma.** O custo depende do que está na tela, e não do tamanho do disco. Os itens que ficam de fora viram uma contagem.
+- **O resumo para o gráfico também é uma árvore.** O gráfico usa o mesmo código durante a leitura e no fim. As maiores pastas abrem primeiro, e o que fica de fora vira um item só, então os totais continuam certos.
 - **O retrato conta cada nome de um arquivo.** Só no fim se sabe qual nome recebe o tamanho. Por isso, uma pasta com muitos arquivos repetidos pode encolher um pouco quando a leitura termina.
 - **Uma pasta ignorada tem uma marca própria.** Sem ela, pareceria vazia.
 

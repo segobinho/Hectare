@@ -3,9 +3,10 @@
 use crate::{
     actions::{CONTEXT, Collapse, CopyPath, Deselect, EnterFolder, Expand, LeaveFolder},
     columns::fit,
+    menu::copy_path,
     rows::{Request, Rows},
 };
-use files::{Files, copy_path};
+use files::Files;
 use gpui_kit::{
     App, AppContext as _, Context, Entity, FocusHandle, Focusable, InteractiveElement as _,
     IntoElement, ParentElement as _, Pixels, Render, Styled as _, Subscription, Task, Window,
@@ -15,14 +16,15 @@ use gpui_kit::{
     },
     div,
 };
+use hectare_core::ItemPath;
 use hectare_design::{ActiveDesign as _, Part, TextSize};
-use hectare_session::{Content, Session};
+use hectare_session::Session;
 
 mod files;
 
 /// A tabela de arquivos. Acompanha a [`Session`] e altera a pasta atual, a
 /// seleção e a ordem por meio dela.
-pub struct FileTable {
+pub(crate) struct FileTable {
     session: Entity<Session>,
     table: Entity<TableState<Files>>,
     /// Pedido que deu origem às linhas em tela.
@@ -30,21 +32,27 @@ pub struct FileTable {
     /// Pedido em preparo. Trocar a tarefa cancela a anterior.
     building: Option<(Request, Task<()>)>,
     available: Pixels,
+    /// Última seleção que a tabela conhece. Outra veio de fora dela.
+    known: Option<ItemPath>,
+    /// A seleção que veio de fora ainda precisa ser mostrada.
+    is_reveal_pending: bool,
     _subscriptions: [Subscription; 3],
 }
 
 impl FileTable {
-    /// Cria a tabela ligada ao que está aberto.
-    pub fn new(session: Entity<Session>, window: &mut Window, cx: &mut Context<'_, Self>) -> Self {
-        // A tabela costuma ocupar a janela toda. Se não, a primeira medida corrige.
-        let available = window.viewport_size().width;
+    /// Cria a tabela ligada ao que está aberto, com a largura que ela vai ter.
+    pub fn new(
+        session: Entity<Session>,
+        available: Pixels,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) -> Self {
         let table = cx.new(|cx| {
             let files = Files {
                 session: session.clone(),
                 rows: Rows::default(),
                 columns: fit(available, cx.design()),
                 selected: None,
-                is_live: false,
             };
             TableState::new(files, window, cx)
                 .col_movable(false)
@@ -67,6 +75,8 @@ impl FileTable {
             shown: None,
             building: None,
             available,
+            known: None,
+            is_reveal_pending: false,
             _subscriptions: subscriptions,
         };
         this.update_rows(cx);
@@ -76,6 +86,10 @@ impl FileTable {
     /// Prepara as linhas em segundo plano se o que está aberto mudou.
     fn update_rows(&mut self, cx: &mut Context<'_, Self>) {
         let session = self.session.read(cx);
+        if session.selected() != self.known.as_ref() {
+            self.known = session.selected().cloned();
+            self.is_reveal_pending = self.known.is_some();
+        }
         let request = Request {
             content: session.content().clone(),
             folder: session.folder().clone(),
@@ -113,21 +127,21 @@ impl FileTable {
             .shown
             .as_ref()
             .is_none_or(|shown| shown.folder != request.folder || shown.sort != request.sort);
-        let is_live = matches!(request.content, Content::Live(_));
         self.shown = Some(request);
         self.table.update(cx, |table, cx| {
             let files = table.delegate_mut();
             files.rows = rows;
-            files.is_live = is_live;
             cx.notify();
         });
         self.show_selection(moved, cx);
     }
 
     /// Marca na tabela o item selecionado. Com `reveal`, rola até ele, ou até o
-    /// começo se não houver seleção.
-    fn show_selection(&self, reveal: bool, cx: &mut Context<'_, Self>) {
+    /// começo se não houver seleção. Uma seleção que veio do gráfico só rola a
+    /// tabela se a linha não estiver à vista.
+    fn show_selection(&mut self, reveal: bool, cx: &mut Context<'_, Self>) {
         let selected = self.session.read(cx).selected().cloned();
+        let is_outside = std::mem::take(&mut self.is_reveal_pending);
         self.table.update(cx, |table, cx| {
             let files = table.delegate();
             let still_there = files
@@ -135,7 +149,8 @@ impl FileTable {
                 .filter(|&row| selected.is_some() && files.rows.path(row) == selected);
             let row = still_there
                 .or_else(|| selected.as_ref().and_then(|path| files.rows.position(path)));
-            if reveal {
+            let is_hidden = |row| !table.visible_range().rows().contains(&row);
+            if reveal || is_outside && row.is_some_and(is_hidden) {
                 table.scroll_to_row(row.unwrap_or(0), cx);
             }
             if table.delegate().selected == row && table.selected_row() == row {
@@ -163,6 +178,7 @@ impl FileTable {
                     files.rows.path(row)
                 });
                 if path.is_some() {
+                    self.known.clone_from(&path);
                     self.session
                         .update(cx, |session, cx| session.select(path, cx));
                 }

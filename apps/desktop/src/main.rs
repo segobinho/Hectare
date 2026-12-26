@@ -3,6 +3,7 @@
 // Sem isto, o Windows abriria um terminal junto com a janela.
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
+mod animations;
 mod folders;
 mod preferences;
 mod settings;
@@ -39,6 +40,7 @@ fn open(cx: &mut App) -> Result<()> {
     gpui_kit::init(cx);
     load_fonts(cx)?;
     window::bind_keys(cx);
+    cx.set_reduce_motion(!animations::are_on_in_system());
     let store = Store::open(folders::config());
     let themes = store.themes_folder();
     Design::apply(

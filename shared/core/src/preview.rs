@@ -1,12 +1,12 @@
 //! Retrato de uma árvore que ainda está sendo construída.
 
 use crate::{
-    ByteSize, ItemPath, NodeId, Timestamp, TreeBuilder,
+    ByteSize, ItemPath, NodeId, Timestamp, Tree, TreeBuilder,
     batch::{Content, Item},
     node::{EntryKind, Flags, Node},
     store::Store,
 };
-use std::cmp::Reverse;
+use std::{cmp::Reverse, sync::Arc};
 
 #[cfg(test)]
 mod tests;
@@ -20,6 +20,17 @@ mod tests;
 pub struct Preview {
     /// As pastas pedidas que já foram encontradas, na mesma ordem.
     pub folders: Vec<PreviewFolder>,
+    /// Resumo de uma pasta para o gráfico, se foi pedido.
+    pub outline: Option<Outline>,
+}
+
+/// O que há em uma pasta, em vários níveis.
+#[derive(Clone, Debug)]
+pub struct Outline {
+    /// Endereço da pasta.
+    pub folder: ItemPath,
+    /// Árvore com a pasta na raiz, feita por [`TreeBuilder::outline`].
+    pub tree: Arc<Tree>,
 }
 
 /// Uma pasta de um [`Preview`].
@@ -65,16 +76,21 @@ impl TreeBuilder {
         self.found.retain(|path, _| folders.contains(path));
         let mut preview = Preview::default();
         for path in folders {
-            let id = match self.found.get(path) {
-                Some(&id) => id,
-                None => match find(&self.store, path) {
-                    Some(id) => *self.found.entry(path.clone()).or_insert(id),
-                    None => continue,
-                },
-            };
-            preview.folders.push(folder(&self.store, path, id, limit));
+            if let Some(id) = self.locate(path) {
+                preview.folders.push(folder(&self.store, path, id, limit));
+            }
         }
         preview
+    }
+
+    /// Procura uma pasta e lembra onde ela está até o próximo retrato.
+    pub(crate) fn locate(&mut self, path: &ItemPath) -> Option<NodeId> {
+        if let Some(&id) = self.found.get(path) {
+            return Some(id);
+        }
+        let id = find(&self.store, path)?;
+        self.found.insert(path.clone(), id);
+        Some(id)
     }
 }
 

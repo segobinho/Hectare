@@ -142,8 +142,22 @@ impl Reader {
                     Ok(volumes) => Disks::Ready(volumes),
                     Err(_) => Disks::Failed,
                 };
+                this.update_space(cx);
                 cx.notify();
             });
+        });
+    }
+
+    /// Passa à sessão o espaço do disco aberto.
+    fn update_space(&self, cx: &mut Context<'_, Self>) {
+        // Sem a lista nova, vale o que já se sabia.
+        let Disks::Ready(_) = self.disks else {
+            return;
+        };
+        self.session.update(cx, |session, cx| {
+            let space = session.place();
+            let space = space.and_then(|place| self.disks.space(&place.path));
+            session.set_disk(space, cx);
         });
     }
 
@@ -184,6 +198,7 @@ impl Reader {
                 }
             }
         });
+        self.update_space(cx);
         let expected = self.session.read(cx).place();
         let expected = expected.and_then(|place| self.disks.used(&place.path));
         // Trocar a leitura cancela a anterior.
@@ -367,7 +382,9 @@ impl Reader {
 
     fn follow(&self, cx: &Context<'_, Self>) {
         if let Some(run) = &self.run {
-            run.control.follow(self.session.read(cx).visible_folders());
+            let session = self.session.read(cx);
+            run.control.follow(session.visible_folders());
+            run.control.outline(session.folder().clone());
         }
     }
 
@@ -413,6 +430,8 @@ impl Reader {
                 self.session.update(cx, |session, cx| {
                     session.show_tree(run.reading, tree, cx);
                 });
+                // O espaço livre pode ter mudado durante a leitura.
+                self.refresh_disks(cx);
             }
             Err(error) => {
                 self.failure = Some(Failure {
