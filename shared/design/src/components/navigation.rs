@@ -2,20 +2,33 @@ use crate::{ActiveDesign as _, Corner, Part, Space, TextSize};
 use gpui_kit::{
     AnyElement, App, ClickEvent, Div, ElementId, FontWeight, InteractiveElement as _,
     IntoElement as _, ParentElement as _, Role, SharedString, Stateful,
-    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window, component::h_flex,
-    div, prelude::FluentBuilder as _,
+    StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window,
+    base::A11yDisabledExt as _, component::h_flex, div, prelude::FluentBuilder as _,
 };
+
+/// Situação de uma aba.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TabState {
+    /// É a que está aberta.
+    Active,
+    /// Pode ser aberta.
+    Idle,
+    /// Não pode ser aberta agora.
+    Disabled,
+}
 
 /// Aba da janela, com o traço embaixo da ativa.
 pub fn tab(
     id: impl Into<ElementId>,
     label: impl Into<SharedString>,
-    is_active: bool,
+    state: TabState,
     on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
     cx: &App,
 ) -> AnyElement {
     let design = cx.design();
     let colors = design.colors;
+    let is_active = state == TabState::Active;
+    let is_disabled = state == TabState::Disabled;
     let mark = if is_active {
         colors.accent
     } else {
@@ -27,7 +40,6 @@ pub fn tab(
         .h_full()
         .text_color(if is_active { colors.text } else { colors.muted })
         .when(is_active, |this| this.font_weight(FontWeight::SEMIBOLD))
-        .hover(|this| this.text_color(colors.text))
         .child(
             div()
                 .absolute()
@@ -37,7 +49,15 @@ pub fn tab(
                 .h(design.part(Part::Mark))
                 .bg(mark),
         )
-        .on_click(on_click)
+        .map(|this| {
+            if is_disabled {
+                this.tab_stop(false).opacity(0.5).cursor_default()
+            } else {
+                this.hover(|this| this.text_color(colors.text))
+                    .on_click(on_click)
+            }
+        })
+        .a11y_disabled(is_disabled)
         .test_support()
         .into_any_element()
 }

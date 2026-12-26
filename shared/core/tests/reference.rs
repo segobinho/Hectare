@@ -15,6 +15,7 @@ use hectare_testkit::{
     reference::{Content, Model, Path},
 };
 use proptest::prelude::*;
+use std::num::NonZeroUsize;
 
 fn find(tree: &Tree, path: &Path) -> NodeId {
     let mut current = tree.root().id();
@@ -23,6 +24,18 @@ fn find(tree: &Tree, path: &Path) -> NodeId {
         current = child.unwrap().id();
     }
     current
+}
+
+/// Os itens de todas as partes, comparados com os achados pasta por pasta.
+fn check_parts(tree: &Tree, size: usize) {
+    let (mut walked, mut next) = (vec![tree.root().id()], 0);
+    while let Some(&folder) = walked.get(next) {
+        walked.extend(tree.children(folder).map(|entry| entry.id()));
+        next += 1;
+    }
+    walked.sort_unstable();
+    let parts = tree.parts(NonZeroUsize::new(size).unwrap()).flatten();
+    assert_eq!(parts.map(|entry| entry.id()).collect::<Vec<_>>(), walked);
 }
 
 /// Aplica a mudança nas duas árvores.
@@ -81,12 +94,14 @@ proptest! {
         model in model(40),
         changes in changes(6, 10),
         seed: u64,
+        part in 1..50_usize,
     ) {
         let (mut model, mut random) = (model, Random::new(seed));
         let mut tree = build(&model, &mut random, Keys::Shared);
         for change in &changes {
             tree = apply(tree, &mut model, change, &mut random);
             check_rules(&tree);
+            check_parts(&tree, part);
             prop_assert_eq!(totals(&tree), expected(&model));
         }
         prop_assert_eq!(totals(&tree), totals(&build(&model, &mut random, Keys::Shared)));

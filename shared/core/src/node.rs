@@ -1,6 +1,7 @@
 //! O que a árvore guarda para cada item e para cada pasta.
 
 use crate::ext::ExtId;
+use std::time::SystemTime;
 
 /// Posição de um item na árvore.
 ///
@@ -56,6 +57,16 @@ pub struct Attributes {
 pub struct Timestamp(u32);
 
 impl Timestamp {
+    /// O momento atual.
+    #[must_use]
+    pub fn now() -> Self {
+        let elapsed = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);
+        // Um relógio sem sentido só muda as idades mostradas.
+        let seconds = elapsed.map_or(0, |time| time.as_secs());
+        let seconds = i64::try_from(seconds).ok();
+        seconds.and_then(Self::from_unix).unwrap_or(Self::LAST)
+    }
+
     /// O último momento que cabe.
     pub const LAST: Self = Self(u32::MAX);
 

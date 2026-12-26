@@ -869,13 +869,13 @@ Esta etapa é só de planejamento visual. Nenhuma tela do produto é programada 
 1. **Objetivo.** Responder perguntas como “quais vídeos com mais de 1 GB não mudam há um ano?”.
 2. **Justificativa técnica.** Ver o que é grande não basta para decidir o que apagar. Os dados já estão na memória.
 3. **Funcionalidades.** Busca por nome, filtros por tamanho, data, tipo e pasta, maiores arquivos, tipos de arquivo, faixas de idade e exportação em CSV e JSON.
-4. **Arquivos, módulos e crates.** `hectare-analyze`: `filter.rs`, `query.rs`, `top.rs`, `types.rs`, `age.rs`, `export.rs`. `hectare-analyze-ui`: `search.rs`, `top.rs`, `types.rs`, `age.rs`. O comando de exportação fica em `hectare-cli`.
-5. **Dependências.** `memchr` para busca de texto, se a medição justificar.
+4. **Arquivos, módulos e crates.** `hectare-analyze`: `filter.rs`, `fold.rs`, `search.rs`, `summary.rs`, `parallel.rs`, `export.rs`. `hectare-analyze-ui`: `analyzer.rs`, `search.rs`, `filters.rs`, `list.rs`, `largest.rs`, `summary.rs`, `export.rs`, `work.rs`. `hectare-core`: `kind.rs`, `age.rs`. O comando `hectare search` fica em `hectare-cli`.
+5. **Dependências.** `icu_normalizer`, que o GPUI já usa, para ignorar acentos. O `memchr` não foi preciso.
 6. **Estratégia de implementação.** Percorrer o vetor inteiro em blocos paralelos. É mais simples que manter índices e deve bastar para a meta.
 7. **Decisões arquiteturais.** O filtro é um dado, não código de tela, então serve ao aplicativo e ao terminal. Os totais filtrados deixam claro que são parciais.
 8. **Testes.** Propriedades: o filtro confere com uma busca simples, e os maiores arquivos conferem com a ordenação completa. Busca sem diferenciar maiúsculas e acentos.
 9. **Critérios de aceitação.** Resultados iguais aos da busca simples. A exportação abre em planilha com acentos e vírgulas corretos.
-10. **Desempenho.** Filtro em 1 milhão de itens em até 100 ms (estimativa a confirmar).
+10. **Desempenho.** Busca em 1 milhão de itens em até 100 ms, ou 150 ms se todos os nomes tiverem acento.
 11. **Riscos e dificuldades.** Busca sem acentos custa mais. Se passar da meta, entra um índice, com proposta antes.
 12. **Definição de concluída.** Lista comum, mais a pergunta do item 1 respondida na tela em um passo.
 

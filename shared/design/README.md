@@ -43,7 +43,7 @@ Em cada modo, só as quatro cores principais e as dos gráficos são obrigatóri
 | `colors.rs` | as cores prontas para a tela, com as dos gráficos |
 | `theme.rs`, `color.rs` | leitura do arquivo e cores calculadas |
 | `library.rs`, `watch.rs` | temas do programa e da pasta |
-| `format.rs` | números, tamanhos e datas no idioma em uso |
+| `format.rs` | números, tamanhos, datas e nomes dos tipos e das idades no idioma em uso |
 | `assets.rs` | letras, ícones e símbolo |
 | `components/` | peças que as telas usam |
 
@@ -162,5 +162,6 @@ No programa real, a Figtree aparece com os pesos certos e os algarismos alinhado
 - O texto do `gpui-kit` tem 0,875 do tamanho do tema. `Design` desconta isso.
 - `TitleBar` precisa receber a cor do texto. Sem ela, os botões da janela somem no modo claro.
 - Um pedido de desenhar de novo feito durante o desenho se perde. Use `window.defer`.
+- `TitleBar` cresce com o conteúdo e pode tirar os botões da janela da tela. O conteúdo precisa de `flex_1` com `w_0`.
 - Um botão só com ícone tem largura fixa. A folga lateral espreme o ícone, e por isso existe `bar_icon_button`.
 - Tab e Shift+Tab só funcionam dentro de `Root`.

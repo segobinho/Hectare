@@ -6,11 +6,10 @@ use crate::{
     rows::{ItemView, RowContent, Rows},
 };
 use gpui_kit::{
-    AnyElement, App, Context, Div, Edges, Entity, FontWeight, InteractiveElement as _, IntoElement,
+    AnyElement, App, Context, Div, Entity, FontWeight, InteractiveElement as _, IntoElement,
     MouseButton, ParentElement as _, Pixels, SharedString, Stateful,
     StatefulInteractiveElement as _, Styled as _, TestSupportExt as _, Window,
     component::{
-        Size,
         button::{Button, ButtonVariants as _},
         h_flex,
         menu::PopupMenu,
@@ -21,7 +20,10 @@ use gpui_kit::{
     prelude::FluentBuilder as _,
 };
 use hectare_core::{ByteSize, Direction, ItemPath};
-use hectare_design::{ActiveDesign as _, Part, Space, components::meter};
+use hectare_design::{
+    ActiveDesign as _, Part,
+    components::{cell_paddings, meter},
+};
 use hectare_session::Session;
 use rust_i18n::t;
 
@@ -132,24 +134,6 @@ impl Files {
             .into_any_element()
     }
 
-    /// Espaço em volta do conteúdo. As pontas ficam alinhadas com a barra do
-    /// topo e o rodapé.
-    fn paddings(&self, column: usize, cx: &App) -> Edges<Pixels> {
-        let design = cx.design();
-        // Abaixo do valor da tabela pronta, o título sairia do alinhamento.
-        let least = Size::Size(design.part(Part::Row))
-            .table_cell_padding()
-            .right;
-        let inner = design.space(Space::Small).max(least);
-        let outer = design.space(Space::Medium).max(least);
-        let is_last = column + 1 == self.columns.len();
-        Edges {
-            left: if column == 0 { outer } else { Pixels::ZERO },
-            right: if is_last { outer } else { inner },
-            ..Edges::default()
-        }
-    }
-
     fn bar_cell(&self, row: usize, cx: &App) -> AnyElement {
         let Some(item) = self.rows.item(row) else {
             return div().into_any_element();
@@ -199,7 +183,7 @@ impl TableDelegate for Files {
             .max_width(width)
             .resizable(false)
             .movable(false)
-            .paddings(self.paddings(index, cx));
+            .paddings(cell_paddings(index, self.columns.len(), cx));
         match column {
             FileColumn::Name | FileColumn::Bar => base,
             _ => base.text_right(),

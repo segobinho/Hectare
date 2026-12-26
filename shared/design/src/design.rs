@@ -125,6 +125,14 @@ pub enum Part {
     Control,
     /// Largura do menu lateral.
     Side,
+    /// Largura do campo de busca na barra do topo.
+    BarField,
+    /// Largura do campo de busca na página.
+    Field,
+    /// Maior altura de um gráfico de colunas.
+    Columns,
+    /// Altura de uma barra dividida em partes.
+    Stack,
     /// Lado de um ícone.
     Icon,
     /// Lado do símbolo do programa.
@@ -302,6 +310,10 @@ impl Design {
             Part::Footer => 48.,
             Part::Control => 30.,
             Part::Side => 190.,
+            Part::BarField => 180.,
+            Part::Field => 240.,
+            Part::Columns => 320.,
+            Part::Stack => 34.,
             Part::Icon => 16.,
             Part::Logo => 26.,
             Part::Emblem => 96.,

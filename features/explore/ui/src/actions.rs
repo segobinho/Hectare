@@ -1,6 +1,7 @@
 //! Atalhos de teclado da tabela e do gráfico.
 
-use gpui_kit::{App, KeyBinding, actions};
+use gpui_kit::{Action, App, KeyBinding, actions};
+use hectare_core::ItemPath;
 
 actions!(
     explore,
@@ -27,6 +28,12 @@ actions!(
         CopyPath,
     ]
 );
+
+/// Pedido para procurar arquivos dentro de uma pasta. Quem atende é a janela,
+/// porque a busca é de outra fatia.
+#[derive(Clone, Debug, PartialEq, Action)]
+#[action(namespace = explore, no_json)]
+pub struct SearchFolder(pub ItemPath);
 
 pub(crate) const CONTEXT: &str = "FileTable";
 pub(crate) const CHART: &str = "Chart";

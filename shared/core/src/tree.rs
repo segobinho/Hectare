@@ -5,6 +5,7 @@ use crate::{
     node::{Attributes, EntryKind, Flags, Node, NodeId, Timestamp},
     store::Store,
 };
+use std::num::NonZeroUsize;
 
 #[cfg(test)]
 mod tests;
@@ -66,6 +67,21 @@ impl Tree {
             .and_then(Node::dir)
             .map_or(0..0, |dir| self.store.dir(dir).children())
             .filter_map(|child| self.get(NodeId(child)))
+    }
+
+    /// Todos os itens, em partes de até `size`, para dividir entre threads.
+    ///
+    /// A ordem é a da varredura. A raiz e as pastas também vêm.
+    pub fn parts(
+        &self,
+        size: NonZeroUsize,
+    ) -> impl ExactSizeIterator<Item = impl Iterator<Item = Entry<'_>>> {
+        let (count, size) = (self.store.nodes.len(), size.get());
+        (0..count.div_ceil(size)).map(move |part| {
+            let start = part * size;
+            // Cabe em 32 bits: a árvore não passa disso.
+            (start..count.min(start + size)).filter_map(|index| self.get(NodeId(index as u32)))
+        })
     }
 
     /// Caminho completo de um item, com `separator` entre as pastas.

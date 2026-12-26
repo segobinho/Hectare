@@ -1,6 +1,7 @@
 //! Cores só destas imagens. As do programa vêm do tema.
 
-use hectare_viz::{Age, FileKind, Tone};
+use hectare_core::{Age, FileKind};
+use hectare_viz::Tone;
 
 /// Uma cor em sRGB.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

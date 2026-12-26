@@ -1,6 +1,6 @@
-use super::{Age, ColorBy, Tone, tones};
-use crate::{Chart, FileKind, Key, Rect, SunburstOptions, TreemapOptions, sunburst, treemap};
-use hectare_core::{EntryKind, NodeId, Timestamp, Tree};
+use super::{ColorBy, Tone, tones};
+use crate::{Chart, Key, Rect, SunburstOptions, TreemapOptions, sunburst, treemap};
+use hectare_core::{Age, EntryKind, FileKind, NodeId, Timestamp, Tree};
 use hectare_testkit::nested::{self, Nested, dir, file};
 use proptest::prelude::*;
 
@@ -80,26 +80,6 @@ fn tied_kinds_follow_the_legend() {
     let tree = nested::tree(&[dir("a", tied), dir("vazia", vec![])]).unwrap();
     let tones = tones(&tree, &draw(&tree, 400.0), ColorBy::Kind);
     assert_eq!(tones[1], Tone::Kind(FileKind::Image));
-}
-
-#[test]
-fn age_uses_the_given_date() {
-    let now = Timestamp::from_unix(2_000 * DAY).unwrap();
-    let ages = [
-        (-5, Age::Month),
-        (30, Age::Month),
-        (31, Age::HalfYear),
-        (182, Age::HalfYear),
-        (183, Age::Year),
-        (365, Age::Year),
-        (366, Age::TwoYears),
-        (730, Age::TwoYears),
-        (731, Age::Older),
-    ];
-    for (days, expected) in ages {
-        let modified = Timestamp::from_unix((2_000 - days) * DAY).unwrap();
-        assert_eq!(Age::at(now, modified), expected, "{days} dias");
-    }
 }
 
 #[test]

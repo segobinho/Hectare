@@ -14,7 +14,7 @@ mod table;
 
 rust_i18n::i18n!("locales", fallback = "en");
 
-pub use actions::bind_keys;
+pub use actions::{SearchFolder, bind_keys};
 pub use breadcrumb::breadcrumb;
 pub use charts::{ChartKind, Coloring};
 pub use explorer::{ExplorePreferences, Explorer, PreferencesChanged, chart_controls};
