@@ -1,8 +1,8 @@
 //! Menu do botão direito, igual na tabela e no gráfico.
 
-use crate::actions::{CopyPath, EnterFolder, ReadFolder, SearchFolder};
+use crate::actions::{ReadFolder, SearchFolder};
 use gpui_kit::{
-    App, ClipboardItem, Entity,
+    App, Entity,
     assets::IconName,
     component::{
         Icon,
@@ -11,15 +11,11 @@ use gpui_kit::{
     prelude::FluentBuilder as _,
 };
 use hectare_core::ItemPath;
-use hectare_session::{Content, Listed, RevealItem, Session, ToggleCleanup, ToggleSelected};
+use hectare_session::{
+    Content, CopyPath, EnterFolder, Listed, RevealItem, Session, ToggleCleanup, ToggleSelected,
+    copy_path,
+};
 use rust_i18n::t;
-
-/// Copia o caminho completo de um item.
-pub(crate) fn copy_path(session: &Entity<Session>, path: &ItemPath, cx: &mut App) {
-    if let Some(path) = session.read(cx).full_path(path) {
-        cx.write_to_clipboard(ClipboardItem::new_string(path));
-    }
-}
 
 /// Põe em `menu` o que dá para fazer com um item.
 pub(crate) fn item_menu(

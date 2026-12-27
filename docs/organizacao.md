@@ -13,11 +13,13 @@ Se a pasta ainda não tem conteúdo, ela não existe.
 | `apps/desktop` | abre a janela e junta as telas | 9 |
 | `apps/cli` | comandos do terminal | 2 |
 | `features/scan` | escolher o disco, varrer e acompanhar mudanças | 2, 4 e 9 |
-| `features/explore` | tabela, treemap e sunburst | 7, 9 e 10 |
+| `features/explore` | tabela e tela de exploração | 9 e 10 |
 | `features/analyze` | busca, maiores arquivos, tipos e idade | 11 |
 | `features/cleanup` | Lixeira e exclusão | 12 |
 | `features/compare` | salvar e comparar datas | 14 |
 | `shared/core` | árvore de arquivos e somas | 0 e 1 |
+| `shared/viz` | posições e cores dos gráficos | 7 |
+| `shared/charts` | treemap e sunburst na janela | 10 e 14 |
 | `shared/testkit` | teste das regras de pastas e gerador de dados | 0 e 1 |
 | `shared/design` | guia visual na Etapa 8, código na 9 | 8 e 9 |
 | `shared/session` | árvore aberta, pasta atual e seleção | 9 |
@@ -71,7 +73,7 @@ features/cleanup/
 | `shared` | outras pastas de `shared` | qualquer fatia |
 | `apps` | tudo; `cli` não usa telas nem GPUI | ter regra própria |
 
-Em `shared`, só `design` e `session` podem usar o GPUI. Quem não pode usá-lo também não depende de um crate que pode. `testkit` só aparece como dependência de teste.
+Em `shared`, só `charts`, `design` e `session` podem usar o GPUI. Quem não pode usá-lo também não depende de um crate que pode. `testkit` só aparece como dependência de teste.
 
 Quando duas fatias precisam da mesma coisa, ela sobe para `shared`, com justificativa no plano da etapa. Não existe pasta `utils`: tudo recebe o nome do que faz.
 

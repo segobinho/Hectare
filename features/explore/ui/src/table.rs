@@ -1,9 +1,8 @@
 //! Tabela em árvore.
 
 use crate::{
-    actions::{CONTEXT, Collapse, CopyPath, Deselect, EnterFolder, Expand, LeaveFolder},
+    actions::{CONTEXT, Collapse, Expand},
     columns::fit,
-    menu::copy_path,
     rows::{Request, Rows},
 };
 use files::Files;
@@ -18,7 +17,7 @@ use gpui_kit::{
 };
 use hectare_core::ItemPath;
 use hectare_design::{ActiveDesign as _, Part, TextSize};
-use hectare_session::Session;
+use hectare_session::{CopyPath, Deselect, EnterFolder, LeaveFolder, Session, copy_path};
 
 mod files;
 

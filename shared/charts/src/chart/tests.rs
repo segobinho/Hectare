@@ -7,7 +7,7 @@ use hectare_design::{Design, Library, Look};
 use hectare_session::{Place, Reading, Session};
 use hectare_testkit::nested::{dir, file, tree};
 use hectare_viz::Key;
-use std::{sync::Arc, time::Duration};
+use std::{rc::Rc, sync::Arc, time::Duration};
 
 fn open(
     cx: &mut TestAppContext,
@@ -31,7 +31,13 @@ fn open(
     });
     let (charts, cx) = cx.add_window_view(|_, cx| {
         let (kind, coloring) = (ChartKind::default(), Coloring::default());
-        Charts::new(session.clone(), kind, coloring, cx)
+        Charts::new(
+            session.clone(),
+            kind,
+            coloring,
+            Rc::new(|menu, _, _, _, _| menu),
+            cx,
+        )
     });
     frame(cx);
     (session, reading, charts, cx)

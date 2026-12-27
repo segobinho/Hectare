@@ -10,7 +10,8 @@ use rust_i18n::t;
 impl Charts {
     /// Legenda da cor escolhida. As cores que só aparecem às vezes entram
     /// quando existem no gráfico.
-    pub(crate) fn legend(&self, cx: &App) -> Div {
+    #[must_use]
+    pub fn legend(&self, cx: &App) -> Div {
         let design = cx.design();
         let found = self
             .drawing(cx)

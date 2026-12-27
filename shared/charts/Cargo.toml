@@ -1,0 +1,25 @@
+[package]
+name = "hectare-charts"
+description = "Treemap e sunburst do Hectare na janela, com mouse e teclado."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+gpui-kit.workspace = true
+hectare-core.workspace = true
+hectare-design.workspace = true
+hectare-session.workspace = true
+hectare-viz.workspace = true
+rust-i18n.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
+hectare-testkit.workspace = true
+
+[lints]
+workspace = true

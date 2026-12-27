@@ -1,10 +1,6 @@
 //! A tela inteira: tabela, divisória e gráfico.
 
-use crate::{
-    charts::{ChartKind, Charts, Coloring},
-    disk_strip::disk_strip,
-    table::FileTable,
-};
+use crate::{actions::SCREEN, disk_strip::disk_strip, menu::item_menu, table::FileTable};
 use gpui_kit::{
     App, AppContext as _, Context, CursorStyle, Div, DragMoveEvent, Empty, Entity, EventEmitter,
     FocusHandle, Focusable, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
@@ -13,11 +9,12 @@ use gpui_kit::{
     component::{h_flex, v_flex},
     div,
 };
+use hectare_charts::{ChartKind, Charts, Coloring};
 use hectare_design::{ActiveDesign as _, Space, components::segmented};
 use hectare_session::Session;
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
-use std::time::Duration;
+use std::{rc::Rc, time::Duration};
 
 #[cfg(test)]
 mod tests;
@@ -86,7 +83,7 @@ impl Explorer {
             let ExplorePreferences {
                 chart, coloring, ..
             } = preferences;
-            Charts::new(session.clone(), chart, coloring, cx)
+            Charts::new(session.clone(), chart, coloring, Rc::new(item_menu), cx)
         });
         let subscriptions = [
             cx.observe(&session, |_, _, cx| cx.notify()),
@@ -222,10 +219,18 @@ pub fn chart_controls(explorer: &Entity<Explorer>, cx: &App) -> Div {
     ]
     .map(|(value, id, label)| (value, id.into(), label.into()));
     let kinds = [
-        (ChartKind::Treemap, "chart-treemap", t!("chart.treemap")),
-        (ChartKind::Sunburst, "chart-sunburst", t!("chart.sunburst")),
+        (
+            ChartKind::Treemap,
+            "chart-treemap",
+            ChartKind::Treemap.label(),
+        ),
+        (
+            ChartKind::Sunburst,
+            "chart-sunburst",
+            ChartKind::Sunburst.label(),
+        ),
     ]
-    .map(|(value, id, label)| (value, id.into(), label.into()));
+    .map(|(value, id, label)| (value, id.into(), label));
     let choose_color = {
         let explorer = explorer.clone();
         move |coloring, _: &mut Window, cx: &mut App| {
@@ -256,6 +261,7 @@ impl Render for Explorer {
         let width = current_width(self.table_width, window, cx);
         h_flex()
             .id("explorer")
+            .key_context(SCREEN)
             .relative()
             .size_full()
             .items_start()

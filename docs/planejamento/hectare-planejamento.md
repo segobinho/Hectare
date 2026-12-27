@@ -306,8 +306,7 @@ hectare/
 │   │   │   └── benches/  medições de desempenho
 │   │   ├── ntfs/         hectare-ntfs, com fuzz/
 │   │   └── ui/           hectare-scan-ui: telas, textos e testes
-│   ├── explore/          tabela, treemap e sunburst
-│   │   ├── layout/       hectare-viz
+│   ├── explore/          tabela e tela de exploração
 │   │   └── ui/           hectare-explore-ui
 │   ├── analyze/          busca, maiores arquivos, tipos, idade
 │   │   ├── logic/        hectare-analyze
@@ -322,6 +321,8 @@ hectare/
 │   ├── core/             hectare-core
 │   ├── session/          hectare-session
 │   ├── design/           hectare-design
+│   ├── viz/              hectare-viz
+│   ├── charts/           hectare-charts
 │   └── testkit/          hectare-testkit
 └── docs/                 só o que vale para o projeto inteiro
     ├── organizacao.md

@@ -1,28 +1,27 @@
 //! Treemap e sunburst da pasta aberta.
 
-use crate::{
-    actions::{
-        CHART, CopyPath, Deselect, EnterFolder, LeaveFolder, SelectInside, SelectNext,
-        SelectOutside, SelectPrevious,
-    },
-    menu::{copy_path, item_menu},
-};
+use crate::actions::{CONTEXT, SelectInside, SelectNext, SelectOutside, SelectPrevious};
 use drawing::{Area, Drawing, Request};
 use gpui_kit::{
     AnyElement, AnyView, App, AppContext as _, Bounds, Context, Entity, FocusHandle, Focusable,
     InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent, ParentElement as _, Pixels,
     Point, Render, Role, SharedString, StatefulInteractiveElement as _, StyleRefinement,
-    Styled as _, Subscription, Task, TestSupportExt as _, Window, assets::IconName, canvas,
-    component::menu::ContextMenuExt as _, div, prelude::FluentBuilder as _,
+    Styled as _, Subscription, Task, TestSupportExt as _, Window,
+    assets::IconName,
+    canvas,
+    component::menu::{ContextMenuExt as _, PopupMenu},
+    div,
+    prelude::FluentBuilder as _,
 };
 use hectare_core::ItemPath;
 use hectare_design::{ActiveDesign as _, Design, Part, components::empty_state};
-use hectare_session::{Content, Session};
+use hectare_session::{Content, CopyPath, Deselect, EnterFolder, LeaveFolder, Session, copy_path};
 use hectare_viz::Key;
 use picture::Picture;
 use rust_i18n::t;
 use serde::{Deserialize, Serialize};
 use std::{
+    rc::Rc,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -65,12 +64,29 @@ pub enum Coloring {
     Depth,
 }
 
+impl ChartKind {
+    /// Nome do gráfico.
+    #[must_use]
+    pub fn label(self) -> SharedString {
+        match self {
+            Self::Treemap => t!("chart.treemap"),
+            Self::Sunburst => t!("chart.sunburst"),
+        }
+        .into()
+    }
+}
+
+/// Põe no menu do botão direito o que dá para fazer com um item. O último valor
+/// diz se dá para entrar nele.
+pub type ItemMenu = Rc<dyn Fn(PopupMenu, &Entity<Session>, ItemPath, bool, &App) -> PopupMenu>;
+
 /// O gráfico da pasta aberta. Acompanha a [`Session`] e altera a seleção e a
 /// pasta por meio dela.
-pub(crate) struct Charts {
+pub struct Charts {
     session: Entity<Session>,
     kind: ChartKind,
     coloring: Coloring,
+    menu: ItemMenu,
     picture: Entity<Picture>,
     /// Cálculo em andamento, ou a espera até o próximo.
     working: Option<Task<()>>,
@@ -85,10 +101,12 @@ pub(crate) struct Charts {
 }
 
 impl Charts {
+    /// Cria o gráfico ligado ao que está aberto.
     pub fn new(
         session: Entity<Session>,
         kind: ChartKind,
         coloring: Coloring,
+        menu: ItemMenu,
         cx: &mut Context<'_, Self>,
     ) -> Self {
         let picture = cx.new(|_| Picture::default());
@@ -109,6 +127,7 @@ impl Charts {
             session,
             kind,
             coloring,
+            menu,
             picture,
             working: None,
             last_live: None,
@@ -121,14 +140,19 @@ impl Charts {
         }
     }
 
+    /// Desenho escolhido.
+    #[must_use]
     pub const fn kind(&self) -> ChartKind {
         self.kind
     }
 
+    /// O que a cor mostra.
+    #[must_use]
     pub const fn coloring(&self) -> Coloring {
         self.coloring
     }
 
+    /// Troca o desenho e a cor.
     pub fn show(&mut self, kind: ChartKind, coloring: Coloring, cx: &mut Context<'_, Self>) {
         (self.kind, self.coloring) = (kind, coloring);
         self.refresh(cx);
@@ -358,14 +382,6 @@ impl Charts {
         .size_full()
     }
 
-    fn label(&self) -> SharedString {
-        match self.kind {
-            ChartKind::Treemap => t!("chart.treemap"),
-            ChartKind::Sunburst => t!("chart.sunburst"),
-        }
-        .into()
-    }
-
     /// O item selecionado, para quem usa um leitor de tela.
     fn spoken_selection(&self, cx: &App) -> Option<SharedString> {
         let tip = Tip::of(self.drawing(cx)?, self.selected?, cx)?;
@@ -438,16 +454,16 @@ impl Render for Charts {
         let is_focused = self.focus.is_focused(window) && window.last_input_was_keyboard();
         let ring = is_focused && self.selected.is_none();
         let this = cx.weak_entity();
-        let menu_session = self.session.clone();
+        let (session, item_menu) = (self.session.clone(), self.menu.clone());
         div()
             .id("chart")
             .test_support()
             .role(Role::GraphicsDocument)
-            .aria_label(self.label())
+            .aria_label(self.kind.label())
             .when_some(self.spoken_selection(cx), |this, text| {
                 this.aria_description(text)
             })
-            .key_context(CHART)
+            .key_context(CONTEXT)
             .track_focus(&self.focus)
             .relative()
             .size_full()
@@ -502,9 +518,7 @@ impl Render for Charts {
                 let at = window.mouse_position();
                 let target = this.read_with(cx, |this, cx| this.target(at, cx));
                 match target {
-                    Ok(Some((path, can_enter))) => {
-                        item_menu(menu, &menu_session, path, can_enter, cx)
-                    }
+                    Ok(Some((path, can_enter))) => item_menu(menu, &session, path, can_enter, cx),
                     _ => menu,
                 }
             })

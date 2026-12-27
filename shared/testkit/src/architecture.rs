@@ -10,7 +10,7 @@ use std::{collections::BTreeMap, error::Error, path::Path, process::Command};
 mod tests;
 
 /// Crates de `shared` que podem usar o GPUI.
-const SHARED_WITH_GPUI: [&str; 2] = ["design", "session"];
+const SHARED_WITH_GPUI: [&str; 3] = ["charts", "design", "session"];
 
 /// Lugar de um crate na estrutura do projeto.
 #[derive(Clone, Debug, PartialEq, Eq)]

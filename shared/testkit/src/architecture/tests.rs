@@ -29,7 +29,7 @@ fn problems_with(changed: Package) -> Vec<String> {
             "features/cleanup/ui",
             &["ops", "core", "design", "gpui-kit"],
         ),
-        package("viz", "features/explore/layout", &["core"]),
+        package("viz", "features/explore/logic", &["core"]),
         package("app", "apps/desktop", &["ops-ui", "viz", "design", "gpui"]),
         package("cli", "apps/cli", &["ops", "core"]),
     ];
@@ -53,7 +53,7 @@ fn accepts_logic_split_in_the_same_slice() {
 fn rejects_forbidden_dependencies() {
     let cases = [
         // Uma fatia não depende de outra.
-        ("viz", "features/explore/layout", "ops"),
+        ("viz", "features/explore/logic", "ops"),
         ("ops-ui", "features/cleanup/ui", "viz"),
         // Quem não usa o GPUI também não o recebe por outro crate.
         ("core", "shared/core", "design"),

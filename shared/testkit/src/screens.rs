@@ -43,7 +43,7 @@ const SIZED_METHODS: [&str; 24] = [
 ///
 /// Falha se uma pasta ou um arquivo de textos não puder ser lido.
 pub fn violations(root: &Path) -> Result<Vec<String>, Box<dyn Error>> {
-    let mut crates = vec![root.join("apps/desktop")];
+    let mut crates = vec![root.join("apps/desktop"), root.join("shared/charts")];
     for slice in fs::read_dir(root.join("features"))? {
         crates.push(slice?.path().join("ui"));
     }

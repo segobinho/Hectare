@@ -32,22 +32,6 @@
     "pt-BR": "mais %{count} itens aparecem no fim da leitura",
     "en": "%{count} more items appear when the read ends"
   },
-  "empty.title": {
-    "pt-BR": "Esta pasta está vazia",
-    "en": "This folder is empty"
-  },
-  "empty.detail": {
-    "pt-BR": "Não há arquivos para mostrar.",
-    "en": "There are no files to show."
-  },
-  "waiting.title": {
-    "pt-BR": "Lendo os arquivos",
-    "en": "Reading the files"
-  },
-  "waiting.detail": {
-    "pt-BR": "Os primeiros números aparecem em instantes.",
-    "en": "The first numbers will appear shortly."
-  },
   "menu.enter": {
     "pt-BR": "Entrar na pasta",
     "en": "Enter folder"
@@ -92,54 +76,6 @@
     "pt-BR": "Abrir pasta",
     "en": "Open folder"
   },
-  "weightless.title": {
-    "pt-BR": "Nada ocupa espaço aqui",
-    "en": "Nothing takes up space here"
-  },
-  "weightless.detail": {
-    "pt-BR": "Os itens desta pasta aparecem só na tabela.",
-    "en": "The items in this folder only appear in the table."
-  },
-  "chart.treemap": {
-    "pt-BR": "Treemap",
-    "en": "Treemap"
-  },
-  "chart.sunburst": {
-    "pt-BR": "Sunburst",
-    "en": "Sunburst"
-  },
-  "chart.total": {
-    "pt-BR": "em arquivos",
-    "en": "in files"
-  },
-  "chart.smaller.one": {
-    "pt-BR": "1 item menor",
-    "en": "1 smaller item"
-  },
-  "chart.smaller.many": {
-    "pt-BR": "%{count} itens menores",
-    "en": "%{count} smaller items"
-  },
-  "chart.tip.size": {
-    "pt-BR": "%{size} (%{share}%)",
-    "en": "%{size} (%{share}%)"
-  },
-  "chart.tip.items.one": {
-    "pt-BR": "1 item",
-    "en": "1 item"
-  },
-  "chart.tip.items.many": {
-    "pt-BR": "%{count} itens",
-    "en": "%{count} items"
-  },
-  "chart.tip.modified": {
-    "pt-BR": "Alterado em %{date}",
-    "en": "Changed on %{date}"
-  },
-  "chart.tip.inside": {
-    "pt-BR": "Na pasta %{name}",
-    "en": "In the folder %{name}"
-  },
   "color.kind": {
     "pt-BR": "Tipo",
     "en": "Type"
@@ -151,22 +87,6 @@
   "color.depth": {
     "pt-BR": "Nível",
     "en": "Level"
-  },
-  "legend.undated": {
-    "pt-BR": "Sem data",
-    "en": "No date"
-  },
-  "legend.smaller": {
-    "pt-BR": "Itens menores",
-    "en": "Smaller items"
-  },
-  "legend.depth.one": {
-    "pt-BR": "Nível %{depth}",
-    "en": "Level %{depth}"
-  },
-  "legend.depth.last": {
-    "pt-BR": "Nível %{depth} ou mais",
-    "en": "Level %{depth} or deeper"
   },
   "disk.files": {
     "pt-BR": "Arquivos",
