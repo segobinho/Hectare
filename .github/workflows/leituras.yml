@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 90
     env:
       # Antes de fechar uma etapa que mexa no formato, use 3600.
-      SEGUNDOS: 60
+      SEGUNDOS: 3600
       # O fuzzing exige o nightly. O produto continua no Rust estável.
       NIGHTLY: nightly-2026-12-20
     steps:

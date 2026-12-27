@@ -226,6 +226,10 @@ impl Main {
         if page == Page::Settings {
             self.previous = self.page;
         }
+        if page == Page::Home {
+            // O que for aberto daqui em diante é outro pedido.
+            self.is_for_compare = false;
+        }
         self.page = page;
         self.analyzer.update(cx, |analyzer, cx| {
             analyzer.set_shown(page == Page::Analyze, cx);

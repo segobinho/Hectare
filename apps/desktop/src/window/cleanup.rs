@@ -1,7 +1,7 @@
 //! A limpeza vista pela janela: o que vai para a lista e a ida e volta da tela.
 
 use super::{Main, Page};
-use gpui_kit::{App, Context, Window};
+use gpui_kit::{App, AppContext as _, Context, Window};
 use hectare_core::ItemPath;
 use hectare_ops_ui::Cleaner;
 
@@ -37,10 +37,19 @@ impl Main {
     }
 
     pub(super) fn reveal(&self, item: &ItemPath, cx: &App) {
-        if let Some(mut path) = self.session.read(cx).system_path(item) {
-            // Em uma leitura salva, o item pode não existir mais.
+        let Some(mut path) = self.session.read(cx).system_path(item) else {
+            return;
+        };
+        // Em uma leitura salva, o item pode não existir mais. Um disco de rede
+        // pode demorar para responder.
+        let nearest = cx.background_spawn(async move {
             while !path.exists() && path.pop() {}
-            cx.reveal_path(&path);
-        }
+            path
+        });
+        cx.spawn(async move |cx| {
+            let path = nearest.await;
+            cx.update(|cx| cx.reveal_path(&path));
+        })
+        .detach();
     }
 }

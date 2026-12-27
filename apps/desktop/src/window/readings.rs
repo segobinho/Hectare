@@ -50,7 +50,8 @@ impl Main {
     /// Lê o disco e volta para a comparação, que já sabe qual é a data antiga.
     pub(super) fn compare_with_now(&mut self, cx: &mut Context<'_, Self>) {
         self.read_again(cx);
-        self.is_for_compare = true;
+        // Sem poder ler agora, nada foi pedido.
+        self.is_for_compare = self.reader.read(cx).is_reading();
     }
 
     pub(super) fn show_saved(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {

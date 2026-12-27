@@ -333,6 +333,19 @@ fn opens_a_reading_from_another_folder(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn saving_keeps_the_dates_on_the_screen(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    save(&folder, &tree(&old()), 25, DISK);
+    let (_screen, cx) = open(&folder, tree(&new()), cx);
+    click("view-files", cx);
+    let (before, count) = (label("side-before", cx), rows(cx));
+    click("save-reading", cx);
+    assert_eq!(library(&folder).list().unwrap().len(), 2);
+    assert_eq!(label("side-before", cx), before);
+    assert_eq!(rows(cx), count);
+}
+
+#[gpui_kit::test]
 fn failing_to_save_says_so_and_leaves_no_file(cx: &mut TestAppContext) {
     let folder = tempfile::tempdir().unwrap();
     // No lugar da pasta das leituras há um arquivo.

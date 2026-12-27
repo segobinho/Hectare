@@ -433,8 +433,12 @@ impl Comparer {
         }
     }
 
-    /// Salva o que está aberto.
-    fn save(&self, cx: &mut Context<'_, Self>) {
+    /// Salva o que está aberto. A data que está na tela continua escolhida, ou a
+    /// comparação passaria a ser com a leitura que acabou de ser salva.
+    fn save(&mut self, cx: &mut Context<'_, Self>) {
+        if let Some((before, _)) = self.sides(&self.readings(cx), cx) {
+            self.before = Some(before);
+        }
         let session = self.session.read(cx);
         let current = self.shelf.read(cx).links().current(session, cx);
         self.shelf.update(cx, |shelf, cx| shelf.save(current, cx));

@@ -97,5 +97,5 @@ Ryzen 5 5600X, Windows 11.
 
 ## Limites conhecidos
 
-- A leitura salva não é atualizada: comparar com agora exige ler o disco de novo.
+- A leitura salva não é atualizada: comparar com agora exige ler o disco de novo. O motivo está em [docs/diario-ntfs.md](docs/diario-ntfs.md).
 - Com mais de 32 mil pastas uma dentro da outra, a leitura não pode ser salva.
