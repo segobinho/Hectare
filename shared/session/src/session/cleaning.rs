@@ -3,8 +3,7 @@
 use super::{Content, Session};
 use crate::CleanupList;
 use gpui_kit::Context;
-use hectare_core::{ItemPath, Tree};
-use std::sync::Arc;
+use hectare_core::ItemPath;
 
 impl Session {
     /// O que a pessoa separou para apagar.
@@ -14,10 +13,11 @@ impl Session {
     }
 
     /// Indica se dá para apagar a partir desta leitura. Uma leitura cancelada
-    /// ou em andamento não mostra tudo que há em uma pasta.
+    /// ou em andamento não mostra tudo que há em uma pasta, e em um disco que
+    /// foi desconectado não há o que apagar.
     #[must_use]
     pub const fn can_clean(&self) -> bool {
-        self.is_whole && matches!(self.content, Content::Ready(_))
+        self.is_whole && !self.is_disconnected && matches!(self.content, Content::Ready(_))
     }
 
     /// Põe itens na lista de limpeza, já conferidos por quem conhece os lugares
@@ -49,21 +49,6 @@ impl Session {
     ) {
         if self.cleanup.check(item, checked) {
             cx.notify();
-        }
-    }
-
-    /// Troca a árvore `old` por `new`, sem os itens que foram apagados do disco.
-    /// Se `old` já não está na tela, `new` é descartada.
-    pub fn show_cleaned(&mut self, old: &Arc<Tree>, new: Arc<Tree>, cx: &mut Context<'_, Self>) {
-        if matches!(&self.content, Content::Ready(tree) if Arc::ptr_eq(tree, old)) {
-            if self
-                .selected
-                .as_ref()
-                .is_some_and(|item| new.find(item).is_none())
-            {
-                self.selected = None;
-            }
-            self.put(new, cx);
         }
     }
 }

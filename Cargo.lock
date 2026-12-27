@@ -3490,6 +3490,7 @@ dependencies = [
  "hectare-core",
  "hectare-ntfs",
  "hectare-testkit",
+ "notify",
  "rustix",
  "tempfile",
  "thiserror 2.0.24",

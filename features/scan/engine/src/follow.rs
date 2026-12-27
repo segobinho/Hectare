@@ -31,6 +31,8 @@ pub(crate) struct Target<'a> {
     pub(crate) shown: &'a Path,
     pub(crate) ignored: &'a Ignored,
     pub(crate) control: &'a Control,
+    /// A árvore vai receber mudanças depois.
+    pub(crate) updatable: bool,
 }
 
 #[cfg(test)]
@@ -42,6 +44,7 @@ impl<'a> Target<'a> {
             shown,
             ignored: &NOTHING,
             control,
+            updatable: false,
         }
     }
 }

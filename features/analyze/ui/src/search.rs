@@ -51,6 +51,8 @@ pub(crate) struct SearchPage {
     /// Lugar a que a pasta do filtro pertence.
     place: Option<PathBuf>,
     tree: Option<Arc<Tree>>,
+    /// O filtro mudou, e os próximos resultados começam do alto.
+    is_new: bool,
     /// Os últimos resultados ficam até os novos chegarem.
     results: Option<Results>,
     searching: Option<Work>,
@@ -92,6 +94,7 @@ impl SearchPage {
             filter: Filter::default(),
             place: None,
             tree: None,
+            is_new: false,
             results: None,
             searching: None,
             list,
@@ -131,11 +134,25 @@ impl SearchPage {
         }
     }
 
+    /// Solta uma árvore que já foi trocada por outra. O filtro e a seleção ficam.
+    pub(crate) fn release(&mut self, current: &Arc<Tree>, cx: &mut Context<'_, Self>) {
+        if self
+            .tree
+            .take_if(|old| !Arc::ptr_eq(old, current))
+            .is_some()
+        {
+            self.searching = None;
+            self.results = None;
+            self.list.update(cx, FileList::release);
+        }
+    }
+
     /// Muda o filtro e procura de novo.
     pub(crate) fn change(&mut self, change: impl FnOnce(&mut Filter), cx: &mut Context<'_, Self>) {
         let before = self.filter.clone();
         change(&mut self.filter);
         if self.filter != before {
+            self.is_new = true;
             self.search(cx);
             cx.notify();
         }
@@ -201,8 +218,14 @@ impl SearchPage {
     fn show(&mut self, results: Results, cx: &mut Context<'_, Self>) {
         self.searching = None;
         let (tree, hits) = (results.tree.clone(), results.hits.clone());
-        self.list
-            .update(cx, |list, cx| list.show(Some(tree), hits, cx));
+        let is_new = std::mem::take(&mut self.is_new);
+        self.list.update(cx, |list, cx| {
+            if is_new {
+                list.show(Some(tree), hits, cx);
+            } else {
+                list.update(tree, hits, cx);
+            }
+        });
         self.results = Some(results);
         cx.notify();
     }

@@ -2,7 +2,7 @@
 
 use crate::Reader;
 use gpui_kit::{
-    App, Div, Entity, ParentElement as _, SharedString, Styled as _,
+    App, Context, Div, Entity, ParentElement as _, SharedString, Styled as _,
     assets::IconName,
     component::{Icon, h_flex, switch::Switch, v_flex},
     prelude::FluentBuilder as _,
@@ -37,6 +37,7 @@ pub fn reading_options(reader: &Entity<Reader>, cx: &App) -> Div {
             let text = (t!("fast.option_title"), t!("fast.option_detail"));
             this.child(fast_read_row(reader, text, cx))
         })
+        .child(follow_row(reader, cx))
         .child(option_row(t!("ignored.title"), Some(detail), add, cx))
         .children(
             ignored
@@ -82,14 +83,32 @@ pub(crate) fn fast_read_row(
     cx: &App,
 ) -> Div {
     let is_on = reader.read(cx).preferences().fast_read;
+    let change = |reader: &mut Reader, is_on, cx: &mut Context<'_, Reader>| {
+        reader.change_preferences(cx, |preferences| preferences.fast_read = is_on);
+    };
+    switch_row(reader, "fast-read", (title, detail), is_on, change, cx)
+}
+
+fn follow_row(reader: &Entity<Reader>, cx: &App) -> Div {
+    let is_on = reader.read(cx).preferences().follow;
+    let text = (t!("live.option_title"), t!("live.option_detail"));
+    switch_row(reader, "follow", text, is_on, Reader::set_follow, cx)
+}
+
+fn switch_row(
+    reader: &Entity<Reader>,
+    id: &'static str,
+    (title, detail): (Cow<'static, str>, Cow<'static, str>),
+    is_on: bool,
+    change: impl Fn(&mut Reader, bool, &mut Context<'_, Reader>) + 'static,
+    cx: &App,
+) -> Div {
     let reader = reader.clone();
-    let switch = Switch::new("fast-read")
+    let switch = Switch::new(id)
         .checked(is_on)
         .accessibility_label(title.clone())
         .on_change(move |is_on, _, cx| {
-            reader.update(cx, |reader, cx| {
-                reader.change_preferences(cx, |preferences| preferences.fast_read = *is_on);
-            });
+            reader.update(cx, |reader, cx| change(reader, *is_on, cx));
         });
     option_row(title, Some(detail.into()), switch, cx)
 }

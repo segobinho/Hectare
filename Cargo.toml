@@ -53,6 +53,8 @@ hectare-viz = { path = "features/explore/layout" }
 # Já vem com o GPUI. Tira os acentos na busca.
 icu_normalizer = { version = "2.4", default-features = false, features = ["compiled_data"] }
 jiff = "1.1"
+# Já vem com o GPUI. Recebe os avisos de mudança de cada sistema.
+notify = { version = "9.0", default-features = false, features = ["macos_fsevent"] }
 proptest = { version = "1.12", default-features = false, features = ["std"] }
 rustix = { version = "1.1", default-features = false, features = ["std"] }
 rust-i18n = "4.2"

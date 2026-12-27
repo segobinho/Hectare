@@ -352,9 +352,8 @@ impl Cleaner {
         self.stage = Stage::Done(report);
         self.left.update(cx, |table, cx| table.show(rows, cx));
         if let Some(new) = cleaned.new {
-            self.session.update(cx, |session, cx| {
-                session.show_cleaned(&cleaned.old, new, cx)
-            });
+            self.session
+                .update(cx, |session, cx| session.update_tree(&cleaned.old, new, cx));
             cx.emit(CleanerEvent::Cleaned);
         }
         cx.notify();

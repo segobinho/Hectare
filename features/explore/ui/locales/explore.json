@@ -1,11 +1,29 @@
 {
   "_version": 2,
-  "column.name": { "pt-BR": "Nome", "en": "Name" },
-  "column.size": { "pt-BR": "Tamanho", "en": "Size" },
-  "column.share": { "pt-BR": "%", "en": "%" },
-  "column.items": { "pt-BR": "Itens", "en": "Items" },
-  "column.modified": { "pt-BR": "Alterado", "en": "Changed" },
-  "row.ignored": { "pt-BR": "%{name} (ignorada)", "en": "%{name} (ignored)" },
+  "column.name": {
+    "pt-BR": "Nome",
+    "en": "Name"
+  },
+  "column.size": {
+    "pt-BR": "Tamanho",
+    "en": "Size"
+  },
+  "column.share": {
+    "pt-BR": "%",
+    "en": "%"
+  },
+  "column.items": {
+    "pt-BR": "Itens",
+    "en": "Items"
+  },
+  "column.modified": {
+    "pt-BR": "Alterado",
+    "en": "Changed"
+  },
+  "row.ignored": {
+    "pt-BR": "%{name} (ignorada)",
+    "en": "%{name} (ignored)"
+  },
   "row.hidden.one": {
     "pt-BR": "mais 1 item aparece no fim da leitura",
     "en": "1 more item appears when the read ends"
@@ -14,46 +32,164 @@
     "pt-BR": "mais %{count} itens aparecem no fim da leitura",
     "en": "%{count} more items appear when the read ends"
   },
-  "empty.title": { "pt-BR": "Esta pasta está vazia", "en": "This folder is empty" },
-  "empty.detail": { "pt-BR": "Não há arquivos para mostrar.", "en": "There are no files to show." },
-  "waiting.title": { "pt-BR": "Lendo os arquivos", "en": "Reading the files" },
+  "empty.title": {
+    "pt-BR": "Esta pasta está vazia",
+    "en": "This folder is empty"
+  },
+  "empty.detail": {
+    "pt-BR": "Não há arquivos para mostrar.",
+    "en": "There are no files to show."
+  },
+  "waiting.title": {
+    "pt-BR": "Lendo os arquivos",
+    "en": "Reading the files"
+  },
   "waiting.detail": {
     "pt-BR": "Os primeiros números aparecem em instantes.",
     "en": "The first numbers will appear shortly."
   },
-  "menu.enter": { "pt-BR": "Entrar na pasta", "en": "Enter folder" },
-  "menu.search": { "pt-BR": "Buscar nesta pasta", "en": "Search this folder" },
-  "menu.copy_path": { "pt-BR": "Copiar caminho", "en": "Copy path" },
-  "menu.reveal": { "pt-BR": "Mostrar na pasta", "en": "Show in folder" },
-  "menu.cleanup_add": { "pt-BR": "Adicionar à limpeza", "en": "Add to cleanup" },
-  "menu.cleanup_remove": { "pt-BR": "Tirar da limpeza", "en": "Remove from cleanup" },
-  "path.computer": { "pt-BR": "Este PC", "en": "This PC" },
-  "path.hidden": { "pt-BR": "Pastas do meio do caminho", "en": "Folders in the middle of the path" },
-  "selection.none": { "pt-BR": "Escolha um item na tabela ou no gráfico.", "en": "Pick an item in the table or in the chart." },
-  "selection.reveal": { "pt-BR": "Abrir pasta", "en": "Open folder" },
-  "weightless.title": { "pt-BR": "Nada ocupa espaço aqui", "en": "Nothing takes up space here" },
-  "weightless.detail": { "pt-BR": "Os itens desta pasta aparecem só na tabela.", "en": "The items in this folder only appear in the table." },
-  "chart.treemap": { "pt-BR": "Treemap", "en": "Treemap" },
-  "chart.sunburst": { "pt-BR": "Sunburst", "en": "Sunburst" },
-  "chart.total": { "pt-BR": "em arquivos", "en": "in files" },
-  "chart.smaller.one": { "pt-BR": "1 item menor", "en": "1 smaller item" },
-  "chart.smaller.many": { "pt-BR": "%{count} itens menores", "en": "%{count} smaller items" },
-  "chart.tip.size": { "pt-BR": "%{size} (%{share}%)", "en": "%{size} (%{share}%)" },
-  "chart.tip.items.one": { "pt-BR": "1 item", "en": "1 item" },
-  "chart.tip.items.many": { "pt-BR": "%{count} itens", "en": "%{count} items" },
-  "chart.tip.modified": { "pt-BR": "Alterado em %{date}", "en": "Changed on %{date}" },
-  "chart.tip.inside": { "pt-BR": "Na pasta %{name}", "en": "In the folder %{name}" },
-  "color.kind": { "pt-BR": "Tipo", "en": "Type" },
-  "color.age": { "pt-BR": "Idade", "en": "Age" },
-  "color.depth": { "pt-BR": "Nível", "en": "Level" },
-  "legend.undated": { "pt-BR": "Sem data", "en": "No date" },
-  "legend.smaller": { "pt-BR": "Itens menores", "en": "Smaller items" },
-  "legend.depth.one": { "pt-BR": "Nível %{depth}", "en": "Level %{depth}" },
-  "legend.depth.last": { "pt-BR": "Nível %{depth} ou mais", "en": "Level %{depth} or deeper" },
-  "disk.files": { "pt-BR": "Arquivos", "en": "Files" },
-  "disk.unknown": { "pt-BR": "Não identificado", "en": "Unidentified" },
-  "disk.unread": { "pt-BR": "Falta ler", "en": "Left to read" },
-  "disk.free": { "pt-BR": "Livre", "en": "Free" },
-  "disk.total": { "pt-BR": "Disco de %{size}", "en": "%{size} drive" },
-  "divider": { "pt-BR": "Divisória entre a tabela e o gráfico", "en": "Divider between the table and the chart" }
+  "menu.enter": {
+    "pt-BR": "Entrar na pasta",
+    "en": "Enter folder"
+  },
+  "menu.search": {
+    "pt-BR": "Buscar nesta pasta",
+    "en": "Search this folder"
+  },
+  "menu.copy_path": {
+    "pt-BR": "Copiar caminho",
+    "en": "Copy path"
+  },
+  "menu.read_again": {
+    "pt-BR": "Ler esta pasta de novo",
+    "en": "Read this folder again"
+  },
+  "menu.reveal": {
+    "pt-BR": "Mostrar na pasta",
+    "en": "Show in folder"
+  },
+  "menu.cleanup_add": {
+    "pt-BR": "Adicionar à limpeza",
+    "en": "Add to cleanup"
+  },
+  "menu.cleanup_remove": {
+    "pt-BR": "Tirar da limpeza",
+    "en": "Remove from cleanup"
+  },
+  "path.computer": {
+    "pt-BR": "Este PC",
+    "en": "This PC"
+  },
+  "path.hidden": {
+    "pt-BR": "Pastas do meio do caminho",
+    "en": "Folders in the middle of the path"
+  },
+  "selection.none": {
+    "pt-BR": "Escolha um item na tabela ou no gráfico.",
+    "en": "Pick an item in the table or in the chart."
+  },
+  "selection.reveal": {
+    "pt-BR": "Abrir pasta",
+    "en": "Open folder"
+  },
+  "weightless.title": {
+    "pt-BR": "Nada ocupa espaço aqui",
+    "en": "Nothing takes up space here"
+  },
+  "weightless.detail": {
+    "pt-BR": "Os itens desta pasta aparecem só na tabela.",
+    "en": "The items in this folder only appear in the table."
+  },
+  "chart.treemap": {
+    "pt-BR": "Treemap",
+    "en": "Treemap"
+  },
+  "chart.sunburst": {
+    "pt-BR": "Sunburst",
+    "en": "Sunburst"
+  },
+  "chart.total": {
+    "pt-BR": "em arquivos",
+    "en": "in files"
+  },
+  "chart.smaller.one": {
+    "pt-BR": "1 item menor",
+    "en": "1 smaller item"
+  },
+  "chart.smaller.many": {
+    "pt-BR": "%{count} itens menores",
+    "en": "%{count} smaller items"
+  },
+  "chart.tip.size": {
+    "pt-BR": "%{size} (%{share}%)",
+    "en": "%{size} (%{share}%)"
+  },
+  "chart.tip.items.one": {
+    "pt-BR": "1 item",
+    "en": "1 item"
+  },
+  "chart.tip.items.many": {
+    "pt-BR": "%{count} itens",
+    "en": "%{count} items"
+  },
+  "chart.tip.modified": {
+    "pt-BR": "Alterado em %{date}",
+    "en": "Changed on %{date}"
+  },
+  "chart.tip.inside": {
+    "pt-BR": "Na pasta %{name}",
+    "en": "In the folder %{name}"
+  },
+  "color.kind": {
+    "pt-BR": "Tipo",
+    "en": "Type"
+  },
+  "color.age": {
+    "pt-BR": "Idade",
+    "en": "Age"
+  },
+  "color.depth": {
+    "pt-BR": "Nível",
+    "en": "Level"
+  },
+  "legend.undated": {
+    "pt-BR": "Sem data",
+    "en": "No date"
+  },
+  "legend.smaller": {
+    "pt-BR": "Itens menores",
+    "en": "Smaller items"
+  },
+  "legend.depth.one": {
+    "pt-BR": "Nível %{depth}",
+    "en": "Level %{depth}"
+  },
+  "legend.depth.last": {
+    "pt-BR": "Nível %{depth} ou mais",
+    "en": "Level %{depth} or deeper"
+  },
+  "disk.files": {
+    "pt-BR": "Arquivos",
+    "en": "Files"
+  },
+  "disk.unknown": {
+    "pt-BR": "Não identificado",
+    "en": "Unidentified"
+  },
+  "disk.unread": {
+    "pt-BR": "Falta ler",
+    "en": "Left to read"
+  },
+  "disk.free": {
+    "pt-BR": "Livre",
+    "en": "Free"
+  },
+  "disk.total": {
+    "pt-BR": "Disco de %{size}",
+    "en": "%{size} drive"
+  },
+  "divider": {
+    "pt-BR": "Divisória entre a tabela e o gráfico",
+    "en": "Divider between the table and the chart"
+  }
 }

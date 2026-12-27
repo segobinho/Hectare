@@ -17,11 +17,13 @@ pub enum Keys {
 
 /// Entrega o conteúdo da pasta `index` e das pastas abaixo dela, em ordem
 /// sorteada.
+///
+/// As subpastas que estão antes da posição `known` já estão na árvore.
 pub fn deliver(
     builder: &mut TreeBuilder,
     model: &Model,
-    index: usize,
-    dir: DirId,
+    (index, dir): (usize, DirId),
+    known: usize,
     random: &mut Random,
     keys: Keys,
 ) {
@@ -50,6 +52,18 @@ pub fn deliver(
             }
             let node = model.get(child).unwrap();
             let item = match &node.content {
+                // Uma pasta que não mudou também pode ser lida de novo.
+                Content::Dir(reading) if child < known || *reading != Reading::Never => {
+                    let id = ids.next().unwrap();
+                    if child >= known || random.below(3) == 0 {
+                        pending.push((child, id));
+                    }
+                    if known > 0 {
+                        Item::same_dir(id)
+                    } else {
+                        Item::dir(id)
+                    }
+                }
                 Content::Dir(_) => {
                     let id = ids.next().unwrap();
                     pending.push((child, id));
@@ -81,7 +95,8 @@ fn leaf_item(leaf: &Leaf, keys: Keys) -> Item {
 /// Constrói a árvore inteira.
 pub fn build(model: &Model, random: &mut Random, keys: Keys) -> Tree {
     let mut builder = TreeBuilder::new(b"/").unwrap();
+    builder.remember_files();
     let root = builder.root_dir();
-    deliver(&mut builder, model, 0, root, random, keys);
+    deliver(&mut builder, model, (0, root), 0, random, keys);
     builder.finish().unwrap()
 }

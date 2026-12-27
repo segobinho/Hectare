@@ -13,16 +13,20 @@ mod issue;
 mod mft;
 mod options;
 mod progress;
+mod rescan;
 mod sys;
 mod volume;
 mod walker;
+mod watch;
 mod worker;
 
 pub use engine::{Engine, FallbackReason, UsedEngine};
 pub use issue::{Issue, IssueKind, Issues, Operation};
 pub use options::Options;
 pub use progress::{Control, Progress};
+pub use rescan::{Changes, rescan};
 pub use volume::{Media, Volume, volumes};
+pub use watch::{Anchor, Notices, Watch, WatchError};
 
 use follow::Target;
 use hectare_core::{Tree, TreeError};
@@ -101,13 +105,7 @@ pub fn scan(root: &Path, options: &Options, control: &Control) -> Result<Scan, S
         source,
     };
     let shown = std::path::absolute(root).map_err(fail)?;
-    let opened = sys::path::for_system(&shown);
-    let metadata = fs::metadata(&opened).map_err(fail)?;
-    if !metadata.is_dir() {
-        return Err(ScanError::NotADir(root.to_path_buf()));
-    }
-    // Abre agora para que a falha na raiz seja um erro, e não um problema.
-    fs::read_dir(&opened).map_err(fail)?;
+    let (opened, metadata) = open_root(&shown)?;
 
     let threads = options.thread_count();
     let ignored = Ignored::new(&shown, &options.ignored);
@@ -115,6 +113,7 @@ pub fn scan(root: &Path, options: &Options, control: &Control) -> Result<Scan, S
         shown: &shown,
         ignored: &ignored,
         control,
+        updatable: options.updatable,
     };
     let mut fallback = None;
     #[cfg(windows)]
@@ -136,7 +135,13 @@ pub fn scan(root: &Path, options: &Options, control: &Control) -> Result<Scan, S
     if options.engine == Engine::Mft {
         fallback = Some(FallbackReason::Unsupported);
     }
-    let mut scan = scan_folders(target, &opened, &metadata, threads)?;
+    control.use_engine(UsedEngine::Folders);
+    let whole = Whole {
+        target,
+        opened: &opened,
+        threads,
+    };
+    let mut scan = with_reader(&opened, &metadata, whole)?;
     scan.fallback = fallback;
     Ok(scan)
 }
@@ -161,38 +166,61 @@ pub fn run_helper() -> Option<ExitCode> {
     None
 }
 
-/// Varre pasta por pasta, com o melhor leitor que o sistema tiver.
-fn scan_folders(
-    target: Target<'_>,
-    opened: &Path,
-    metadata: &Metadata,
-    threads: usize,
-) -> Result<Scan, ScanError> {
-    target.control.use_engine(UsedEngine::Folders);
+/// Confere se a raiz pode ser lida. Devolve o caminho para abri-la.
+fn open_root(shown: &Path) -> Result<(PathBuf, Metadata), ScanError> {
+    let fail = |source| ScanError::Root {
+        path: shown.to_path_buf(),
+        source,
+    };
+    let opened = sys::path::for_system(shown);
+    let metadata = fs::metadata(&opened).map_err(fail)?;
+    if !metadata.is_dir() {
+        return Err(ScanError::NotADir(shown.to_path_buf()));
+    }
+    // Abre agora para que a falha na raiz seja um erro, e não um problema.
+    fs::read_dir(&opened).map_err(fail)?;
+    Ok((opened, metadata))
+}
+
+/// Um trabalho que serve para qualquer leitor de pastas.
+trait Task {
+    type Output;
+
+    fn run(self, reader: &impl DirReader) -> Self::Output;
+}
+
+/// Faz o trabalho com o melhor leitor que o sistema tiver para `opened`.
+fn with_reader<T: Task>(opened: &Path, metadata: &Metadata, task: T) -> T::Output {
     #[cfg(windows)]
     if let Some(reader) = sys::windows::dir::NativeReader::new(opened) {
-        return scan_with(&reader, target, opened, threads);
+        return task.run(&reader);
     }
     #[cfg(target_os = "linux")]
     if let Some(reader) = sys::linux::dir::NativeReader::new(opened) {
-        return scan_with(&reader, target, opened, threads);
+        return task.run(&reader);
     }
-    scan_with(&PortableReader::new(metadata), target, opened, threads)
+    task.run(&PortableReader::new(metadata))
 }
 
-fn scan_with(
-    reader: &impl DirReader,
-    target: Target<'_>,
-    opened: &Path,
+/// Varrer tudo, pasta por pasta.
+struct Whole<'a> {
+    target: Target<'a>,
+    opened: &'a Path,
     threads: usize,
-) -> Result<Scan, ScanError> {
-    let (tree, issues) = walker::walk(reader, target, opened, threads)?;
-    Ok(Scan {
-        tree,
-        issues,
-        estimates: reader.estimates(),
-        cancelled: target.control.is_cancelled(),
-        engine: UsedEngine::Folders,
-        fallback: None,
-    })
+}
+
+impl Task for Whole<'_> {
+    type Output = Result<Scan, ScanError>;
+
+    fn run(self, reader: &impl DirReader) -> Self::Output {
+        let (tree, issues) = walker::walk(reader, self.target, self.opened, self.threads)?;
+        Ok(Scan {
+            tree,
+            issues,
+            estimates: reader.estimates(),
+            cancelled: self.target.control.is_cancelled(),
+            engine: UsedEngine::Folders,
+            fallback: None,
+        })
+    }
 }

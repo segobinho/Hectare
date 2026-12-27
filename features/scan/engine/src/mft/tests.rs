@@ -857,6 +857,7 @@ fn an_ignored_folder_appears_empty() {
         shown,
         ignored: &ignored,
         control: &control,
+        updatable: false,
     };
     let mut sink = TreeSink::new(target).unwrap();
     let table = Table::open(&image).unwrap();

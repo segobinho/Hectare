@@ -1,4 +1,4 @@
-use super::{Entry, ListBuffer, NativeReader, report, size_of_file};
+use super::{Entry, ListBuffer, NativeReader, size_of_file};
 use crate::sys::{DirReader, Found, Leaf, LeafKind, Links, portable::PortableReader};
 use std::{
     collections::BTreeMap,
@@ -175,7 +175,10 @@ fn reported(attributes: u32, reparse_tag: u32, id: u128) -> Option<Leaf> {
     };
     let mut seen = None;
     // Se o arquivo fosse aberto, a falta dele apareceria como problema.
-    _ = report(Path::new(r"C:\nao existe"), &entry, b"x", &mut |found| {
+    let reader = NativeReader {
+        identity: u128::MAX,
+    };
+    _ = reader.report(Path::new(r"C:\nao existe"), &entry, b"x", &mut |found| {
         seen = Some(match found {
             Found::Dir { .. } => None,
             Found::Leaf { leaf, .. } => Some(leaf),

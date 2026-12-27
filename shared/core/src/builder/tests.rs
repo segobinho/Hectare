@@ -159,36 +159,13 @@ fn rejects_changes_that_make_no_sense() {
 
     let mut builder = tree.edit();
     assert_eq!(builder.remove(root), Err(TreeError::RootRemoval));
-    assert_eq!(builder.reread(a), Err(TreeError::NotADir));
     assert_eq!(builder.remove(NodeId(99)), Err(TreeError::UnknownItem));
     builder.remove(a).unwrap();
     assert_eq!(builder.remove(a), Err(TreeError::UnknownItem));
-    assert_eq!(builder.reread(a), Err(TreeError::UnknownItem));
 
     let tree = builder.finish().unwrap();
     assert!(tree.get(a).is_none());
     assert_eq!(tree.memory().empty_slots, 1);
-}
-
-#[test]
-fn folder_waiting_for_the_new_content_is_partial() {
-    let mut builder = TreeBuilder::new(b"/").unwrap();
-    builder.add(&batch(DirId::ROOT, &[("a", file())])).unwrap();
-    let tree = builder.finish().unwrap();
-    assert_eq!(tree.root().completeness(), Completeness::Complete);
-
-    let mut builder = tree.edit();
-    builder.reread(NodeId::ROOT).unwrap();
-    let tree = builder.finish().unwrap();
-    assert_eq!(tree.root().completeness(), Completeness::Partial);
-    assert_eq!(tree.root().disk(), ByteSize::ZERO);
-
-    let mut builder = tree.edit();
-    let dir = builder.reread(NodeId::ROOT).unwrap();
-    builder.add(&batch(dir, &[("b", file())])).unwrap();
-    let tree = builder.finish().unwrap();
-    assert_eq!(tree.root().completeness(), Completeness::Complete);
-    assert_eq!(tree.root().disk(), ONE);
 }
 
 #[test]
@@ -260,20 +237,6 @@ fn a_folder_without_the_last_part_is_partial() {
     let tree = builder.finish().unwrap();
     assert_eq!(tree.root().completeness(), Completeness::Partial);
     assert_eq!(tree.root().disk(), ONE);
-}
-
-#[test]
-fn discarding_an_unfinished_folder_stops_waiting_for_it() {
-    let mut builder = TreeBuilder::new(b"/").unwrap();
-    builder.add(&batch(DirId::ROOT, &[])).unwrap();
-    let mut builder = builder.finish().unwrap().edit();
-    let root = builder.reread(NodeId::ROOT).unwrap();
-    builder.add(&part(root, &[("a", file())])).unwrap();
-    let root = builder.reread(NodeId::ROOT).unwrap();
-    builder.add(&batch(root, &[("b", file())])).unwrap();
-    let tree = builder.finish().unwrap();
-    assert_eq!(tree.root().file_count(), 1);
-    assert_eq!(tree.root().completeness(), Completeness::Complete);
 }
 
 #[test]

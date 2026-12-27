@@ -8,14 +8,17 @@
 mod common;
 
 use common::{Keys, build, deliver};
-use hectare_core::{ItemPath, NodeId, Tree, TreeError};
+use hectare_core::{ItemPath, NodeId, Patch, Tree, TreeError};
 use hectare_testkit::{
     compare::{check_rules, expected, totals},
     generator::{Change, Random, changes, model},
     reference::{Content, Leaf, LeafKind, Model, Node, Path, Reading},
 };
 use proptest::{collection::vec, prelude::*, sample::Index};
-use std::{collections::BTreeSet, num::NonZeroUsize};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    num::NonZeroUsize,
+};
 
 fn find(tree: &Tree, path: &Path) -> NodeId {
     let mut current = tree.root().id();
@@ -55,21 +58,84 @@ fn apply(tree: Tree, model: &mut Model, change: &Change, random: &mut Random) ->
             builder.finish().unwrap()
         }
         Change::Replace(at, new) => {
-            let is_dir = |&index: &usize| {
-                model
-                    .get(index)
-                    .is_some_and(|node| matches!(node.content, Content::Dir(_)))
-            };
-            let dirs: Vec<_> = model.live().filter(is_dir).collect();
+            let dirs: Vec<_> = model.live().filter(|&item| is_dir(model, item)).collect();
             let target = *at.get(&dirs);
             let id = find(&tree, &model.path(target));
-            let mut builder = tree.edit();
-            let dir = builder.reread(id).unwrap();
-            deliver(&mut builder, new, 0, dir, random, Keys::Shared);
-            model.replace(target, new);
-            builder.finish().unwrap()
+            let mut patch = Patch::new(&tree, &[id]).unwrap();
+            let dir = patch.dirs().next().unwrap();
+            deliver(patch.builder(), new, (0, dir), 0, random, Keys::Shared);
+            // Sem conteúdo novo, a pasta fica como estava.
+            if !matches!(new.get(0).unwrap().content, Content::Dir(Reading::Never)) {
+                model.replace(target, new);
+            }
+            patch.apply(&tree).unwrap().finish().unwrap()
         }
     }
+}
+
+fn is_dir(model: &Model, index: usize) -> bool {
+    let node = model.get(index);
+    node.is_some_and(|node| matches!(node.content, Content::Dir(_)))
+}
+
+/// Muda o conteúdo de algumas pastas, sem mexer nas subpastas que continuam
+/// nelas. Devolve a árvore atualizada.
+fn refresh(
+    tree: &Tree,
+    model: &mut Model,
+    chosen: &[Index],
+    new: &Model,
+    random: &mut Random,
+    keys: Keys,
+) -> Tree {
+    let known = model.live().last().unwrap() + 1;
+    let dirs: Vec<_> = model.live().filter(|&item| is_dir(model, item)).collect();
+    let chosen: BTreeSet<_> = chosen.iter().map(|at| *at.get(&dirs)).collect();
+    let ids: Vec<_> = chosen
+        .iter()
+        .map(|&index| find(tree, &model.path(index)))
+        .collect();
+    for &folder in &chosen {
+        if model.get(folder).is_none() {
+            continue;
+        }
+        let children: Vec<_> = model.children(folder).collect();
+        for child in children {
+            if random.below(3) == 0 {
+                model.remove(child);
+            }
+        }
+        let names: BTreeSet<_> = model
+            .children(folder)
+            .map(|child| model.get(child).unwrap().name.clone())
+            .collect();
+        let mut moved = BTreeMap::from([(0, folder)]);
+        for index in new.live().skip(1) {
+            let mut node = new.get(index).unwrap().clone();
+            let Some(&parent) = moved.get(&node.parent) else {
+                continue;
+            };
+            if parent != folder || !names.contains(&node.name) {
+                node.parent = parent;
+                moved.insert(index, model.push(node));
+            }
+        }
+        let partial = random.below(2) == 0;
+        let reading = if partial {
+            Reading::Partial
+        } else {
+            Reading::Full
+        };
+        model.set_reading(folder, reading);
+    }
+    let mut patch = Patch::new(tree, &ids).unwrap();
+    let numbers: Vec<_> = patch.dirs().collect();
+    for (&folder, dir) in chosen.iter().zip(numbers) {
+        if model.get(folder).is_some() {
+            deliver(patch.builder(), model, (folder, dir), known, random, keys);
+        }
+    }
+    patch.apply(tree).unwrap().finish().unwrap()
 }
 
 /// Dá o mesmo tipo e tamanho a todos os nomes de um arquivo, como em um disco real.
@@ -123,6 +189,27 @@ proptest! {
         prop_assert_eq!(totals(&tree), totals(&build(&model, &mut random, Keys::Shared)));
     }
 
+    /// Reler pastas dá o mesmo que construir tudo de novo, sem deixar posições
+    /// vazias.
+    #[test]
+    fn refreshed_folders_match_building_from_scratch(
+        model in model(40),
+        steps in vec((vec(any::<Index>(), 1..5), model(8)), 1..6),
+        seed: u64,
+    ) {
+        for keys in [Keys::Shared, Keys::Unsure] {
+            let (mut model, mut random) = (model.clone(), Random::new(seed));
+            let mut tree = build(&model, &mut random, keys);
+            for (chosen, new) in &steps {
+                tree = refresh(&tree, &mut model, chosen, new, &mut random, keys);
+                check_rules(&tree);
+                prop_assert_eq!(tree.memory().empty_slots, 0);
+                prop_assert_eq!(totals(&tree), expected(&model));
+            }
+            prop_assert_eq!(totals(&tree), totals(&build(&model, &mut random, keys)));
+        }
+    }
+
     #[test]
     fn the_space_freed_is_the_space_that_disappears(
         model in model(60),
@@ -132,7 +219,10 @@ proptest! {
         let model = with_equal_names(&model);
         let tree = build(&model, &mut Random::new(seed), Keys::Shared);
         let live: Vec<_> = model.live().filter(|&index| index != 0).collect();
-        prop_assume!(!live.is_empty());
+        // Sem usar `prop_assume!`, que tem um limite de casos recusados.
+        if live.is_empty() {
+            return Ok(());
+        }
         let paths: Vec<_> = chosen.iter().map(|at| model.path(*at.get(&live))).collect();
         let ids: Vec<_> = paths.iter().map(|path| find(&tree, path)).collect();
         let items: Vec<_> = ids.iter().map(|&id| tree.item_path(id).unwrap()).collect();

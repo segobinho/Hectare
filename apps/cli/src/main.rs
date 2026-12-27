@@ -96,6 +96,7 @@ fn scan_with_progress(args: &ReadArgs) -> Result<Scan, ScanError> {
         engine: args.engine.into(),
         elevate: args.elevate,
         ignored: args.ignore.clone(),
+        updatable: false,
     };
     if !io::stderr().is_terminal() {
         return scan(&args.path, &options, &control);

@@ -27,6 +27,9 @@ pub struct Options {
     /// tamanho. Precisam estar escritas como a raiz escolhida: um atalho para
     /// a mesma pasta não conta. As que estão fora da raiz não fazem diferença.
     pub ignored: Vec<PathBuf>,
+    /// A árvore vai ser atualizada por [`rescan`](crate::rescan). Isso guarda
+    /// mais 4 bytes por item no NTFS, e até 8 no Linux.
+    pub updatable: bool,
 }
 
 impl Options {

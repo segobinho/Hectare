@@ -10,7 +10,13 @@ use rustix::{
     fs::{AtFlags, CWD, FileType, Mode, OFlags, RawDir, Statx, StatxFlags, openat, statx},
     io::{Errno, retry_on_intr},
 };
-use std::{io, mem::MaybeUninit, ops::ControlFlow, os::unix::ffi::OsStrExt, path::Path};
+use std::{
+    io,
+    mem::MaybeUninit,
+    ops::ControlFlow,
+    os::unix::{ffi::OsStrExt, fs::MetadataExt},
+    path::Path,
+};
 
 #[cfg(test)]
 mod tests;
@@ -79,10 +85,13 @@ impl NativeReader {
             logical: found.stx_size,
         };
         // Em pastas, o número de nomes conta as subpastas.
-        let links = if found.stx_nlink > 1 && (sized || kind == LeafKind::Other) {
-            Links::Shared(FileKey(found.stx_ino.into()))
+        let key = FileKey(found.stx_ino.into());
+        let links = if kind == LeafKind::Link && !sized {
+            Links::Unknown
+        } else if found.stx_nlink > 1 {
+            Links::Shared(key)
         } else {
-            Links::Single
+            Links::Single(key)
         };
         let leaf = Leaf {
             kind,
@@ -127,6 +136,16 @@ impl DirReader for NativeReader {
             }
         }
         Ok(())
+    }
+
+    const LISTS_EXACT_SIZES: bool = true;
+
+    fn exact_size(&self, path: &Path) -> io::Result<Size> {
+        let metadata = std::fs::symlink_metadata(path)?;
+        Ok(Size {
+            disk: metadata.blocks().saturating_mul(512),
+            logical: metadata.len(),
+        })
     }
 
     fn estimates(&self) -> Estimates {

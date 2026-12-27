@@ -31,6 +31,7 @@ pub(crate) fn fuzz(data: &[u8]) {
         shown: Path::new("/disco"),
         ignored: &Ignored::none(),
         control: &control,
+        updatable: false,
     };
     if let Ok((tree, _)) = client::receive(&mut incoming, target) {
         assert!(tree.memory().slots <= data.len() + 1);

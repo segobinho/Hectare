@@ -9,6 +9,7 @@ use hectare_core::{Completeness, EntryKind};
 use hectare_scan::{Control, Estimates, IssueKind, Operation, Options, Scan, ScanError, scan};
 use hectare_testkit::{
     compare::{check_rules, expected, totals},
+    denied::Denied,
     reference::Totals,
     simple_scan::simple_scan,
 };
@@ -200,10 +201,6 @@ fn a_denied_folder_is_partial_and_the_rest_is_read() {
     fs::write(root.path().join("fora"), "123").unwrap();
     let scan = {
         let _denied = Denied::new(&denied);
-        assert!(
-            fs::read_dir(&denied).is_err(),
-            "o teste não conseguiu negar o acesso"
-        );
         check(root.path())
     };
     assert_eq!(scan.tree.root().logical().bytes(), 3);
@@ -217,40 +214,6 @@ fn a_denied_folder_is_partial_and_the_rest_is_read() {
         (Operation::ListDir, IssueKind::Denied)
     );
     assert!(issue.code.is_some());
-}
-
-/// Nega a leitura de uma pasta enquanto existir.
-struct Denied<'a>(&'a Path);
-
-impl<'a> Denied<'a> {
-    fn new(path: &'a Path) -> Self {
-        Self::set(path, true);
-        Self(path)
-    }
-
-    #[cfg(unix)]
-    fn set(path: &Path, denied: bool) {
-        use std::os::unix::fs::PermissionsExt;
-        let mode = if denied { 0o000 } else { 0o755 };
-        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
-    }
-
-    #[cfg(windows)]
-    fn set(path: &Path, denied: bool) {
-        // S-1-1-0 é o grupo "Todos" em qualquer idioma.
-        let change: &[&str] = if denied {
-            &["/deny", "*S-1-1-0:(RD)"]
-        } else {
-            &["/remove:d", "*S-1-1-0"]
-        };
-        run(std::process::Command::new("icacls").arg(path).args(change));
-    }
-}
-
-impl Drop for Denied<'_> {
-    fn drop(&mut self) {
-        Self::set(self.0, false);
-    }
 }
 
 #[cfg(windows)]

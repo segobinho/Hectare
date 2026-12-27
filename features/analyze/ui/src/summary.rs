@@ -88,6 +88,18 @@ impl SummaryPage {
         self.working = None;
     }
 
+    /// Solta uma árvore que já foi trocada por outra. Os números ficam até os
+    /// novos chegarem.
+    pub(crate) fn release(&mut self, current: &Arc<Tree>) {
+        if self
+            .tree
+            .take_if(|old| !Arc::ptr_eq(old, current))
+            .is_some()
+        {
+            self.working = None;
+        }
+    }
+
     fn kinds(&self, summary: &Summary, cx: &mut Context<'_, Self>) -> Div {
         let design = cx.design();
         let mut kinds: Vec<_> = FileKind::ALL

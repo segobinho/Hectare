@@ -1,4 +1,4 @@
-use super::Shared;
+use super::{Depth, Job, Shared};
 use crate::{Control, follow::Target};
 use hectare_core::{TreeBuilder, TreeError};
 use std::path::Path;
@@ -11,8 +11,8 @@ fn a_limit_found_by_a_thread_becomes_the_result() {
     let (shared, queues) = Shared::new(
         Target::plain(root, &control),
         builder.dir_ids(),
-        root,
-        builder.root_dir(),
+        None,
+        vec![Job::start(root, builder.root_dir(), None, Depth::All)],
         1,
     );
     shared.stop_at(TreeError::TooManyItems);

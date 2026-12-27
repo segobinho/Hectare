@@ -295,5 +295,49 @@
   "issues.reading_detail": {
     "pt-BR": "A lista aparece quando a leitura terminar.",
     "en": "The list appears when the read ends."
+  },
+  "live.on": {
+    "pt-BR": "Ao vivo",
+    "en": "Live"
+  },
+  "live.paused": {
+    "pt-BR": "Pausado",
+    "en": "Paused"
+  },
+  "live.visible_only": {
+    "pt-BR": "Acompanha só as pastas que estão na tela.",
+    "en": "Follows only the folders on screen."
+  },
+  "live.option_title": {
+    "pt-BR": "Atualizar sozinho",
+    "en": "Update automatically"
+  },
+  "live.option_detail": {
+    "pt-BR": "Relê as pastas que mudarem enquanto o Hectare está aberto",
+    "en": "Rereads folders that change while Hectare is open"
+  },
+  "live.changed": {
+    "pt-BR": "O disco mudou desde a leitura.",
+    "en": "The drive changed since the read."
+  },
+  "live.changed_detail": {
+    "pt-BR": "Foram mudanças demais para acompanhar.",
+    "en": "There were too many changes to follow."
+  },
+  "live.disk_gone": {
+    "pt-BR": "O disco foi desconectado.",
+    "en": "The drive was disconnected."
+  },
+  "live.disk_gone_detail": {
+    "pt-BR": "A limpeza está desligada até ele voltar.",
+    "en": "Cleanup is off until it comes back."
+  },
+  "live.folder_gone": {
+    "pt-BR": "Esta pasta não foi encontrada.",
+    "en": "This folder was not found."
+  },
+  "live.folder_gone_detail": {
+    "pt-BR": "A limpeza está desligada até ela voltar.",
+    "en": "Cleanup is off until it comes back."
   }
 }

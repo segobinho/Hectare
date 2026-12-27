@@ -12,7 +12,7 @@ use hectare_core::Timestamp;
 use std::io::{self, Read, Write};
 
 /// Muda quando qualquer mensagem muda.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 /// Maior conteúdo de uma mensagem. Foi o tamanho mais rápido na medição.
 const MAX: usize = 256 << 10;
 /// Tamanho do conteúdo e tipo.
@@ -283,9 +283,7 @@ impl<W: Write> Sink for Outgoing<W> {
         // Cabe: a data tem 32 bits, e zero quer dizer que não há.
         let modified = leaf.modified.map_or(0, |time| time.unix() as u32);
         self.message.extend(modified.to_le_bytes());
-        if leaf.marks.has(Marks::SHARED) {
-            self.message.extend(leaf.record.to_le_bytes());
-        }
+        self.message.extend(leaf.record.to_le_bytes());
         Ok(())
     }
 
@@ -331,11 +329,7 @@ fn read_item(kind: u8, items: &mut Fields<'_>, sink: &mut impl Sink) -> Result<(
         disk: items.u64().map_err(bad)?,
         logical: items.u64().map_err(bad)?,
         modified: Timestamp::from_unix(items.u32().map_err(bad)?.into()),
-        record: if marks.has(Marks::SHARED) {
-            items.u32().map_err(bad)?
-        } else {
-            0
-        },
+        record: items.u32().map_err(bad)?,
     };
     sink.leaf(name, &leaf)
 }

@@ -1,6 +1,6 @@
 //! Andamento da leitura, entre as abas e a tabela.
 
-use crate::Reader;
+use crate::{Reader, reader::ShownProgress};
 use gpui_kit::{
     App, Div, Entity, FontWeight, ParentElement as _, SharedString, Styled as _,
     component::{h_flex, v_flex},
@@ -13,15 +13,17 @@ use hectare_design::{
     components::{meter, path_text},
 };
 use hectare_scan::{Progress, UsedEngine};
-use hectare_session::Session;
 use rust_i18n::t;
 
 /// Mostra o andamento, se houver uma leitura.
-pub fn progress_band(reader: &Entity<Reader>, session: &Entity<Session>, cx: &App) -> Option<Div> {
-    let (progress, expected) = reader.read(cx).progress()?;
+pub fn progress_band(reader: &Entity<Reader>, cx: &App) -> Option<Div> {
+    let ShownProgress {
+        name,
+        progress,
+        expected,
+    } = reader.read(cx).shown_progress(cx)?;
     let design = cx.design();
     let colors = design.colors;
-    let name = session.read(cx).place().map(|place| place.name.clone());
     let current = progress.current.as_ref();
     let current = current.map(|path| SharedString::from(path.to_string_lossy().into_owned()));
     let summary = h_flex()
@@ -30,7 +32,7 @@ pub fn progress_band(reader: &Entity<Reader>, session: &Entity<Session>, cx: &Ap
             div()
                 .flex_shrink_0()
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(t!("progress.title", name = name.unwrap_or_default()).into_owned()),
+                .child(t!("progress.title", name = name).into_owned()),
         )
         .child(
             div()

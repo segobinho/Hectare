@@ -8,6 +8,8 @@ mod pipeline;
 mod reader;
 mod sink;
 
+#[cfg(windows)]
+pub(crate) use assemble::ORPHANS;
 pub(crate) use pipeline::Marks;
 pub(crate) use reader::{Source, Table};
 pub(crate) use sink::{FIRST_DIR, Leaf, Sink, TreeSink};

@@ -18,7 +18,7 @@ pub(crate) fn ntfs_dir(path: &Path) -> io::Result<Option<u64>> {
         return Ok(None);
     }
     // No NTFS, o número tem 64 bits, e o resto é zero.
-    Ok(Some(calls::file_id(&dir)? as u64))
+    Ok(Some(calls::file_id(&dir)?.1 as u64))
 }
 
 /// Um volume aberto só para leitura.

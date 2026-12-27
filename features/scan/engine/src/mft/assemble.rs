@@ -16,7 +16,7 @@ const FIRST_COMMON: u64 = 24;
 const EXTEND: u64 = 11;
 /// Grupo dos itens cuja pasta não existe mais. O Windows não aceita `<` em
 /// nomes, então nenhum item de verdade se chama assim.
-pub(super) const ORPHANS: &str = "<órfãos>";
+pub(crate) const ORPHANS: &str = "<órfãos>";
 
 /// Depois de um cancelamento, quanto tempo há para montar o que foi lido.
 const GRACE: Duration = Duration::from_millis(50);

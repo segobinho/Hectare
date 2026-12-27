@@ -70,9 +70,22 @@ impl NamePages {
     /// Copia o nome que `batch` guarda em `position` e devolve a posição nova.
     /// Antes, [`Self::check_room`] precisa aceitar o lote.
     pub(crate) fn copy(&mut self, batch: &NameArena, position: u32) -> u32 {
-        let start = position as usize;
-        let (skip, length) = read_length(&batch.bytes[start..]);
-        let entry = &batch.bytes[start..start + skip + length];
+        self.insert(entry_at(&batch.bytes, position as usize))
+    }
+
+    /// Copia um nome de outra coleção. Quem chama confere antes, com
+    /// [`Self::fits`], se tudo cabe.
+    pub(crate) fn copy_from(&mut self, other: &Self, position: u32) -> u32 {
+        let page = &other.pages[(position >> SHIFT) as usize];
+        self.insert(entry_at(page, position as usize % PAGE))
+    }
+
+    /// Indica se todas as posições cabem em 32 bits.
+    pub(crate) fn fits(&self) -> bool {
+        u32::try_from(self.end()).is_ok()
+    }
+
+    fn insert(&mut self, entry: &[u8]) -> u32 {
         let full = |page: &Vec<u8>| page.len() + entry.len() > PAGE;
         if self.pages.last().is_none_or(full) {
             let room = if self.pages.is_empty() { 0 } else { PAGE };
@@ -109,6 +122,12 @@ impl NamePages {
             .last()
             .map_or(0, |last| (self.pages.len() - 1) * PAGE + last.len())
     }
+}
+
+/// Um nome com o comprimento na frente.
+fn entry_at(bytes: &[u8], start: usize) -> &[u8] {
+    let (skip, length) = read_length(&bytes[start..]);
+    &bytes[start..start + skip + length]
 }
 
 /// Bytes gastos com o comprimento, e o comprimento.

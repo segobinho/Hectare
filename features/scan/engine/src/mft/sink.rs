@@ -78,7 +78,10 @@ enum Open {
 
 impl<'a> TreeSink<'a> {
     pub(crate) fn new(target: Target<'a>) -> Result<Self, MftError> {
-        let tree = TreeBuilder::new(target.shown.as_os_str().as_encoded_bytes())?;
+        let mut tree = TreeBuilder::new(target.shown.as_os_str().as_encoded_bytes())?;
+        if target.updatable {
+            tree.remember_files();
+        }
         Ok(Self {
             target,
             publisher: Publisher::new(target.control),
@@ -196,9 +199,10 @@ fn item(leaf: &Leaf) -> Item {
             online_only: leaf.marks.has(Marks::ONLINE),
             compressed: leaf.marks.has(Marks::COMPRESSED),
         });
+    let key = FileKey(leaf.record.into());
     if leaf.marks.has(Marks::SHARED) {
-        item.with_key(FileKey(leaf.record.into()))
+        item.with_key(key)
     } else {
-        item
+        item.with_single_key(key)
     }
 }

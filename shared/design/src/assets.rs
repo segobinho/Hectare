@@ -29,6 +29,7 @@ icon_assets!(
         ArrowLeft,
         CircleCheck,
         CircleX,
+        ClockAlert,
         Cloud,
         Copy,
         CornerDownRight,

@@ -312,12 +312,13 @@ fn short_len(bytes: &[u8]) -> u32 {
 }
 
 /// Número de uma pasta ou de um arquivo aberto no volume dele. No NTFS, é o
-/// registro e a contagem de reaproveitamentos.
-pub(super) fn file_id(file: &File) -> io::Result<u128> {
+/// registro e a contagem de reaproveitamentos. Vem com o número do volume.
+pub(super) fn file_id(file: &File) -> io::Result<(u64, u128)> {
     let mut found = FILE_ID_INFO::default();
     // SAFETY: é a estrutura que esta classe preenche.
     unsafe { info(file, FileIdInfo, &mut found) }?;
-    Ok(u128::from_le_bytes(found.FileId.Identifier))
+    let id = u128::from_le_bytes(found.FileId.Identifier);
+    Ok((found.VolumeSerialNumber, id))
 }
 
 /// # Safety

@@ -24,3 +24,4 @@ Para mudar uma decisão aceita, crie um arquivo novo que explique o motivo e mar
 | [0016](0016-visual-antes-do-codigo.md) | Visual aprovado em protótipos antes do código de tela |
 | [0017](0017-temas-sem-valores-soltos.md) | Toda aparência vem do tema |
 | [0018](0018-lixeira-propria.md) | Lixeira própria e segundo lugar com `unsafe` |
+| [0019](0019-arvore-regravada.md) | A árvore é regravada a cada atualização |

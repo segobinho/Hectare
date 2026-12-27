@@ -38,13 +38,13 @@ A leitura comum termina com um aviso que pode ser fechado.
 
 ![Disco mudou](telas/desatualizado.png)
 
-Aparece quando os arquivos mudam depois da leitura.
+Aparece quando muda mais do que dá para acompanhar. O resto do tempo, a tela se atualiza sozinha, e a barra do topo mostra “Ao vivo”.
 
 ## Disco desconectado
 
 ![Disco desconectado](telas/desconectado.png)
 
-O que foi lido continua na tela. Adicionar à limpeza e apagar ficam desligados.
+O que foi lido continua na tela. Adicionar à limpeza e apagar ficam desligados até ele voltar. Se for uma pasta que saiu do lugar, o aviso diz isso.
 
 ## Erros
 
@@ -55,5 +55,6 @@ Cada pasta não lida mostra o motivo e o que fazer. O espaço não identificado 
 ## Regras
 
 - O número da aba “Erros” é a quantidade de pastas não lidas.
+- “Ao vivo”, ou “Pausado” quando há um dos dois avisos acima, fica antes de “Ler de novo”. Sem acompanhamento, não há sinal.
 - Avisos ficam acima da tabela e não cobrem o conteúdo.
 - Pastas ignoradas ficam fora da leitura e são escolhidas em Configurações. A mudança vale na leitura seguinte.

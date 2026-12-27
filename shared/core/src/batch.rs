@@ -23,7 +23,7 @@ pub struct Item {
 pub(crate) enum Content {
     Dir {
         id: DirId,
-        ignored: bool,
+        reading: DirReading,
     },
     Leaf {
         kind: EntryKind,
@@ -35,6 +35,17 @@ pub(crate) enum Content {
     },
 }
 
+/// De onde vem o conteúdo de uma pasta.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DirReading {
+    /// De um lote.
+    Batch,
+    /// Fica de fora a pedido.
+    Ignored,
+    /// Da árvore que está sendo atualizada.
+    Same,
+}
+
 /// O que se sabe sobre os outros nomes de um arquivo.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Key {
@@ -42,6 +53,8 @@ pub(crate) enum Key {
     Shared(FileKey),
     /// O sistema não disse se há outros nomes.
     Unsure(FileKey),
+    /// Não há outros nomes por enquanto.
+    Single(FileKey),
 }
 
 impl Item {
@@ -50,9 +63,7 @@ impl Item {
     /// Os tamanhos dela são a soma do conteúdo.
     #[must_use]
     pub const fn dir(id: DirId) -> Self {
-        Self {
-            content: Content::Dir { id, ignored: false },
-        }
+        Self::any_dir(id, DirReading::Batch)
     }
 
     /// Uma pasta que fica de fora da leitura a pedido.
@@ -61,8 +72,22 @@ impl Item {
     /// incompletas. Nenhum lote pode ser entregue para ela.
     #[must_use]
     pub const fn ignored_dir(id: DirId) -> Self {
+        Self::any_dir(id, DirReading::Ignored)
+    }
+
+    /// Uma pasta que a árvore pode já ter, em um [`Patch`](crate::Patch).
+    ///
+    /// O que está dentro dela continua como está, a menos que um lote traga o
+    /// conteúdo atual. Se a árvore não a tinha e nenhum lote vier, ela fica
+    /// como não lida.
+    #[must_use]
+    pub const fn same_dir(id: DirId) -> Self {
+        Self::any_dir(id, DirReading::Same)
+    }
+
+    const fn any_dir(id: DirId, reading: DirReading) -> Self {
         Self {
-            content: Content::Dir { id, ignored: true },
+            content: Content::Dir { id, reading },
         }
     }
 
@@ -129,6 +154,21 @@ impl Item {
     pub const fn with_unsure_key(mut self, file: FileKey) -> Self {
         if let Content::Leaf { key, .. } = &mut self.content {
             *key = Some(Key::Unsure(file));
+        }
+        self
+    }
+
+    /// Informa a identidade de um arquivo que, por enquanto, tem um nome só.
+    ///
+    /// Só faz diferença depois de [`TreeBuilder::remember_files`], para o caso
+    /// de outro nome surgir. A identidade zero é ignorada. Em pastas não tem
+    /// efeito.
+    ///
+    /// [`TreeBuilder::remember_files`]: crate::TreeBuilder::remember_files
+    #[must_use]
+    pub const fn with_single_key(mut self, file: FileKey) -> Self {
+        if let Content::Leaf { key, .. } = &mut self.content {
+            *key = Some(Key::Single(file));
         }
         self
     }

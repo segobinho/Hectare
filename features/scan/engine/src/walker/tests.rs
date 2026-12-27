@@ -5,7 +5,7 @@ use crate::{
     Control, Estimates, Issues, ScanError,
     follow::Target,
     sys::{DirReader, Found, Leaf, LeafKind, Links, Size, Visit},
-    worker::{Message, PART_BYTES, Shared, run},
+    worker::{Depth, Job, Message, PART_BYTES, Shared, run},
 };
 use hectare_core::{
     Attributes, ByteSize, Completeness, DirId, FileKey, ItemPath, Tree, TreeBuilder,
@@ -35,6 +35,12 @@ where
         self.0(dir.components().count() - 1, visit)
     }
 
+    const LISTS_EXACT_SIZES: bool = true;
+
+    fn exact_size(&self, _: &Path) -> io::Result<Size> {
+        unreachable!("a lista já é exata")
+    }
+
     fn estimates(&self) -> Estimates {
         Estimates::default()
     }
@@ -49,7 +55,7 @@ fn sized(name: &[u8], disk: u64, logical: u64) -> Found<'_> {
         kind: LeafKind::File,
         size: Size { disk, logical },
         modified: None,
-        links: Links::Single,
+        links: Links::Unknown,
         attributes: Attributes::default(),
     };
     Found::Leaf { name, leaf }
@@ -96,8 +102,13 @@ fn one_million_files_arrive_in_small_parts() {
     let (shared, queues) = Shared::new(
         Target::plain(root, &control),
         TreeBuilder::new(b"/").unwrap().dir_ids(),
-        root,
-        TreeBuilder::new(b"/").unwrap().root_dir(),
+        None,
+        vec![Job::start(
+            root,
+            TreeBuilder::new(b"/").unwrap().root_dir(),
+            None,
+            Depth::All,
+        )],
         1,
     );
     let (sender, receiver) = mpsc::sync_channel(1);
@@ -259,8 +270,8 @@ fn a_closed_channel_ends_the_thread() {
     let (shared, queues) = Shared::new(
         Target::plain(Path::new("/"), &control),
         builder.dir_ids(),
-        Path::new("/"),
-        root,
+        None,
+        vec![Job::start(Path::new("/"), root, None, Depth::All)],
         1,
     );
     let (sender, receiver) = mpsc::sync_channel(1);
@@ -329,7 +340,9 @@ impl DirReader for Stale<'_> {
         Ok(())
     }
 
-    fn exact_size(&self, path: &Path) -> Option<io::Result<Size>> {
+    const LISTS_EXACT_SIZES: bool = false;
+
+    fn exact_size(&self, path: &Path) -> io::Result<Size> {
         assert!(path.to_string_lossy().contains("arquivo"), "{path:?}");
         let opened = self.opened.fetch_add(1, Relaxed) + 1;
         if let Some((limit, control)) = self.cancel
@@ -337,11 +350,11 @@ impl DirReader for Stale<'_> {
         {
             control.cancel();
         }
-        Some(if self.fails {
+        if self.fails {
             Err(io::ErrorKind::PermissionDenied.into())
         } else {
             Ok(EXACT)
-        })
+        }
     }
 
     fn estimates(&self) -> Estimates {

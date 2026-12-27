@@ -137,10 +137,22 @@ impl Analyzer {
             self.summary.update(cx, SummaryPage::clear);
             return;
         };
+        let tree = tree.clone();
+        // Enquanto o disco é acompanhado, a árvore é trocada muitas vezes. Quem
+        // não está à vista não pode segurar as antigas.
+        let is_shown = |tabs: &[AnalyzeTab]| self.is_shown && tabs.contains(&self.tab);
+        if !is_shown(&[AnalyzeTab::Search]) {
+            self.search.update(cx, |page, cx| page.release(&tree, cx));
+        }
+        if !is_shown(&[AnalyzeTab::Largest]) {
+            self.largest.update(cx, |page, cx| page.release(&tree, cx));
+        }
+        if !is_shown(&[AnalyzeTab::Kinds, AnalyzeTab::Ages]) {
+            self.summary.update(cx, |page, _| page.release(&tree));
+        }
         if !self.is_shown {
             return;
         }
-        let tree = tree.clone();
         match self.tab {
             AnalyzeTab::Search => self.search.update(cx, |page, cx| page.refresh(tree, cx)),
             AnalyzeTab::Largest => self.largest.update(cx, |page, cx| page.refresh(tree, cx)),

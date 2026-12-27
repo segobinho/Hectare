@@ -5,7 +5,7 @@ use crate::{
     follow::{INTERVAL, Publisher, Target},
     options::MAX_THREADS,
     sys::{DirReader, Size, os_string},
-    worker::{self, Message, PART_BYTES, Shared},
+    worker::{self, Depth, Job, Message, PART_BYTES, Shared},
 };
 use hectare_core::{ByteSize, Tree, TreeBuilder, TreeError};
 use std::{
@@ -28,20 +28,36 @@ const QUEUE: usize = 32;
 const _: () = assert!((QUEUE + 2 * MAX_THREADS) * 2 * PART_BYTES <= 32 << 20);
 
 /// Varre `opened` e devolve a árvore, com `target.shown` como caminho da raiz.
-pub(crate) fn walk(
-    reader: &impl DirReader,
+pub(crate) fn walk<R: DirReader>(
+    reader: &R,
     target: Target<'_>,
     opened: &Path,
     threads: usize,
 ) -> Result<(Tree, Issues), ScanError> {
     let mut builder = TreeBuilder::new(target.shown.as_os_str().as_encoded_bytes())?;
-    let (shared, queues) = Shared::new(
-        target,
-        builder.dir_ids(),
-        opened,
-        builder.root_dir(),
-        threads,
-    );
+    if target.updatable {
+        builder.remember_files();
+    }
+    let root = builder.root_dir();
+    let start = Job::start(opened, root, target.ignored.start(), Depth::All);
+    let issues = read(reader, &mut builder, target, None, vec![start], threads)?;
+    if !R::LISTS_EXACT_SIZES {
+        correct_shared_files(reader, &mut builder, threads, target.control);
+    }
+    Ok((builder.finish()?, issues))
+}
+
+/// Lê as pastas de `jobs` e o que estiver dentro delas. Tudo vai para
+/// `builder`. Em uma atualização, `current` é a árvore atual.
+pub(crate) fn read(
+    reader: &impl DirReader,
+    builder: &mut TreeBuilder,
+    target: Target<'_>,
+    current: Option<&Tree>,
+    jobs: Vec<Job>,
+    threads: usize,
+) -> Result<Issues, ScanError> {
+    let (shared, queues) = Shared::new(target, builder.dir_ids(), current, jobs, threads);
     let (sender, receiver) = mpsc::sync_channel(QUEUE);
 
     // Esta thread é a dona da árvore. As outras só leem pastas.
@@ -60,23 +76,21 @@ pub(crate) fn walk(
         // Sem isto, o canal nunca se fecharia.
         drop(sender);
         let mut publisher = Publisher::new(target.control);
-        receive(&mut builder, &mut publisher, receiver).map_err(|error| {
+        receive(builder, &mut publisher, receiver).map_err(|error| {
             shared.abort();
             ScanError::Tree(error)
         })
     });
     received?;
-    let issues = shared.into_result()?;
-    correct_shared_files(reader, &mut builder, threads, target.control);
-    Ok((builder.finish()?, issues))
+    Ok(shared.into_result()?)
 }
 
 /// Um arquivo com o tamanho atual, ou `None` se ele não pôde ser aberto.
 type Corrected = (usize, Option<Size>);
 
-/// Pergunta o tamanho de cada arquivo com vários nomes, se a lista das pastas
-/// não for confiável. Quem não puder ser aberto fica com o valor da lista.
-fn correct_shared_files(
+/// Pergunta o tamanho de cada arquivo com vários nomes que ainda não foi
+/// conferido. Quem não puder ser aberto fica com o valor da lista.
+pub(crate) fn correct_shared_files(
     reader: &impl DirReader,
     builder: &mut TreeBuilder,
     threads: usize,
@@ -94,10 +108,7 @@ fn correct_shared_files(
             // `for_system` chega ao mesmo.
             let path = os_string(&shared.path_of(file, MAIN_SEPARATOR as u8));
             let path = crate::sys::path::for_system(Path::new(&path));
-            let Some(size) = reader.exact_size(&path) else {
-                break;
-            };
-            corrected.push((index, size.ok()));
+            corrected.push((index, reader.exact_size(&path).ok()));
         }
         corrected
     };

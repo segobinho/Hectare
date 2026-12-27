@@ -16,7 +16,7 @@ fn folder() -> TempDir {
     folder
 }
 
-fn reader(cx: &mut TestAppContext) -> (Entity<Session>, Entity<Reader>) {
+pub(super) fn reader(cx: &mut TestAppContext) -> (Entity<Session>, Entity<Reader>) {
     cx.update(|cx| {
         gpui_kit::init(cx);
         let look = Look {
@@ -101,7 +101,7 @@ fn a_slow_disk_does_not_hold_the_screen_after_cancelling(cx: &mut TestAppContext
         reader.stop_waiting(reading, cx);
         assert!(!reader.is_reading());
         assert!(reader.was_cancelled());
-        assert!(reader.progress().is_none());
+        assert!(reader.shown_progress(cx).is_none());
         assert!(reader.outcome().is_none());
     });
     assert_eq!(items(&session, cx), None);

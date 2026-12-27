@@ -13,6 +13,7 @@ use hectare_design::{
     components::{BarButton, bar_button, bar_icon_button},
 };
 use hectare_explore_ui::breadcrumb;
+use hectare_scan_ui::following_badge;
 use rust_i18n::t;
 
 impl Main {
@@ -71,6 +72,11 @@ impl Main {
                             .children(place),
                     )
                     .children(self.search_field(cx))
+                    .children(
+                        self.is_place_page()
+                            .then(|| following_badge(&self.reader, cx))
+                            .flatten(),
+                    )
                     .children(self.bar_action(cx))
                     .child(self.settings_button(cx)),
             )

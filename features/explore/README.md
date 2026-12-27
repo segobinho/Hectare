@@ -105,6 +105,7 @@ As imagens usam dados inventados. As telas aprovadas estão em `docs/telas.md`.
 - **Um cálculo por vez.** Se algo muda no meio, outro começa em seguida. Cancelar deixaria a tela sem gráfico enquanto a janela é redimensionada.
 - **Trocar de cor reaproveita as posições.** Só as cores são calculadas de novo.
 - **A passagem dura 200 ms e só existe na troca de pasta.** As formas que estão nos dois gráficos mudam de lugar, e as outras somem ou surgem. Sem animações, a troca é direta.
+- **O gráfico só muda de lugar quando a diferença dá para ver.** Enquanto o disco é acompanhado, uma mudança pequena só troca os números. O desenho é refeito quando o lado de alguma forma estaria errado em mais de 2 pixels, ou quando algo visível entra ou sai. O erro é medido desde o último desenho, e por isso não se acumula.
 - **Durante a leitura, no máximo quatro gráficos por segundo e 2 mil formas.** Uma pasta fechada fica sem cor de tipo até o fim, porque o tipo que mais pesa nela ainda não se sabe.
 - **A faixa do disco só aparece na raiz.** Em outra pasta, os números não seriam os dela. "Não identificado" é o espaço usado menos os arquivos lidos, e nunca fica negativo.
 - **No sunburst, só as pastas têm nome.** Nos anéis de fora há arquivos demais.

@@ -112,7 +112,8 @@ impl Tree {
         }
     }
 
-    /// Reabre a árvore para remover itens ou reler pastas.
+    /// Reabre a árvore para remover itens. Para reler pastas, use
+    /// [`Patch`](crate::Patch).
     ///
     /// Os itens que continuam na árvore mantêm o mesmo [`NodeId`].
     #[must_use]

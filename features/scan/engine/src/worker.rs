@@ -7,8 +7,9 @@ use crate::{
     sys::{self, DirReader, Found, LeafKind, Links},
 };
 use crossbeam_deque::{Injector, Steal, Stealer, Worker as Queue};
-use hectare_core::{Batch, ByteSize, DirId, DirIds, Item, TreeError};
+use hectare_core::{Batch, ByteSize, DirId, DirIds, EntryKind, Item, NodeId, Tree, TreeError};
 use std::{
+    collections::HashSet,
     ffi::OsString,
     io,
     ops::ControlFlow,
@@ -48,9 +49,31 @@ pub(crate) struct Job {
     name: OsString,
     dir: DirId,
     spot: Option<Spot>,
+    depth: Depth,
+}
+
+/// Até onde ler a partir de uma pasta.
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum Depth {
+    /// Tudo que está dentro dela.
+    All,
+    /// Só a lista dela e as subpastas que a árvore atual não tem. Traz a
+    /// posição dela nessa árvore.
+    Listing(NodeId),
 }
 
 impl Job {
+    /// Uma pasta por onde a leitura começa.
+    pub(crate) fn start(path: &Path, dir: DirId, spot: Option<Spot>, depth: Depth) -> Self {
+        Self {
+            parent: path.into(),
+            name: OsString::new(),
+            dir,
+            spot,
+            depth,
+        }
+    }
+
     fn path(&self) -> Arc<Path> {
         if self.name.is_empty() {
             return Arc::clone(&self.parent);
@@ -65,6 +88,8 @@ pub(crate) struct Shared<'a> {
     control: &'a Control,
     ignored: &'a Ignored,
     ids: DirIds,
+    /// A árvore que está sendo atualizada, se não for uma leitura completa.
+    current: Option<&'a Tree>,
     start: Injector<Job>,
     stealers: Vec<Stealer<Job>>,
     /// Pastas encontradas que ainda não terminaram de ser lidas.
@@ -78,30 +103,30 @@ pub(crate) struct Shared<'a> {
 }
 
 impl<'a> Shared<'a> {
-    /// Prepara `threads` filas, com a raiz à espera de quem chegar primeiro.
+    /// Prepara `threads` filas, com as primeiras pastas à espera de quem chegar
+    /// antes.
     pub(crate) fn new(
         target: Target<'a>,
         ids: DirIds,
-        root: &Path,
-        root_dir: DirId,
+        current: Option<&'a Tree>,
+        jobs: Vec<Job>,
         threads: usize,
     ) -> (Self, Vec<Queue<Job>>) {
         // A última pasta encontrada é a próxima lida. Isso mantém a fila curta.
         let queues: Vec<_> = (0..threads).map(|_| Queue::new_lifo()).collect();
         let start = Injector::new();
-        start.push(Job {
-            parent: root.into(),
-            name: OsString::new(),
-            dir: root_dir,
-            spot: target.ignored.start(),
-        });
+        let unfinished = AtomicUsize::new(jobs.len());
+        for job in jobs {
+            start.push(job);
+        }
         let shared = Self {
             control: target.control,
             ignored: target.ignored,
             ids,
+            current,
             start,
             stealers: queues.iter().map(Queue::stealer).collect(),
-            unfinished: AtomicUsize::new(1),
+            unfinished,
             aborted: AtomicBool::new(false),
             limit: OnceLock::new(),
             issues: Mutex::default(),
@@ -213,10 +238,11 @@ pub(crate) fn run<R: DirReader>(
         let path = job.path();
         shared.control.enter(&path);
         let mut listing = Listing::new(shared, queue, sender, &path, &job);
-        if let Err(error) = reader.read(&path, &mut buffer, &mut |found| listing.receive(found))
-            && shared.report(&path, None, Operation::ListDir, &error)
-        {
-            listing.batch.mark_incomplete();
+        if let Err(error) = reader.read(&path, &mut buffer, &mut |found| listing.receive(found)) {
+            listing.failed = true;
+            if shared.report(&path, None, Operation::ListDir, &error) {
+                listing.batch.mark_incomplete();
+            }
         }
         // Se o canal fechou, a dona da árvore já mandou parar.
         _ = listing.finish();
@@ -239,6 +265,10 @@ struct Listing<'a> {
     parts: Option<SyncSender<Batch>>,
     dir: DirId,
     spot: Option<Spot>,
+    /// Subpastas que a árvore atual já tem. Sem valor, todas são lidas.
+    known: Option<HashSet<&'a [u8]>>,
+    /// A lista da pasta não veio, ou não veio até o fim.
+    failed: bool,
     items: u64,
     disk: u64,
 }
@@ -251,6 +281,14 @@ impl<'a> Listing<'a> {
         path: &'a Arc<Path>,
         job: &Job,
     ) -> Self {
+        let known = match (shared.current, job.depth) {
+            (Some(tree), Depth::Listing(folder)) => {
+                let dirs = tree.children(folder);
+                let dirs = dirs.filter(|entry| entry.kind() == EntryKind::Dir);
+                Some(dirs.map(|entry| entry.name()).collect())
+            }
+            _ => None,
+        };
         Self {
             shared,
             queue,
@@ -261,6 +299,8 @@ impl<'a> Listing<'a> {
             parts: None,
             dir: job.dir,
             spot: job.spot,
+            known,
+            failed: false,
             items: 0,
             disk: 0,
         }
@@ -293,13 +333,23 @@ impl<'a> Listing<'a> {
                 match self.shared.ignored.decide(self.spot, name) {
                     Decision::Skip => self.batch.push(name, Item::ignored_dir(dir))?,
                     Decision::Read(spot) => {
-                        self.batch.push(name, Item::dir(dir))?;
-                        self.subdirs.push(Job {
-                            parent: Arc::clone(self.path),
-                            name: sys::os_string(name),
-                            dir,
-                            spot,
-                        });
+                        // Em uma atualização, a subpasta que não puder ser
+                        // aberta continua com o que tinha.
+                        let item = match self.shared.current {
+                            Some(_) => Item::same_dir(dir),
+                            None => Item::dir(dir),
+                        };
+                        self.batch.push(name, item)?;
+                        let is_known = |known: &HashSet<_>| known.contains(name);
+                        if !self.known.as_ref().is_some_and(is_known) {
+                            self.subdirs.push(Job {
+                                parent: Arc::clone(self.path),
+                                name: sys::os_string(name),
+                                dir,
+                                spot,
+                                depth: Depth::All,
+                            });
+                        }
                     }
                 }
                 self.items += 1;
@@ -318,7 +368,8 @@ impl<'a> Listing<'a> {
                     .with_modified(leaf.modified)
                     .with_attributes(leaf.attributes);
                 let item = match leaf.links {
-                    Links::Single => item,
+                    Links::Unknown => item,
+                    Links::Single(key) => item.with_single_key(key),
                     Links::Shared(key) => item.with_key(key),
                     Links::Unsure(key) => item.with_unsure_key(key),
                 };
@@ -327,6 +378,7 @@ impl<'a> Listing<'a> {
                 self.disk = self.disk.saturating_add(leaf.size.disk);
             }
             Found::Problem { name, error } => {
+                self.failed |= name.is_none();
                 if self
                     .shared
                     .report(self.path, name, Operation::ReadItem, &error)
@@ -359,6 +411,11 @@ impl<'a> Listing<'a> {
 
     /// Envia o fim da pasta.
     fn finish(mut self) -> Result<(), Closed> {
+        // Em uma atualização, uma lista pela metade é pior que a antiga. Se
+        // uma parte já foi, só resta marcar a pasta como incompleta.
+        if self.failed && self.shared.current.is_some() && self.parts.is_none() {
+            return Ok(());
+        }
         let batch = std::mem::replace(&mut self.batch, Batch::new(self.dir));
         match self.parts.take() {
             Some(parts) => parts.send(batch).map_err(|_| Closed)?,

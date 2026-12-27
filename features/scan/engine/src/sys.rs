@@ -27,11 +27,12 @@ pub(crate) trait DirReader: Sync {
     /// Só falha se a pasta não puder ser aberta.
     fn read(&self, dir: &Path, buffer: &mut Self::Buffer, visit: &mut Visit<'_>) -> io::Result<()>;
 
-    /// Tamanho atual de um arquivo que apareceu com vários nomes. `None` se a
-    /// lista da pasta já traz o valor certo.
-    fn exact_size(&self, _path: &Path) -> Option<io::Result<Size>> {
-        None
-    }
+    /// Se a lista de uma pasta já traz o tamanho certo de um arquivo com vários
+    /// nomes.
+    const LISTS_EXACT_SIZES: bool;
+
+    /// Tamanho atual de um arquivo com vários nomes.
+    fn exact_size(&self, path: &Path) -> io::Result<Size>;
 
     /// O que este leitor não informa com exatidão.
     fn estimates(&self) -> Estimates;
@@ -86,14 +87,38 @@ pub(crate) enum LeafKind {
 /// O que o sistema disse sobre os outros nomes de um arquivo.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Links {
-    /// Não há outros, ou não é possível saber.
-    Single,
+    /// Não é possível saber.
+    #[cfg_attr(unix, allow(dead_code, reason = "o Unix sempre informa"))]
+    Unknown,
+    /// Não há outros.
+    #[cfg_attr(windows, allow(dead_code, reason = "o Windows não informa"))]
+    Single(FileKey),
     /// Há outros.
     #[cfg_attr(windows, allow(dead_code, reason = "o Windows não informa"))]
     Shared(FileKey),
     /// Pode haver outros.
     #[cfg_attr(not(windows), allow(dead_code, reason = "só o Windows precisa"))]
     Unsure(FileKey),
+}
+
+/// O que distingue uma pasta de outra que ocupe o mesmo caminho: o volume e o
+/// número dela nele.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Identity(u64, u128);
+
+/// Identidade da pasta que está em `path` agora.
+#[cfg(unix)]
+pub(crate) fn identity(path: &Path) -> io::Result<Identity> {
+    use std::os::unix::fs::MetadataExt;
+    let metadata = std::fs::metadata(path)?;
+    Ok(Identity(metadata.dev(), metadata.ino().into()))
+}
+
+/// Identidade da pasta que está em `path` agora.
+#[cfg(windows)]
+pub(crate) fn identity(path: &Path) -> io::Result<Identity> {
+    let (volume, id) = windows::dir::identity(path)?;
+    Ok(Identity(volume, id))
 }
 
 /// Refaz um nome guardado com [`std::ffi::OsStr::as_encoded_bytes`].

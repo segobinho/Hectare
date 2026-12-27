@@ -1,5 +1,5 @@
 use super::Preview;
-use crate::{Batch, ByteSize, DirId, EntryKind, Item, ItemPath, Timestamp, TreeBuilder};
+use crate::{Batch, ByteSize, DirId, EntryKind, Item, ItemPath, Patch, Timestamp, TreeBuilder};
 
 fn file(disk: u64) -> Item {
     Item::file(ByteSize::new(disk), ByteSize::new(disk))
@@ -104,10 +104,12 @@ fn an_ignored_folder_is_empty_and_complete() {
     assert!(tree.get(id).unwrap().is_ignored());
 
     // Reler a pasta tira a marca.
-    let mut builder = tree.edit();
-    let dir = builder.reread(id).unwrap();
-    builder.add(&batch(dir, &[("x", file(1))])).unwrap();
-    let tree = builder.finish().unwrap();
+    let mut patch = Patch::new(&tree, &[id]).unwrap();
+    let dir = patch.dirs().next().unwrap();
+    let content = batch(dir, &[("x", file(1))]);
+    patch.builder().add(&content).unwrap();
+    let tree = patch.apply(&tree).unwrap().finish().unwrap();
+    let id = tree.find(&ItemPath::root().child(b"fora")).unwrap();
     assert!(!tree.get(id).unwrap().is_ignored());
     assert_eq!(tree.root().disk(), ByteSize::new(4));
 }

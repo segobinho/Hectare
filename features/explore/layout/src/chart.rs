@@ -49,6 +49,8 @@ pub struct Cell<S> {
     pub count: u32,
     /// Níveis abaixo da pasta escolhida, que tem zero.
     pub depth: u16,
+    /// Parte do total que decidiu a forma, de 0 a 1.
+    pub(crate) share: f64,
     children: Range<u32>,
 }
 
@@ -67,8 +69,8 @@ impl<S> Cell<S> {
 /// Um gráfico pronto para pintar.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Chart<S> {
-    cells: Vec<Cell<S>>,
-    measure: Measure,
+    pub(crate) cells: Vec<Cell<S>>,
+    pub(crate) measure: Measure,
 }
 
 impl<S> Chart<S> {
@@ -89,6 +91,11 @@ impl<S> Chart<S> {
     pub const fn measure(&self) -> Measure {
         self.measure
     }
+}
+
+/// Quanto `size` é de `whole`, de 0 a 1.
+pub(crate) fn part(size: u64, whole: u64) -> f64 {
+    size as f64 / whole.max(1) as f64
 }
 
 /// Regras de um tipo de gráfico.
@@ -121,15 +128,17 @@ pub(crate) fn build<L: Layout>(
     layout: &L,
 ) -> Option<Chart<L::Shape>> {
     let root = tree.get(folder)?;
+    let whole = measure.of(&root);
     let mut cells = vec![Cell {
         key: Key::Item(folder),
         shape,
-        size: ByteSize::new(measure.of(&root)),
+        size: ByteSize::new(whole),
         count: 1,
         depth: 0,
+        share: 1.,
         children: 0..0,
     }];
-    let mut pending = BinaryHeap::from([(measure.of(&root), Reverse(0), folder)]);
+    let mut pending = BinaryHeap::from([(whole, Reverse(0), folder)]);
     let mut sizes = Vec::new();
     while let Some((total, Reverse(index), folder)) = pending.pop() {
         // Uma pasta só com a soma dos menores não diz nada, por isso são dois.
@@ -158,6 +167,7 @@ pub(crate) fn build<L: Layout>(
                 size: ByteSize::new(size),
                 count,
                 depth: depth.saturating_add(1),
+                share: part(size, whole),
                 children: 0..0,
             });
         };

@@ -34,6 +34,8 @@ pub(crate) struct FileList {
     table: Entity<TableState<Files>>,
     layout: Layout,
     available: Pixels,
+    /// Seleção de antes de [`Self::release`].
+    kept: Option<ItemPath>,
     _subscriptions: [Subscription; 3],
 }
 
@@ -72,6 +74,7 @@ impl FileList {
             table,
             layout,
             available,
+            kept: None,
             _subscriptions: subscriptions,
         }
     }
@@ -83,6 +86,7 @@ impl FileList {
         hits: Arc<[Hit]>,
         cx: &mut Context<'_, Self>,
     ) {
+        self.kept = None;
         self.table.update(cx, |table, cx| {
             table.delegate_mut().show(tree, hits);
             table.clear_selection(cx);
@@ -90,6 +94,34 @@ impl FileList {
             cx.notify();
         });
         cx.notify();
+    }
+
+    /// Troca os arquivos porque o disco mudou. A seleção e a rolagem ficam.
+    pub(crate) fn update(&mut self, tree: Arc<Tree>, hits: Arc<[Hit]>, cx: &mut Context<'_, Self>) {
+        let selected = self.kept.take().or_else(|| self.selected(cx));
+        let row = selected
+            .and_then(|path| tree.find(&path))
+            .and_then(|id| hits.iter().position(|hit| hit.id == id));
+        self.table.update(cx, |table, cx| {
+            table.delegate_mut().show(Some(tree), hits);
+            match row {
+                Some(row) => {
+                    table.delegate_mut().selected = Some(row);
+                    table.set_selected_row(row, cx);
+                }
+                None => table.clear_selection(cx),
+            }
+            cx.notify();
+        });
+        cx.notify();
+    }
+
+    /// Solta a árvore e os arquivos. A seleção volta com [`Self::update`].
+    pub(crate) fn release(&mut self, cx: &mut Context<'_, Self>) {
+        self.kept = self.kept.take().or_else(|| self.selected(cx));
+        self.table.update(cx, |table, _| {
+            table.delegate_mut().show(None, Arc::default());
+        });
     }
 
     /// Endereço do arquivo selecionado.

@@ -1,8 +1,8 @@
 //! Construção e alteração da árvore.
 
 use crate::{
-    Batch, ByteSize, TreeError, aggregate,
-    batch::{Content, Item, Key},
+    Batch, ByteSize, FileKey, TreeError, aggregate,
+    batch::{Content, DirReading, Item, Key},
     ext::{ExtId, ExtTable},
     hardlinks::{self, HardLink},
     identity::Identities,
@@ -115,6 +115,11 @@ pub struct TreeBuilder {
     new_dirs: Vec<DirId>,
     /// Pasta entregue em partes que ainda não terminou.
     open: Option<DirId>,
+    /// Guarda a identidade de todos os arquivos, e não só a dos repetidos.
+    remembers: bool,
+    /// Nomes de arquivos que precisam ser conferidos por causa de um
+    /// [`Patch`](crate::Patch).
+    unconfirmed: Vec<HardLink>,
     /// Pastas já achadas por [`TreeBuilder::preview`].
     pub(crate) found: HashMap<ItemPath, NodeId>,
 }
@@ -147,6 +152,7 @@ impl TreeBuilder {
             exts: ExtTable::default(),
             links: Vec::new(),
             identities: Identities::default(),
+            remembered: Identities::default(),
             removed: 0,
         };
         Ok(Self::from_store(store, limits))
@@ -161,12 +167,32 @@ impl TreeBuilder {
             limits,
             new_dirs: Vec::new(),
             open: None,
+            remembers: false,
+            unconfirmed: Vec::new(),
             found: HashMap::new(),
         }
     }
 
     pub(crate) fn edit(store: Store) -> Self {
         Self::from_store(store, Limits::FULL)
+    }
+
+    /// Uma árvore atualizada, com os nomes que ainda precisam ser conferidos.
+    pub(crate) fn updated(store: Store, unconfirmed: Vec<HardLink>) -> Self {
+        Self {
+            unconfirmed,
+            remembers: true,
+            ..Self::edit(store)
+        }
+    }
+
+    /// Guarda também a identidade dos arquivos com um nome só.
+    ///
+    /// Uma árvore que será atualizada por um [`Patch`](crate::Patch) precisa
+    /// disso: um arquivo antigo pode ganhar outro nome depois. Custa 4 bytes
+    /// por item no NTFS. Precisa ser chamado antes do primeiro lote.
+    pub fn remember_files(&mut self) {
+        self.remembers = true;
     }
 
     /// Número da pasta raiz.
@@ -241,23 +267,6 @@ impl TreeBuilder {
         Ok(())
     }
 
-    /// Esvazia uma pasta para receber o conteúdo atual dela.
-    ///
-    /// Devolve o número para usar no novo lote. Se nenhum lote chegar, a pasta
-    /// fica marcada como não lida.
-    ///
-    /// # Errors
-    ///
-    /// Recusa itens que não são pastas, que não existem ou que já saíram.
-    pub fn reread(&mut self, id: NodeId) -> Result<DirId, TreeError> {
-        let node = self.store.live(id).ok_or(TreeError::UnknownItem)?;
-        let dir = node.dir().ok_or(TreeError::NotADir)?;
-        self.clear(dir);
-        self.store.dirs[dir.index()] = DirInfo::unread(id);
-        self.store.node_mut(id).flags.set(Flags::IGNORED, false);
-        Ok(dir)
-    }
-
     /// Procura os arquivos com mais de um nome entre os que vieram com
     /// [`Item::with_unsure_key`].
     ///
@@ -265,10 +274,19 @@ impl TreeBuilder {
     /// varre pode conferir cada arquivo devolvido e corrigir com
     /// [`Self::resize`]. Só os arquivos ainda não procurados são devolvidos.
     pub fn shared_files(&mut self) -> Vec<SharedFile> {
-        let mut found = std::mem::take(&mut self.store.identities).repeated(&self.store.links);
+        let unsure = std::mem::take(&mut self.store.identities);
+        let mut found = unsure.repeated(&self.store.links);
+        if self.remembers {
+            self.store.remembered.extend(unsure);
+        }
         found.retain(|link| !self.store.node(link.node()).is_removed());
         let mut files = Vec::new();
-        for names in found.chunk_by(|a, b| a.key() == b.key()) {
+        let unconfirmed = std::mem::take(&mut self.unconfirmed);
+        let same_file = |a: &HardLink, b: &HardLink| a.key() == b.key();
+        for names in found
+            .chunk_by(same_file)
+            .chain(unconfirmed.chunk_by(same_file))
+        {
             let names = names.iter().map(HardLink::node).collect();
             files.push(SharedFile { names });
         }
@@ -360,12 +378,16 @@ impl TreeBuilder {
 
     fn push(&mut self, id: NodeId, parent: NodeId, name: u32, item: &Item) {
         let node = match item.content {
-            Content::Dir { id: dir, ignored } => {
+            Content::Dir { id: dir, reading } => {
                 let mut info = DirInfo::unread(id);
                 let mut node = Node::new_dir(parent, name, dir);
-                if ignored {
-                    info.set_children(0, 0);
-                    node.flags.set(Flags::IGNORED, true);
+                match reading {
+                    DirReading::Batch => {}
+                    DirReading::Ignored => {
+                        info.set_children(0, 0);
+                        node.flags.set(Flags::IGNORED, true);
+                    }
+                    DirReading::Same => node.flags.set(Flags::SAME, true),
                 }
                 self.store.dirs[dir.index()] = info;
                 node
@@ -379,8 +401,12 @@ impl TreeBuilder {
                 attributes,
             } => {
                 match key {
-                    Some(Key::Shared(key)) => self.store.links.push(HardLink::new(key, id)),
-                    Some(Key::Unsure(key)) => self.store.identities.push(id, key),
+                    Some(Key::Shared(key)) => {
+                        self.store.links.push(HardLink::new(key, id));
+                        self.remember(id, key);
+                    }
+                    Some(Key::Unsure(key)) => self.store.identities.set(id, key),
+                    Some(Key::Single(key)) => self.remember(id, key),
                     None => {}
                 }
                 let ext = match kind {
@@ -394,6 +420,12 @@ impl TreeBuilder {
             }
         };
         self.store.nodes.push(node);
+    }
+
+    fn remember(&mut self, id: NodeId, key: FileKey) {
+        if self.remembers {
+            self.store.remembered.set(id, key);
+        }
     }
 
     /// Descarta tudo que está dentro de uma pasta, sem recursão, e libera o

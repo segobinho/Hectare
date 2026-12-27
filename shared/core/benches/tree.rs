@@ -3,7 +3,10 @@
 #![allow(missing_docs, reason = "o `criterion` gera funções públicas")]
 
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
-use hectare_core::{Batch, ByteSize, Direction, EntryKind, Item, SortKey, TreeBuilder, TreeError};
+use hectare_core::{
+    Batch, ByteSize, Direction, EntryKind, Item, NodeId, Patch, SortKey, Tree, TreeBuilder,
+    TreeError,
+};
 use hectare_testkit::large::LargeTree;
 
 const ITEMS: usize = 1_000_000;
@@ -46,6 +49,38 @@ fn build(batches: &[Batch], dirs: u32) -> Result<TreeBuilder, TreeError> {
     Ok(builder)
 }
 
+/// As primeiras pastas que não têm outras dentro.
+fn small_folders(tree: &Tree, count: usize) -> Vec<NodeId> {
+    let mut pending = vec![tree.root().id()];
+    let mut found = Vec::new();
+    while let Some(folder) = pending.pop() {
+        let dirs = tree
+            .children(folder)
+            .filter(|e| e.kind() == EntryKind::Dir)
+            .map(|e| e.id());
+        let before = pending.len();
+        pending.extend(dirs);
+        if pending.len() == before {
+            found.push(folder);
+        }
+        if found.len() == count {
+            break;
+        }
+    }
+    found
+}
+
+fn replace(tree: &Tree, folders: &[NodeId]) -> Result<Tree, TreeError> {
+    let mut patch = Patch::new(tree, folders)?;
+    let dirs: Vec<_> = patch.dirs().collect();
+    for dir in dirs {
+        let mut batch = Batch::new(dir);
+        batch.push(b"novo", Item::file(ByteSize::new(4096), ByteSize::new(7)))?;
+        patch.builder().add(&batch)?;
+    }
+    patch.apply(tree)?.finish()
+}
+
 fn tree(criterion: &mut Criterion) {
     if let Err(error) = measure(criterion) {
         panic!("{error}");
@@ -81,6 +116,13 @@ fn measure(criterion: &mut Criterion) -> Result<(), TreeError> {
     });
     group.bench_function("espaço que elas liberam", |bencher| {
         bencher.iter(|| tree.freed_by(&tree.find_all(&removed)));
+    });
+    // Cem pastas pequenas, como quando vários programas gravam ao mesmo tempo.
+    let folders = small_folders(&tree, 100);
+    let updated = replace(&tree, &folders)?;
+    assert!(updated.root().file_count() > tree.root().file_count() / 2);
+    group.bench_function("trocar o conteúdo de pastas", |bencher| {
+        bencher.iter_with_large_drop(|| replace(&tree, &folders));
     });
     group.finish();
 

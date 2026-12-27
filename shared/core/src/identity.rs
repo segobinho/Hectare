@@ -5,27 +5,57 @@ use crate::{batch::FileKey, hardlinks::HardLink, node::NodeId, pages::Pages};
 #[cfg(test)]
 mod tests;
 
-/// Identidade de cada item, na mesma posição dele na árvore. Só existe durante
-/// a construção.
+/// Identidade de cada item, na mesma posição dele na árvore.
 ///
-/// Zero quer dizer "sem identidade". A metade alta só é guardada se alguma for
-/// usada, como no ReFS. No NTFS ela é sempre zero.
+/// Zero quer dizer "sem identidade". Cada parte só é guardada se alguma
+/// identidade a usar. No NTFS a primeira basta, e o ReFS usa todas.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Identities {
-    low: Pages<u64>,
+    low: Pages<u32>,
+    middle: Pages<u32>,
     high: Pages<u64>,
 }
 
 impl Identities {
-    /// Guarda a identidade de `node`, que precisa ser o maior até agora.
-    pub(crate) fn push(&mut self, node: NodeId, key: FileKey) {
-        self.low.grow(node.index(), 0);
-        self.low.push(key.0 as u64);
-        let high = (key.0 >> 64) as u64;
-        if high != 0 || self.high.len() > 0 {
-            self.high.grow(node.index(), 0);
-            self.high.push(high);
+    /// Guarda a identidade de `node`.
+    pub(crate) fn set(&mut self, node: NodeId, key: FileKey) {
+        put(&mut self.low, node, key.0 as u32);
+        put(&mut self.middle, node, (key.0 >> 32) as u32);
+        put(&mut self.high, node, (key.0 >> 64) as u64);
+    }
+
+    /// Identidade de `node`, se houver.
+    pub(crate) fn get(&self, node: NodeId) -> Option<FileKey> {
+        let index = node.index();
+        let key = u128::from(self.low.get(index).copied().unwrap_or(0))
+            | u128::from(self.middle.get(index).copied().unwrap_or(0)) << 32
+            | u128::from(self.high.get(index).copied().unwrap_or(0)) << 64;
+        (key != 0).then_some(FileKey(key))
+    }
+
+    /// Junta as identidades de `other`.
+    pub(crate) fn extend(&mut self, other: Self) {
+        if self.len() == 0 {
+            *self = other;
+            return;
         }
+        for (node, key) in other.iter() {
+            self.set(node, key);
+        }
+    }
+
+    pub(crate) fn shrink(&mut self) {
+        self.low.shrink();
+        self.middle.shrink();
+        self.high.shrink();
+    }
+
+    pub(crate) fn memory(&self) -> usize {
+        self.low.memory() + self.middle.memory() + self.high.memory()
+    }
+
+    fn len(&self) -> usize {
+        self.low.len().max(self.middle.len()).max(self.high.len())
     }
 
     /// Nomes dos arquivos que aparecem mais de uma vez, contando os que já
@@ -35,10 +65,10 @@ impl Identities {
     /// podem cair no mesmo bit, então a decisão final compara a identidade
     /// inteira.
     pub(crate) fn repeated(&self, known: &[HardLink]) -> Vec<HardLink> {
-        if self.low.len() == 0 {
+        if self.len() == 0 {
             return Vec::new();
         }
-        let mut marks = Marks::new(self.low.len() + known.len());
+        let mut marks = Marks::new(self.len() + known.len());
         for link in known {
             marks.add(link.key());
         }
@@ -61,15 +91,20 @@ impl Identities {
         found
     }
 
-    fn iter(&self) -> impl Iterator<Item = (NodeId, FileKey)> {
-        let keys = self.low.iter().enumerate().map(|(index, &low)| {
-            let high = self.high.get(index).copied().unwrap_or(0);
-            let key = FileKey(u128::from(high) << 64 | u128::from(low));
-            // Cabe: a posição de um item tem 32 bits.
-            (NodeId(index as u32), key)
-        });
-        keys.filter(|(_, key)| key.0 != 0)
+    pub(crate) fn iter(&self) -> impl Iterator<Item = (NodeId, FileKey)> {
+        // Cabe: a posição de um item tem 32 bits.
+        let nodes = (0..self.len() as u32).map(NodeId);
+        nodes.filter_map(|node| Some((node, self.get(node)?)))
     }
+}
+
+/// Guarda um valor em uma posição. Zero não ocupa espaço no fim da lista.
+fn put<T: Copy + Default + PartialEq>(pages: &mut Pages<T>, node: NodeId, value: T) {
+    if value == T::default() && node.index() >= pages.len() {
+        return;
+    }
+    pages.grow(node.index() + 1, T::default());
+    pages[node.index()] = value;
 }
 
 /// Mapa que lembra se cada identidade apareceu uma ou mais vezes.

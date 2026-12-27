@@ -17,7 +17,8 @@ Modelo de dados do Hectare: a árvore de arquivos, com os totais de cada pasta. 
 2. Cada pasta lida vira um `Batch`, com todo o conteúdo dela. Uma pasta enorme pode vir em partes, uma logo depois da outra. O lote de uma pasta só é aceito depois do lote em que ela aparece.
 3. `shared_files` lista os arquivos que apareceram com vários nomes, e `resize` corrige o tamanho deles, se for preciso.
 4. `finish` escolhe o nome que recebe o tamanho de cada arquivo com vários nomes, calcula os totais e devolve uma `Tree`.
-5. A `Tree` só permite consulta. Para remover ou reler, `edit` reabre a construção, e `finish` calcula tudo de novo.
+5. A `Tree` só permite consulta. Para remover, `edit` reabre a construção, e `finish` calcula tudo de novo.
+6. Para trocar o conteúdo de algumas pastas, `Patch` recebe os lotes delas e regrava a árvore. `Item::same_dir` diz que uma subpasta continua como estava.
 
 | Arquivo | Conteúdo |
 | --- | --- |
@@ -28,6 +29,7 @@ Modelo de dados do Hectare: a árvore de arquivos, com os totais de cada pasta. 
 | `identity.rs` | identidade dos arquivos que podem ter outros nomes |
 | `store.rs` | os vetores que formam a árvore |
 | `batch.rs`, `builder.rs` | lotes, construção e alteração |
+| `patch.rs` | troca do conteúdo de algumas pastas |
 | `hardlinks.rs`, `aggregate.rs` | arquivos com vários nomes e totais |
 | `tree.rs`, `sort.rs` | consulta e ordem |
 | `kind.rs`, `age.rs` | tipo pela extensão e faixa de idade |
@@ -42,7 +44,8 @@ Modelo de dados do Hectare: a árvore de arquivos, com os totais de cada pasta. 
 
 - **A varredura numera as pastas.** Assim, uma thread envia o lote e segue para as subpastas sem esperar resposta.
 - **Uma pasta entra inteira, sem outra no meio.** É o que mantém os filhos vizinhos, mesmo quando ela vem em partes. As partes evitam que um lote de 1 milhão de arquivos ocupe 100 MB.
-- **Alterar refaz a soma inteira.** Há um só caminho para construir e alterar, sem ajustes parciais que possam errar. Se a atualização ao vivo pedir mais velocidade, a Etapa 13 revê.
+- **Alterar refaz a soma inteira.** Há um só caminho para construir e alterar, sem ajustes parciais que possam errar.
+- **Trocar uma pasta regrava a árvore.** O motivo está em [0019](../../docs/decisoes/0019-arvore-regravada.md).
 - **Entre os nomes de um arquivo, o primeiro em ordem de caminho recebe o tamanho.** O resultado não depende da ordem da varredura. Os outros nomes mostram zero e ficam marcados com `is_shared`. Se o primeiro sair, o seguinte recebe.
 - **Blocos em vez de um vetor só.** Um vetor que enche dobra de tamanho e copia tudo, o que quase dobrava o pico de memória. Com blocos de 65.536 itens, nada é copiado.
 - **Identidade com ou sem certeza.** O Linux diz quais arquivos têm outros nomes. O Windows dá uma identidade a todos, e só no final se sabe quais se repetem. As que não se repetem são descartadas.
@@ -89,10 +92,11 @@ Medições da Etapa 1, em um Ryzen 5 5600X com Windows 11, para comparar com as 
 | Somar 1 milhão de itens | 11,4 ms | 25 ms |
 | Receber os lotes de 1 milhão de itens | 74 ms | |
 | Ordenar 100 mil itens por tamanho | 14,6 ms | |
+| Trocar o conteúdo de 100 pastas, em 1 milhão de itens (Etapa 13) | 68 ms | |
+| Trocar o conteúdo de 100 pastas, em 3,3 milhões de itens (Etapa 13) | 256 ms | |
 | Pico de memória ao construir 10 milhões de itens | 933 MB, 1,7 vez a árvore | |
 
 ## Limites conhecidos
 
 - Os nomes têm um teto de 4 GiB, que chega perto de 220 milhões de itens.
-- No Windows, a identidade dos arquivos com um só nome é descartada no final. Se uma alteração trouxer outro nome de um deles, os dois são contados. A Etapa 13 resolve.
-- O espaço de itens removidos não é reaproveitado. `Tree::memory` informa quanto é, e a compactação chega na Etapa 13.
+- No Windows, a identidade dos arquivos com um só nome é descartada no final, a não ser que `remember_files` seja chamado. Sem isso, se uma troca trouxer outro nome de um deles, os dois são contados.

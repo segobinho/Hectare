@@ -165,7 +165,7 @@ fn a_cancelled_scan_keeps_what_arrived() {
     let control = Control::new();
     control.cancel();
     let items = [&[0x80, 0, 0, 0, 0][..], &[1, 1, 0, b'a'], &[1, 1, 0, b'b']].concat();
-    let mut bytes = message(1, &1_u32.to_le_bytes());
+    let mut bytes = message(1, &2_u32.to_le_bytes());
     bytes.extend(message(3, &items));
     // A mensagem seguinte fica pela metade.
     bytes.extend(&message(3, &items)[..6]);
@@ -215,7 +215,7 @@ fn an_order_arrives_as_it_was_sent() {
 
     // A versão, a letra e as threads são conferidas, e nada pode sobrar.
     let body = &bytes[5..19];
-    for (at, value) in [(0, 2), (4, b'c'), (4, b'\\'), (5, 0)] {
+    for (at, value) in [(0, 1), (4, b'c'), (4, b'\\'), (5, 0)] {
         let mut body = body.to_vec();
         body[at] = value;
         let bad = message(16, &body);
@@ -235,7 +235,7 @@ fn a_message_that_makes_no_sense_is_refused() {
     let messages = [
         huge.to_vec(),
         // Outra versão, tipo desconhecido, sobra e registros demais.
-        message(1, &2_u32.to_le_bytes()),
+        message(1, &1_u32.to_le_bytes()),
         message(9, &[]),
         message(4, &[0; 9]),
         message(4, &u64::MAX.to_le_bytes()),
@@ -247,7 +247,7 @@ fn a_message_that_makes_no_sense_is_refused() {
     }
 
     // Duas apresentações, ou nenhuma.
-    let hello = message(1, &1_u32.to_le_bytes());
+    let hello = message(1, &2_u32.to_le_bytes());
     let done = message(4, &[0; 8]);
     let read = |parts: &[&[u8]]| read(&parts.concat(), &Control::new());
     assert!(read(&[&hello, &done]).is_ok());
@@ -260,7 +260,7 @@ fn a_message_that_makes_no_sense_is_refused() {
 fn items_that_make_no_sense_are_refused() {
     let open = [0x80, 0, 0, 0, 0];
     let folder = [1, 1, 0, b'a'];
-    let leaf = [&[0, 1, 0, b'a'][..], &[1; 20]].concat();
+    let leaf = [&[0, 1, 0, b'a'][..], &[1; 24]].concat();
     let shared = [&[16, 1, 0, b'b'][..], &[1; 24]].concat();
     let try_with = |parts: &[&[u8]]| {
         let control = Control::new();
@@ -283,7 +283,7 @@ fn items_that_make_no_sense_are_refused() {
         &[&open, &folder, &[0x82], &folder],
         &[&open, &empty_name],
         &[&open, &long_name],
-        &[&open, &leaf[..23]],
+        &[&open, &leaf[..27]],
         &[&open, &shared[..27]],
         &[&open, &[0x83]],
         &[&open, &[32, 1, 0, b'a']],
@@ -323,7 +323,7 @@ fn a_name_too_long_for_a_message_is_an_error() {
 #[ignore = "só serve para o fuzzing"]
 fn writes_messages_for_fuzzing() {
     let folder = std::env::var_os("HECTARE_MESSAGES").unwrap();
-    let hello = message(1, &1_u32.to_le_bytes()).len();
+    let hello = message(1, &2_u32.to_le_bytes()).len();
     let circle = Disk::new()
         .with(30, dir(31, "um"))
         .with(31, dir(30, "dois"));

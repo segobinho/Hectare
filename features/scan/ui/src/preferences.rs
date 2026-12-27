@@ -20,6 +20,8 @@ pub struct ReadingPreferences {
     /// Pedir permissão ao Windows para ler a tabela de arquivos de um disco
     /// NTFS inteiro.
     pub fast_read: bool,
+    /// Acompanhar o que foi lido e reler as pastas que mudarem.
+    pub follow: bool,
     /// Pastas que não devem ser lidas.
     #[serde(serialize_with = "readable_paths")]
     pub ignored: Vec<PathBuf>,
@@ -42,6 +44,7 @@ impl Default for ReadingPreferences {
     fn default() -> Self {
         Self {
             fast_read: true,
+            follow: true,
             ignored: Vec::new(),
             recent: Vec::new(),
         }

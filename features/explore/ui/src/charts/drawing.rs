@@ -7,7 +7,7 @@ use hectare_viz::{
     Arc as Slice, Cell, Chart, ColorBy, Key, Point, Rect, SunburstOptions, Tile, Tone,
     TreemapOptions, sunburst, tones, treemap,
 };
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, f32::consts::PI, sync::Arc};
 
 #[cfg(test)]
 mod tests;
@@ -54,6 +54,16 @@ impl Request {
     fn has_same_shapes(&self, other: &Self) -> bool {
         self.content.is_same(&other.content)
             && self.folder == other.folder
+            && self.kind == other.kind
+            && self.area == other.area
+    }
+
+    /// Indica se só a árvore pronta foi trocada por uma mais nova.
+    fn is_update_of(&self, other: &Self) -> bool {
+        matches!(
+            (&self.content, &other.content),
+            (Content::Ready(_), Content::Ready(_))
+        ) && self.folder == other.folder
             && self.kind == other.kind
             && self.area == other.area
     }
@@ -108,7 +118,10 @@ impl Drawing {
             (tree.clone(), shapes.clone(), index.clone())
         } else {
             let (tree, folder) = source(&request)?;
-            let shapes = shapes(&tree, folder, &request)?;
+            let shapes = previous
+                .filter(|previous| request.is_update_of(&previous.request))
+                .and_then(|previous| previous.updated_shapes(&tree, folder));
+            let shapes = shapes.or_else(|| shapes_of(&tree, folder, &request))?;
             let index = match &shapes {
                 Shapes::Treemap(chart) => index(chart),
                 Shapes::Sunburst(chart) => index(chart),
@@ -124,6 +137,22 @@ impl Drawing {
         };
         drawing.tones = drawing.find_tones();
         Some(drawing)
+    }
+
+    /// As mesmas formas para uma árvore mais nova, se a diferença não fosse
+    /// visível.
+    fn updated_shapes(&self, tree: &Tree, folder: NodeId) -> Option<Shapes> {
+        let area = self.request.area;
+        Some(match &*self.shapes {
+            Shapes::Treemap(chart) => {
+                let area = area.width * area.height;
+                Shapes::Treemap(chart.updated(&self.tree, tree, folder, area)?)
+            }
+            Shapes::Sunburst(chart) => {
+                let area = PI * area.radius().powi(2);
+                Shapes::Sunburst(chart.updated(&self.tree, tree, folder, area)?)
+            }
+        })
     }
 
     fn is_live(&self) -> bool {
@@ -283,7 +312,7 @@ fn source(request: &Request) -> Option<(Arc<Tree>, NodeId)> {
     }
 }
 
-fn shapes(tree: &Tree, folder: NodeId, request: &Request) -> Option<Shapes> {
+fn shapes_of(tree: &Tree, folder: NodeId, request: &Request) -> Option<Shapes> {
     let area = request.area;
     let limit = match request.content {
         Content::Live(_) => LIVE_LIMIT,

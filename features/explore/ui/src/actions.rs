@@ -36,6 +36,12 @@ actions!(
 #[action(namespace = explore, no_json)]
 pub struct SearchFolder(pub ItemPath);
 
+/// Pedido para ler do disco uma pasta que já está na tela. Quem atende é a
+/// janela, porque a leitura é de outra fatia.
+#[derive(Clone, Debug, PartialEq, Action)]
+#[action(namespace = explore, no_json)]
+pub struct ReadFolder(pub ItemPath);
+
 pub(crate) const CONTEXT: &str = "FileTable";
 pub(crate) const CHART: &str = "Chart";
 

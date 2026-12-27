@@ -53,6 +53,10 @@ pub struct Palette {
     pub bar_muted: Color,
     /// Borda dos botões da barra do topo.
     pub bar_border: Color,
+    /// Sinal de que está tudo bem, na barra do topo.
+    pub bar_success: Color,
+    /// Sinal de atenção, na barra do topo.
+    pub bar_warning: Color,
     /// Fundo da janela.
     pub background: Color,
     /// Fundo da tabela, dos cartões e do rodapé.
@@ -223,11 +227,13 @@ impl Colors {
         let selection = self.selection.unwrap_or(accent);
         // As cores dos estados dependem de o fundo ser claro ou escuro, e não
         // do nome do modo, porque um tema pode ter um modo só.
-        let states = if background.ink() == Color::WHITE {
-            &ON_DARK
-        } else {
-            &ON_LIGHT
-        };
+        let states = Common::on(background);
+        let (success, warning) = (
+            self.success.unwrap_or(states.success),
+            self.warning.unwrap_or(states.warning),
+        );
+        // A barra pode ser escura em um modo claro.
+        let on_bar = |own: Color, other| if own.contrast(bar) >= 3. { own } else { other };
         let danger = self.danger.unwrap_or(states.danger);
         // O foco precisa aparecer mesmo quando o destaque é parecido com o fundo.
         let focus = if accent.contrast(background) >= 3. {
@@ -240,6 +246,8 @@ impl Colors {
             bar_text,
             bar_muted: self.bar_muted.unwrap_or(bar_text.mix(bar, 0.28)),
             bar_border: self.bar_border.unwrap_or(bar.mix(bar_text, 0.45)),
+            bar_success: on_bar(success, Common::on(bar).success),
+            bar_warning: on_bar(warning, Common::on(bar).warning),
             background,
             panel: self.panel.unwrap_or(toward_text(0.04)),
             text,
@@ -252,8 +260,8 @@ impl Colors {
             selection_text: self.selection_text.unwrap_or(selection.ink()),
             fill: self.fill.unwrap_or(text.mix(accent, 0.2)),
             focus: self.focus.unwrap_or(focus),
-            success: self.success.unwrap_or(states.success),
-            warning: self.warning.unwrap_or(states.warning),
+            success,
+            warning,
             danger,
             danger_text: self.danger_text.unwrap_or(danger.ink()),
             chart_folder: self.chart_folder.unwrap_or(toward_text(0.05)),
@@ -268,6 +276,17 @@ struct Common {
     warning: Color,
     danger: Color,
     kinds: [Color; KINDS],
+}
+
+impl Common {
+    /// As que se leem sobre este fundo.
+    fn on(back: Color) -> &'static Self {
+        if back.ink() == Color::WHITE {
+            &ON_DARK
+        } else {
+            &ON_LIGHT
+        }
+    }
 }
 
 static ON_LIGHT: Common = Common {

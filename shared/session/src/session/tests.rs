@@ -182,9 +182,9 @@ fn what_was_deleted_leaves_the_screen(cx: &mut TestAppContext) {
         session.add_to_cleanup([path(&["a"])], cx);
         let new = Arc::new(old.without(&[path(&["a"])]).unwrap());
 
-        session.show_cleaned(&tree(), new.clone(), cx);
+        assert!(!session.update_tree(&tree(), new.clone(), cx));
         assert_eq!(session.cleanup().len(), 1, "outra árvore está na tela");
-        session.show_cleaned(&old, new, cx);
+        assert!(session.update_tree(&old, new, cx));
         assert!(session.cleanup().is_empty() && session.selected().is_none());
         assert_eq!(session.folder(), &ItemPath::root());
         assert!(session.can_clean());

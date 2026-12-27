@@ -7,7 +7,7 @@ fn identities(keys: &[u128]) -> Identities {
     let mut identities = Identities::default();
     for (node, &key) in keys.iter().enumerate() {
         if key != 0 {
-            identities.push(NodeId(node as u32), FileKey(key));
+            identities.set(NodeId(node as u32), FileKey(key));
         }
     }
     identities

@@ -6,6 +6,7 @@
 
 pub mod architecture;
 pub mod compare;
+pub mod denied;
 pub mod generator;
 pub mod large;
 pub mod measure;

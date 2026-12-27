@@ -77,12 +77,25 @@ impl LargestPage {
         }
     }
 
+    /// Solta uma árvore que já foi trocada por outra. A seleção fica.
+    pub(crate) fn release(&mut self, current: &Arc<Tree>, cx: &mut Context<'_, Self>) {
+        if self
+            .tree
+            .take_if(|old| !Arc::ptr_eq(old, current))
+            .is_some()
+        {
+            self.working = None;
+            self.list.update(cx, FileList::release);
+        }
+    }
+
     fn show(&mut self, found: Found, cx: &mut Context<'_, Self>) {
         self.working = None;
         self.found = Some((found.hits.len(), found.total));
-        let tree = self.tree.clone();
-        self.list
-            .update(cx, |list, cx| list.show(tree, found.hits.into(), cx));
+        if let Some(tree) = self.tree.clone() {
+            self.list
+                .update(cx, |list, cx| list.update(tree, found.hits.into(), cx));
+        }
         cx.notify();
     }
 

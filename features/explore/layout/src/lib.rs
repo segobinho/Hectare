@@ -16,6 +16,7 @@ mod group;
 mod hit;
 mod sunburst;
 mod treemap;
+mod update;
 
 pub use chart::{Cell, Chart, Key, Measure};
 pub use color::{ColorBy, Tone, tones};

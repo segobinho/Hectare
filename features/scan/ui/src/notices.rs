@@ -2,7 +2,7 @@
 
 use crate::{
     Reader,
-    reader::{Failure, FailureReason},
+    reader::{Failure, FailureReason, Following},
 };
 use gpui_kit::{App, Div, Entity, assets::IconName};
 use hectare_design::components::{Tone, button, notice_band};
@@ -64,6 +64,32 @@ fn notice(reader: &Reader) -> Option<Notice> {
             detail: t!("notice.cancelled_detail"),
             action: Action::ReadAgain,
         });
+    }
+    match reader.following() {
+        Following::Paused => {
+            return Some(Notice {
+                tone: Tone::Warning,
+                icon: IconName::ClockAlert,
+                title: t!("live.changed"),
+                detail: t!("live.changed_detail"),
+                action: Action::ReadAgain,
+            });
+        }
+        Following::Lost { is_disk } => {
+            let (title, detail) = if is_disk {
+                (t!("live.disk_gone"), t!("live.disk_gone_detail"))
+            } else {
+                (t!("live.folder_gone"), t!("live.folder_gone_detail"))
+            };
+            return Some(Notice {
+                tone: Tone::Danger,
+                icon: IconName::Unplug,
+                title,
+                detail,
+                action: Action::TryAgain,
+            });
+        }
+        Following::Off | Following::On => {}
     }
     if reader.is_notice_closed() {
         return None;

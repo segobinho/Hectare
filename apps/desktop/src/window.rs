@@ -20,7 +20,7 @@ use hectare_design::{
     watch_themes,
 };
 use hectare_explore_ui::{
-    Explorer, PreferencesChanged, SearchFolder, chart_controls, selection_bar,
+    Explorer, PreferencesChanged, ReadFolder, SearchFolder, chart_controls, selection_bar,
 };
 use hectare_ops_ui::{Cleaner, CleanerEvent, cleanup_buttons};
 use hectare_scan_ui::{
@@ -138,7 +138,13 @@ impl Main {
                     this.show(Page::Explore, window, cx);
                 },
             ),
-            cx.observe(&cleaner, |_, _, cx| cx.notify()),
+            cx.observe(&cleaner, |this, cleaner, cx| {
+                // Da conferência até o fim, o que foi mostrado não pode mudar.
+                let is_busy = cleaner.read(cx).is_busy();
+                this.reader
+                    .update(cx, |reader, cx| reader.hold(is_busy, cx));
+                cx.notify();
+            }),
             cx.subscribe_in(&cleaner, window, |this, _, event, window, cx| match event {
                 CleanerEvent::Explore => this.show(Page::Explore, window, cx),
                 CleanerEvent::Cleaned => this.reader.update(cx, Reader::refresh_disks),
@@ -391,7 +397,7 @@ impl Render for Main {
         let bar = self.bar(cx);
         let is_open = self.is_place_page();
         let tabs = is_open.then(|| self.tabs(cx));
-        let band = is_open.then(|| progress_band(&self.reader, &self.session, cx));
+        let band = is_open.then(|| progress_band(&self.reader, cx));
         let notice = (self.page != Page::Settings).then(|| reading_notice(&self.reader, cx));
         let damage = self.damage_notice(cx);
         let refused = (self.page != Page::Settings)
@@ -427,6 +433,10 @@ impl Render for Main {
             .on_action(cx.listener(|this, _: &OpenSearch, window, cx| this.search(window, cx)))
             .on_action(cx.listener(|this, SearchFolder(folder), window, cx| {
                 this.search_in(folder.clone(), window, cx);
+            }))
+            .on_action(cx.listener(|this, ReadFolder(folder), _, cx| {
+                this.reader
+                    .update(cx, |reader, cx| reader.reread(folder.clone(), cx));
             }))
             .on_action(cx.listener(|this, _: &OpenCleanup, window, cx| {
                 this.open_cleanup(window, cx);

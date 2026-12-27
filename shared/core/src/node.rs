@@ -113,6 +113,10 @@ impl Flags {
     pub(crate) const IGNORED: Self = Self(1 << 8);
     /// Soma dos itens que um resumo deixou de fora.
     pub(crate) const LEFT_OUT: Self = Self(1 << 9);
+    /// O arquivo tem outros nomes na árvore.
+    pub(crate) const LINKED: Self = Self(1 << 10);
+    /// A pasta continua a mesma, em um conteúdo novo da pasta de cima.
+    pub(crate) const SAME: Self = Self(1 << 11);
     const ONLINE_ONLY: Self = Self(1 << 6);
     const COMPRESSED: Self = Self(1 << 7);
 

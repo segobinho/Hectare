@@ -11,6 +11,8 @@ use hectare_session::Content;
 use std::{fs, path::Path};
 use tempfile::TempDir;
 
+mod live;
+
 /// Pasta de preferências e uma pasta para ler, com `fotos/mar` e `texto`.
 struct Folders {
     config: TempDir,

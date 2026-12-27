@@ -18,7 +18,7 @@ O que está aberto agora: o lugar, a árvore, a pasta atual, a seleção, a orde
 3. `set_disk` informa o espaço, se o lugar for um disco inteiro.
 4. As telas observam a `Session` e se atualizam quando ela muda.
 
-`show_cancelled` mostra uma leitura que não foi até o fim, e então `can_clean` responde que não. Depois de uma limpeza, `show_cleaned` troca a árvore sem ler o disco.
+`show_cancelled` mostra uma leitura que não foi até o fim, e então `can_clean` responde que não. Depois de uma limpeza, ou quando o disco muda, `update_tree` troca a árvore por uma mais nova sem fechar nada.
 
 ## Decisões
 

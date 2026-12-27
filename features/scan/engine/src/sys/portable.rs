@@ -79,6 +79,16 @@ impl DirReader for PortableReader {
         Ok(())
     }
 
+    const LISTS_EXACT_SIZES: bool = true;
+
+    fn exact_size(&self, path: &Path) -> io::Result<Size> {
+        let metadata = fs::symlink_metadata(path)?;
+        Ok(Size {
+            disk: disk_size(&metadata),
+            logical: metadata.len(),
+        })
+    }
+
     fn estimates(&self) -> Estimates {
         Estimates {
             disk: !cfg!(unix),
@@ -116,18 +126,19 @@ fn disk_size(metadata: &Metadata) -> u64 {
     logical.checked_next_multiple_of(4096).unwrap_or(logical)
 }
 
-/// Só arquivos com mais de um nome precisam de identidade.
 #[cfg(unix)]
 fn links(metadata: &Metadata) -> Links {
     use std::os::unix::fs::MetadataExt;
-    if metadata.nlink() < 2 || metadata.is_dir() {
-        return Links::Single;
-    }
     // A varredura não sai do volume, então o número do arquivo basta.
-    Links::Shared(hectare_core::FileKey(metadata.ino().into()))
+    let key = hectare_core::FileKey(metadata.ino().into());
+    match metadata.nlink() {
+        _ if metadata.is_dir() => Links::Unknown,
+        0 | 1 => Links::Single(key),
+        _ => Links::Shared(key),
+    }
 }
 
 #[cfg(not(unix))]
 fn links(_: &Metadata) -> Links {
-    Links::Single
+    Links::Unknown
 }

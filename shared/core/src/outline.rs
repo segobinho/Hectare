@@ -63,6 +63,7 @@ impl<'a> Summary<'a> {
                 exts: ExtTable::default(),
                 links: Vec::new(),
                 identities: Identities::default(),
+                remembered: Identities::default(),
                 removed: 0,
             },
         };

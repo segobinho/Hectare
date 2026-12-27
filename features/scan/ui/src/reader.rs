@@ -5,14 +5,17 @@ use crate::{
     preferences::ReadingPreferences,
 };
 use gpui_kit::{
-    AppContext as _, Context, Entity, EventEmitter, PathPromptOptions, Subscription, Task,
+    App, AppContext as _, Context, Entity, EventEmitter, PathPromptOptions, SharedString,
+    Subscription, Task,
 };
 use hectare_core::{ByteSize, Preview};
 use hectare_design::Design;
 use hectare_scan::{
-    Control, FallbackReason, Issues, Options, Progress, Scan, ScanError, UsedEngine, scan, volumes,
+    Control, FallbackReason, Issues, Options, Progress, Scan, ScanError, UsedEngine, Watch, scan,
+    volumes,
 };
 use hectare_session::{Content, Place, Reading, Session};
+use live::Live;
 use std::{
     io,
     path::{Path, PathBuf},
@@ -20,8 +23,11 @@ use std::{
     time::Duration,
 };
 
+mod live;
 #[cfg(test)]
 mod tests;
+
+pub use live::Following;
 
 /// Intervalo entre duas atualizações da tela durante a leitura.
 const REFRESH: Duration = Duration::from_millis(100);
@@ -49,6 +55,7 @@ pub struct Reader {
     run: Option<Run>,
     outcome: Option<Outcome>,
     failure: Option<Failure>,
+    live: Live,
     /// A pessoa fechou o aviso desta leitura.
     is_notice_closed: bool,
     disks_task: Task<()>,
@@ -76,6 +83,15 @@ impl Drop for Run {
     fn drop(&mut self) {
         self.control.cancel();
     }
+}
+
+/// O que a faixa de andamento mostra.
+pub(crate) struct ShownProgress<'a> {
+    /// O que está sendo lido.
+    pub name: SharedString,
+    pub progress: &'a Progress,
+    /// Total esperado, se der para saber.
+    pub expected: Option<ByteSize>,
 }
 
 /// O que se sabe de uma leitura que terminou.
@@ -112,7 +128,10 @@ impl Reader {
     ) -> Self {
         let subscriptions = [
             // Uma pasta aberta durante a leitura aparece no próximo retrato.
-            cx.observe(&session, |this, _, cx| this.follow(cx)),
+            cx.observe(&session, |this, _, cx| {
+                this.follow(cx);
+                this.watch_shown(cx);
+            }),
             cx.observe_global::<Design>(|this, cx| this.translate_place(cx)),
         ];
         let mut this = Self {
@@ -122,6 +141,7 @@ impl Reader {
             run: None,
             outcome: None,
             failure: None,
+            live: Live::default(),
             is_notice_closed: false,
             disks_task: Task::ready(()),
             _subscriptions: subscriptions,
@@ -175,20 +195,34 @@ impl Reader {
         });
         self.failure = None;
         self.is_notice_closed = false;
+        self.live = Live::default();
 
         let control = Arc::new(Control::new());
         let options = Options {
             elevate: self.preferences.fast_read,
             ignored: self.preferences.ignored.clone(),
+            updatable: true,
             ..Options::default()
         };
+        self.live.ignored.clone_from(&options.ignored);
+        let follow = self.preferences.follow;
         let work = cx.background_spawn({
             let (control, path) = (control.clone(), path.clone());
-            async move { scan(&path, &options, &control) }
+            async move {
+                // Começa antes, para que nada do que mudar no meio se perca.
+                let watch = follow.then(|| Watch::new(&path).ok()).flatten();
+                (scan(&path, &options, &control), watch)
+            }
         });
         let work = cx.spawn(async move |this, cx| {
-            let result = work.await;
-            let _ = this.update(cx, |this, cx| this.finish(&path, result, cx));
+            let (result, watch) = work.await;
+            let _ = this.update(cx, |this, cx| {
+                let is_whole = result.as_ref().is_ok_and(|scan| !scan.cancelled);
+                this.finish(&path, result, cx);
+                if is_whole && let Some(watch) = watch {
+                    this.start_following(watch, cx);
+                }
+            });
         });
         let refresh = cx.spawn(async move |this, cx| {
             loop {
@@ -343,10 +377,17 @@ impl Reader {
         &self.disks
     }
 
-    /// Andamento e o total esperado, se houver.
-    pub(crate) fn progress(&self) -> Option<(&Progress, Option<ByteSize>)> {
-        let run = self.active()?;
-        Some((&run.progress, run.expected))
+    /// Andamento da leitura ou da pasta que a pessoa pediu para reler.
+    pub(crate) fn shown_progress(&self, cx: &App) -> Option<ShownProgress<'_>> {
+        let Some(run) = self.active() else {
+            return self.live.shown_progress();
+        };
+        let place = self.session.read(cx).place();
+        Some(ShownProgress {
+            name: place.map(|place| place.name.clone()).unwrap_or_default(),
+            progress: &run.progress,
+            expected: run.expected,
+        })
     }
 
     pub(crate) fn is_waiting(&self) -> bool {

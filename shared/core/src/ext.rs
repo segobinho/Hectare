@@ -35,7 +35,7 @@ impl ExtId {
     }
 
     pub(crate) const NONE: Self = Self(0);
-    const OTHER: Self = Self(1);
+    pub(crate) const OTHER: Self = Self(1);
     /// Posição da primeira extensão de verdade.
     const FIRST: usize = 2;
 }

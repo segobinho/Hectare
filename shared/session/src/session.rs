@@ -105,6 +105,8 @@ pub struct Session {
     cleanup: CleanupList,
     /// A leitura foi até o fim, e nenhuma outra começou depois dela.
     is_whole: bool,
+    /// O disco do lugar aberto foi desconectado.
+    is_disconnected: bool,
 }
 
 impl Session {
@@ -124,6 +126,7 @@ impl Session {
         self.place = Some(place);
         self.reading += 1;
         self.is_whole = false;
+        self.is_disconnected = false;
         cx.notify();
         Reading(self.reading)
     }
@@ -181,6 +184,33 @@ impl Session {
         if self.is_current(reading) {
             self.is_whole = false;
             self.put(tree, cx);
+        }
+    }
+
+    /// Troca a árvore `old` por `new`, porque algo mudou ou foi apagado no disco.
+    /// O que está aberto continua como está.
+    ///
+    /// Se `old` já não está na tela, descarta `new` e devolve `false`.
+    pub fn update_tree(
+        &mut self,
+        old: &Arc<Tree>,
+        new: Arc<Tree>,
+        cx: &mut Context<'_, Self>,
+    ) -> bool {
+        let is_shown = matches!(&self.content, Content::Ready(tree) if Arc::ptr_eq(tree, old));
+        if is_shown {
+            self.selected.take_if(|item| new.find(item).is_none());
+            self.put(new, cx);
+        }
+        is_shown
+    }
+
+    /// Informa se o disco do lugar aberto está conectado. Sem ele, nada pode ser
+    /// apagado.
+    pub fn set_connected(&mut self, is_connected: bool, cx: &mut Context<'_, Self>) {
+        if self.is_disconnected == is_connected {
+            self.is_disconnected = !is_connected;
+            cx.notify();
         }
     }
 

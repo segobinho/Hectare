@@ -52,7 +52,9 @@ pub(crate) fn elect(store: &mut Store) {
             .min_by(|&a, &b| compare_paths(store, a, b));
         for link in names {
             let shared = Some(link.node) != first;
-            store.node_mut(link.node).flags.set(Flags::SHARED, shared);
+            let flags = &mut store.node_mut(link.node).flags;
+            flags.set(Flags::SHARED, shared);
+            flags.set(Flags::LINKED, true);
         }
     }
     store.links = links;

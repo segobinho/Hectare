@@ -76,6 +76,14 @@ impl ItemPath {
     }
 }
 
+impl<'a> FromIterator<&'a [u8]> for ItemPath {
+    /// Junta os nomes da raiz até o item.
+    fn from_iter<T: IntoIterator<Item = &'a [u8]>>(names: T) -> Self {
+        let names: Vec<_> = names.into_iter().collect();
+        Self(names.join(&SEPARATOR).into())
+    }
+}
+
 impl Default for ItemPath {
     fn default() -> Self {
         Self::root()
@@ -113,7 +121,6 @@ impl Tree {
             names.push(entry.name());
             entry = self.get(parent)?;
         }
-        names.reverse();
-        Some(ItemPath(names.join(&SEPARATOR).into()))
+        Some(names.into_iter().rev().collect())
     }
 }

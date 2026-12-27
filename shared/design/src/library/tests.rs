@@ -21,6 +21,8 @@ fn built_in_themes_are_readable() {
                 bar_text,
                 bar_muted,
                 bar_border,
+                bar_success,
+                bar_warning,
                 background,
                 panel,
                 text,
@@ -63,6 +65,8 @@ fn built_in_themes_are_readable() {
             for (name, one, two) in [
                 ("borda", border, background),
                 ("borda da barra", bar_border, bar),
+                ("deu certo na barra", bar_success, bar),
+                ("atenção na barra", bar_warning, bar),
                 ("tamanho", fill, panel),
                 ("foco", focus, background),
             ] {

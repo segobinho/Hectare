@@ -2,6 +2,8 @@
 
 Lê uma pasta inteira e diz quanto espaço cada parte dela ocupa. É usada pelo programa com janela e pelo comando `hectare scan`. Também lista os discos.
 
+Enquanto o programa está aberto, relê sozinha as pastas que mudaram.
+
 Tem três partes:
 
 - `engine/` (`hectare-scan`) lê as pastas.
@@ -44,6 +46,8 @@ Uma pasta enorme é enviada em partes de 128 KB, por um canal só dela. Enquanto
 | --- | --- |
 | `options.rs`, `progress.rs`, `issue.rs` | escolhas, andamento, cancelamento e problemas |
 | `ignored.rs` | pastas que não devem ser lidas |
+| `watch.rs` | avisos do sistema sobre o que mudou |
+| `rescan.rs` | relê algumas pastas e atualiza a árvore |
 | `follow.rs` | retratos da árvore durante a leitura |
 | `walker.rs`, `worker.rs` | dona da árvore e threads que leem |
 | `sys/windows/` | leitura de NTFS e ReFS |
@@ -68,6 +72,26 @@ Uma pasta enorme é enviada em partes de 128 KB, por um canal só dela. Enquanto
 - **Na leitura rápida, a tabela só aparece perto do fim.** A MFT não vem em ordem de pastas, e a árvore é montada depois dela. A quantidade e a barra andam desde o começo.
 
 As telas aprovadas estão em `docs/telas.md`.
+
+### Atualização ao vivo
+
+1. `Watch` começa antes da varredura, para que nada do que mudar no meio se perca.
+2. Cada aviso vira uma pasta para reler: só a lista dela ou, quando uma pasta chega, tudo que há dentro.
+3. `ui/src/reader/live.rs` recolhe os avisos a cada 250 ms e chama `rescan` em segundo plano, com uma thread.
+4. A `Session` troca a árvore, e a pasta aberta, a seleção e a lista de limpeza ficam como estavam.
+
+- **O aviso só diz onde olhar.** O valor vem sempre de uma leitura nova. Um aviso repetido ou fora de ordem não estraga nada.
+- **Depois de cada releitura há um descanso de 20 vezes o que ela custou, entre 0,5 s e 10 s.** Reler um disco que não para de mudar ocupa no máximo 5% de um núcleo. O mínimo de 0,5 s existe porque a tabela e o gráfico também são refeitos. O limite de 10 s evita que uma pasta enorme, copiada de uma vez, deixe a tela parada por minutos.
+- **Se um aviso se perder ou mais de 10 mil pastas estiverem à espera, o acompanhamento para e a tela avisa.** Adivinhar deixaria um número errado sem ninguém saber.
+- **A cada 5 s, a identidade do lugar é conferida.** O nome não basta: outro disco pode receber a mesma letra. Quando o lugar volta, tudo nele é relido, porque pode ter mudado em outro computador.
+- **Durante a pergunta e a exclusão, nada é trocado.** O que mudar espera.
+- **Uma pasta que não abre fica com o valor antigo.** Vale também para o que só a leitura rápida viu.
+- **As pastas ignoradas são as da leitura que está na tela.** Mudar a lista vale a partir da próxima.
+- **`notify` recebe os avisos.** Cada sistema tem uma chamada própria, e a do Windows exigiria mais `unsafe`.
+
+Medido na Etapa 13, com a janela aberta sobre 100 mil arquivos e 10 mudanças por segundo durante 1 hora: 3,9% de um núcleo em média, e a tabela terminou igual à de uma leitura nova. Sem mudanças, 0,9% de um núcleo.
+
+Com mudanças sem parar, o descanso faz a tela se atualizar a cada 1,5 s com 1 milhão de itens e a cada 5 s ou mais com 3,3 milhões. São estimativas, a partir do custo de trocar a árvore em memória.
 
 ### Motor MFT
 
@@ -155,6 +179,8 @@ cargo test -p hectare-scan -p hectare-ntfs
 
 `tests/real_folders.rs` compara a varredura com a simples em pastas temporárias. `src/walker/tests.rs` usa um disco simulado para pastas enormes, falhas e cancelamento. Os testes de `sys/` comparam cada leitor com o portátil.
 
+`tests/live.rs` faz 10 mil mudanças ao acaso em uma pasta temporária e compara a árvore atualizada com uma varredura nova. `HECTARE_SEED` escolhe o primeiro sorteio, e `HECTARE_SEEDS` diz quantos são.
+
 O teste de 10 milhões de itens confere a memória e roda sozinho:
 
 ```
@@ -231,6 +257,8 @@ O cache não pôde ser esvaziado por completo, então os números do HD são apr
 - **Windows:** o motor comum não marca como compactados alguns arquivos que o Windows compacta por fora do NTFS, porque parecem esparsos. O tamanho está certo, e o motor MFT marca.
 - **Motor MFT:** mudanças dos últimos segundos podem ainda não estar no disco. Arquivos criados ou apagados durante a leitura podem ficar de fora ou aparecer com o tamanho anterior.
 - **Motor MFT:** vê pastas que o Windows não deixa listar, como `System Volume Information`. O total pode ser maior que o do motor comum.
+- **Linux:** só as pastas que estão na tela são acompanhadas, porque o sistema limita quantas podem ser.
+- **Alguns discos de rede não avisam o que muda.** Neles, o sinal “Ao vivo” não aparece.
 - **macOS:** usa a leitura portátil e não tem lista de discos.
 - Um item cujos dados não puderam ser lidos não aparece na árvore, só nos problemas.
 - Uma leitura presa no sistema, como a de um disco de rede que não responde, atrasa o fim da varredura cancelada. A janela não espera por ela, mas o comando `hectare scan` espera.

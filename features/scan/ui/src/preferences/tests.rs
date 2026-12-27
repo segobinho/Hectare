@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 fn survives_being_written_and_read() {
     let mut preferences = ReadingPreferences {
         fast_read: false,
+        follow: false,
         ignored: vec![PathBuf::from("/dados/cópias")],
         recent: Vec::new(),
     };

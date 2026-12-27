@@ -54,6 +54,7 @@ impl<T: Copy> Pages<T> {
         }
     }
 
+    #[cfg(test)]
     pub(crate) fn iter(&self) -> impl Iterator<Item = &T> {
         self.pages.iter().flatten()
     }

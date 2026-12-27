@@ -1,6 +1,6 @@
 //! Menu do botão direito, igual na tabela e no gráfico.
 
-use crate::actions::{CopyPath, EnterFolder, SearchFolder};
+use crate::actions::{CopyPath, EnterFolder, ReadFolder, SearchFolder};
 use gpui_kit::{
     App, ClipboardItem, Entity,
     assets::IconName,
@@ -11,7 +11,7 @@ use gpui_kit::{
     prelude::FluentBuilder as _,
 };
 use hectare_core::ItemPath;
-use hectare_session::{Listed, RevealItem, Session, ToggleCleanup, ToggleSelected};
+use hectare_session::{Content, Listed, RevealItem, Session, ToggleCleanup, ToggleSelected};
 use rust_i18n::t;
 
 /// Copia o caminho completo de um item.
@@ -31,6 +31,7 @@ pub(crate) fn item_menu(
 ) -> PopupMenu {
     let state = session.read(cx);
     let can_clean = state.can_clean();
+    let is_ready = matches!(state.content(), Content::Ready(_));
     let listed = state.cleanup().status(&path);
     menu.when(can_enter, |menu| {
         let (session, folder) = (session.clone(), path.clone());
@@ -65,6 +66,17 @@ pub(crate) fn item_menu(
             .icon(Icon::new(IconName::Copy))
             .action(Box::new(CopyPath))
             .on_click(move |_, _, cx| copy_path(&session, &path, cx))
+    })
+    .when(can_enter, |menu| {
+        let read = ReadFolder(path.clone());
+        menu.item(
+            PopupMenuItem::new(t!("menu.read_again"))
+                .icon(Icon::new(IconName::RefreshCw))
+                .disabled(!is_ready)
+                .on_click(move |_, window, cx| {
+                    window.dispatch_action(Box::new(read.clone()), cx);
+                }),
+        )
     })
     .item({
         let label = if listed == Listed::No {

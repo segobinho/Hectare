@@ -16,8 +16,10 @@ pub(crate) struct Store {
     pub(crate) names: NamePages,
     pub(crate) exts: ExtTable,
     pub(crate) links: Vec<HardLink>,
-    /// Vazio na árvore pronta.
+    /// Arquivos que podem ter outros nomes. Vazio na árvore pronta.
     pub(crate) identities: Identities,
+    /// Identidade de todos os arquivos, se ela precisa ser lembrada.
+    pub(crate) remembered: Identities,
     /// Quantas posições de `nodes` estão vazias.
     pub(crate) removed: usize,
 }
@@ -68,6 +70,7 @@ impl Store {
         self.dirs.shrink();
         self.names.shrink();
         self.links.shrink_to_fit();
+        self.remembered.shrink();
     }
 
     pub(crate) fn memory(&self) -> usize {
@@ -76,5 +79,6 @@ impl Store {
             + self.links.capacity() * size_of::<HardLink>()
             + self.names.memory()
             + self.exts.memory()
+            + self.remembered.memory()
     }
 }

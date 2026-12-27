@@ -2,7 +2,7 @@
 
 Analisador de armazenamento em Rust, com interface em [GPUI](https://github.com/zed-industries/gpui). Mostra o que ocupa espaço no disco e ajuda a liberar.
 
-**Situação:** em desenvolvimento, na Etapa 12 de 16. O programa com janela já lê um disco ou uma pasta e mostra o resultado em uma tabela em árvore, em treemap e em sunburst. Também busca arquivos por nome, tipo, tamanho e idade, e exporta o resultado. O que não serve mais vai para a Lixeira ou é excluído, depois de conferido. Com a sua permissão, lê um disco NTFS inteiro pela tabela de arquivos dele.
+**Situação:** em desenvolvimento, na Etapa 13 de 16. O programa com janela já lê um disco ou uma pasta e mostra o resultado em uma tabela em árvore, em treemap e em sunburst. Também busca arquivos por nome, tipo, tamanho e idade, e exporta o resultado. O que não serve mais vai para a Lixeira ou é excluído, depois de conferido. Enquanto está aberto, o programa relê sozinho as pastas que mudam. Com a sua permissão, lê um disco NTFS inteiro pela tabela de arquivos dele.
 
 ## Objetivos
 
