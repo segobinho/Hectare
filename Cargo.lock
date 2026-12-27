@@ -3535,6 +3535,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "hectare-snapshot"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "criterion",
+ "flate2",
+ "hectare-core",
+ "hectare-testkit",
+ "jiff 1.1.1",
+ "proptest",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.24",
+]
+
+[[package]]
 name = "hectare-testkit"
 version = "0.1.0"
 dependencies = [

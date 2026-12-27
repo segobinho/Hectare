@@ -9,6 +9,7 @@ members = [
   "features/analyze/ui",
   "features/cleanup/logic",
   "features/cleanup/ui",
+  "features/compare/logic",
   "features/explore/ui",
   "features/scan/engine",
   "features/scan/ntfs",
@@ -32,10 +33,14 @@ publish = false
 [workspace.dependencies]
 clap = { version = "4.6", features = ["derive"] }
 criterion = { version = "0.8", default-features = false }
+# Já vem com o GPUI. Confere se uma leitura salva está inteira.
+crc32fast = "1.5"
 crossbeam-deque = "0.8"
 # Já vem com o GPUI. Acha Documentos, Downloads e outras pastas da pessoa.
 dirs = "6.0"
 embed-resource = "3.0"
+# Já vem com o GPUI. Compacta as leituras salvas, em Rust puro.
+flate2 = "1.1"
 # Versão exata: o GPUI ainda muda bastante de uma para outra.
 gpui-kit = { version = "=1.1.0", default-features = false, features = ["gpui-pre", "component", "assets", "x11"] }
 hectare-analyze = { path = "features/analyze/logic" }
@@ -50,6 +55,7 @@ hectare-ops-ui = { path = "features/cleanup/ui" }
 hectare-scan = { path = "features/scan/engine" }
 hectare-scan-ui = { path = "features/scan/ui" }
 hectare-session = { path = "shared/session" }
+hectare-snapshot = { path = "features/compare/logic" }
 hectare-testkit = { path = "shared/testkit" }
 hectare-viz = { path = "shared/viz" }
 # Já vem com o GPUI. Tira os acentos na busca.

@@ -1,7 +1,7 @@
 //! Grava uma lista de arquivos, para planilha ou para outro programa.
 
 use crate::Hit;
-use hectare_core::{Entry, FileKind, Timestamp, Tree};
+use hectare_core::{Entry, FileKind, Timestamp, Tree, write_csv_cell};
 use jiff::tz::TimeZone;
 use serde_json::json;
 use std::{
@@ -60,7 +60,7 @@ impl Export<'_> {
                 if index > 0 {
                     write!(output, "{}", table.separator)?;
                 }
-                write_cell(output, cell, table.separator)?;
+                write_csv_cell(output, cell, table.separator)?;
             }
             output.write_all(b"\r\n")
         };
@@ -173,17 +173,6 @@ fn date(time: Timestamp, zone: &TimeZone) -> Option<String> {
     let time = jiff::Timestamp::from_second(time.unix()).ok()?;
     let time = zone.to_datetime(time);
     Some(time.strftime("%Y-%m-%d %H:%M:%S").to_string())
-}
-
-fn write_cell(output: &mut dyn Write, cell: &str, separator: char) -> io::Result<()> {
-    let is_formula = cell.starts_with(['=', '+', '-', '@', '\t', '\r']);
-    let needs_quotes = cell.contains([separator, '"', '\n', '\r']);
-    let guard = if is_formula { "'" } else { "" };
-    if needs_quotes {
-        write!(output, "\"{guard}{}\"", cell.replace('"', "\"\""))
-    } else {
-        write!(output, "{guard}{cell}")
-    }
 }
 
 const fn kind_name(kind: FileKind) -> &'static str {

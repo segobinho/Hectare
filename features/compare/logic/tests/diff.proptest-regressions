@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 8193c5094cdc008b14d24242e59075148bd311052f9b444faaf44a68802b8275 # shrinks to old = Model { nodes: [Node { parent: 0, name: [], content: Dir(Full), removed: false }] }, edits = [Replace(Index(0), Model { nodes: [Node { parent: 0, name: [], content: Dir(Full), removed: false }, Node { parent: 0, name: [97], content: Leaf(Leaf { kind: File, disk: 512, logical: 0, modified: 0, key: None }), removed: false }] })]

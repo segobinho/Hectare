@@ -1,7 +1,7 @@
 //! Consulta da árvore pronta.
 
 use crate::{
-    ByteSize, ExtId, Extension, TreeBuilder,
+    ByteSize, ExtId, Extension, FileKey, TreeBuilder,
     node::{Attributes, EntryKind, Flags, Node, NodeId, Timestamp},
     store::Store,
 };
@@ -100,6 +100,15 @@ impl Tree {
     /// As duas primeiras são [`Extension::None`] e [`Extension::Other`].
     pub fn extensions(&self) -> impl Iterator<Item = Extension<'_>> {
         self.store.exts.all()
+    }
+
+    /// Os nomes dos arquivos que têm mais de um, com o mesmo [`FileKey`] em
+    /// todos os nomes de um arquivo. Os do mesmo arquivo vêm juntos.
+    pub fn linked_files(&self) -> impl Iterator<Item = (FileKey, NodeId)> {
+        let links = self.store.links.iter();
+        links
+            .filter(|link| self.store.live(link.node()).is_some())
+            .map(|link| (link.key(), link.node()))
     }
 
     /// Memória usada e espaço vazio.
