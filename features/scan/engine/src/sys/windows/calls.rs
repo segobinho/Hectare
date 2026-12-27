@@ -360,16 +360,18 @@ pub(super) fn file_system_of(file: &File) -> io::Result<OsString> {
 }
 
 /// Nome e sistema de arquivos do volume que começa em `root`, como `C:\`.
-pub(super) fn volume_names(root: &OsStr) -> io::Result<(OsString, OsString)> {
+pub(super) fn volume_names(root: &OsStr) -> io::Result<(OsString, OsString, u32)> {
     let (root, mut label, mut system) = (wide(root), [0; NAME], [0; NAME]);
-    // SAFETY: `root` termina em zero, os dois textos têm o tamanho informado,
-    // e os ponteiros nulos dizem que os outros dados não interessam.
+    let mut serial = 0;
+    // SAFETY: `root` termina em zero, os dois textos têm o tamanho informado, o
+    // número é uma variável local, e os ponteiros nulos dizem que os outros
+    // dados não interessam.
     let done = unsafe {
         GetVolumeInformationW(
             root.as_ptr(),
             label.as_mut_ptr(),
             NAME as u32,
-            ptr::null_mut(),
+            &raw mut serial,
             ptr::null_mut(),
             ptr::null_mut(),
             system.as_mut_ptr(),
@@ -377,7 +379,7 @@ pub(super) fn volume_names(root: &OsStr) -> io::Result<(OsString, OsString)> {
         )
     };
     check(done)?;
-    Ok((until_zero(&label), until_zero(&system)))
+    Ok((until_zero(&label), until_zero(&system), serial))
 }
 
 /// Espaço total e espaço livre do volume que começa em `root`.

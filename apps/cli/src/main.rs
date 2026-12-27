@@ -3,16 +3,18 @@
 #![forbid(unsafe_code)]
 
 mod args;
+mod compare;
 mod report;
 mod search;
 
-use args::{Args, Command, ReadArgs, ScanArgs, SearchArgs, VolumesArgs};
+use args::{Args, Command, HowArgs, ScanArgs, SearchArgs, VolumesArgs};
 use clap::Parser;
 use hectare_core::Completeness;
 use hectare_scan::{Control, Options, Scan, ScanError, run_helper, scan, volumes};
 use std::{
     error::Error,
     io::{self, IsTerminal, Write},
+    path::Path,
     process::ExitCode,
     sync::mpsc::{self, RecvTimeoutError},
     thread,
@@ -33,6 +35,8 @@ fn main() -> ExitCode {
     let result = match Args::parse().command {
         Command::Scan(args) => show_scan(&args),
         Command::Search(args) => show_search(&args),
+        Command::Save(args) => compare::save(&args),
+        Command::Diff(args) => compare::diff(&args),
         Command::Volumes(args) => show_volumes(&args),
     };
     match result {
@@ -53,7 +57,7 @@ fn main() -> ExitCode {
 /// Varre e mostra. Devolve se tudo pôde ser lido.
 fn show_scan(args: &ScanArgs) -> Result<bool, Box<dyn Error>> {
     let start = Instant::now();
-    let scan = scan_with_progress(&args.read)?;
+    let scan = scan_with_progress(&args.read.path, &args.read.how)?;
     let elapsed = start.elapsed();
     let mut output = io::stdout().lock();
     if args.json {
@@ -67,7 +71,7 @@ fn show_scan(args: &ScanArgs) -> Result<bool, Box<dyn Error>> {
 
 /// Varre e procura. Devolve se tudo pôde ser lido.
 fn show_search(args: &SearchArgs) -> Result<bool, Box<dyn Error>> {
-    let scan = scan_with_progress(&args.read)?;
+    let scan = scan_with_progress(&args.read.path, &args.read.how)?;
     search::run(args, &scan)?;
     Ok(is_complete(&scan))
 }
@@ -89,7 +93,7 @@ fn show_volumes(args: &VolumesArgs) -> Result<bool, Box<dyn Error>> {
     Ok(true)
 }
 
-fn scan_with_progress(args: &ReadArgs) -> Result<Scan, ScanError> {
+fn scan_with_progress(path: &Path, args: &HowArgs) -> Result<Scan, ScanError> {
     let control = Control::new();
     let options = Options {
         threads: args.threads,
@@ -99,7 +103,7 @@ fn scan_with_progress(args: &ReadArgs) -> Result<Scan, ScanError> {
         updatable: false,
     };
     if !io::stderr().is_terminal() {
-        return scan(&args.path, &options, &control);
+        return scan(path, &options, &control);
     }
     thread::scope(|scope| {
         let (done, finished) = mpsc::channel::<()>();
@@ -111,7 +115,7 @@ fn scan_with_progress(args: &ReadArgs) -> Result<Scan, ScanError> {
             }
             eprint!("\r\x1b[K");
         });
-        let scan = scan(&args.path, &options, control);
+        let scan = scan(path, &options, control);
         drop(done);
         scan
     })

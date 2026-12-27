@@ -8,11 +8,13 @@ use crate::{
 use hectare_core::Tree;
 use jiff::tz::TimeZone;
 use std::{
+    env,
     fs::{self, File},
     io::{self, BufReader, BufWriter},
     path::{Path, PathBuf},
     time::{Duration, SystemTime},
 };
+use tempfile::NamedTempFile;
 
 #[cfg(test)]
 mod tests;
@@ -27,6 +29,9 @@ const UNFINISHED: &str = ".tmp";
 /// Um arquivo inacabado mais velho do que isto é de um programa que foi
 /// interrompido.
 const ABANDONED: Duration = Duration::from_hours(24);
+
+/// A pasta do Hectare dentro da pasta de dados da pessoa.
+const FOLDER: &str = "Hectare/snapshots";
 
 /// Uma leitura salva.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -64,6 +69,24 @@ impl Library {
     #[must_use]
     pub const fn new(folder: PathBuf) -> Self {
         Self { folder }
+    }
+
+    /// A pasta de quem está usando o computador, que não é sincronizada com
+    /// outros. `None` se o sistema não a informar.
+    #[must_use]
+    pub fn standard() -> Option<Self> {
+        let home = || variable("HOME");
+        let data = if cfg!(windows) {
+            variable("LOCALAPPDATA")?
+        } else if cfg!(target_os = "macos") {
+            home()?.join("Library/Application Support")
+        } else {
+            // A especificação XDG manda ignorar um caminho relativo.
+            variable("XDG_DATA_HOME")
+                .filter(|path| path.is_absolute())
+                .or_else(|| Some(home()?.join(".local/share")))?
+        };
+        Some(Self::new(data.join(FOLDER)))
     }
 
     /// A pasta.
@@ -139,7 +162,16 @@ impl Library {
     }
 }
 
-/// Grava uma leitura em `path`, trocando o arquivo que houver.
+/// Grava uma leitura em `path`, como [`replace`].
+///
+/// # Errors
+///
+/// Os de [`replace`] e os de [`write`](write()).
+pub fn save(path: &Path, tree: &Tree, details: Details) -> io::Result<()> {
+    replace(path, |output| write(tree, details, output))
+}
+
+/// Grava um arquivo em `path` com `write`, trocando o que houver.
 ///
 /// O conteúdo vai antes para um arquivo ao lado. Se algo falhar no meio, o que
 /// existia em `path` continua igual.
@@ -147,7 +179,10 @@ impl Library {
 /// # Errors
 ///
 /// Os de criar, escrever ou renomear o arquivo.
-pub fn save(path: &Path, tree: &Tree, details: Details) -> io::Result<()> {
+pub fn replace(
+    path: &Path,
+    write: impl FnOnce(&mut BufWriter<NamedTempFile>) -> io::Result<()>,
+) -> io::Result<()> {
     let folder = match path.parent() {
         Some(folder) if folder != Path::new("") => folder,
         _ => Path::new("."),
@@ -158,13 +193,19 @@ pub fn save(path: &Path, tree: &Tree, details: Details) -> io::Result<()> {
         .suffix(UNFINISHED)
         .tempfile_in(folder)?;
     let mut output = BufWriter::new(unfinished);
-    write(tree, details, &mut output)?;
+    write(&mut output)?;
     let unfinished = output
         .into_inner()
         .map_err(io::IntoInnerError::into_error)?;
     unfinished.as_file().sync_all()?;
     unfinished.persist(path)?;
     Ok(())
+}
+
+fn variable(name: &str) -> Option<PathBuf> {
+    env::var_os(name)
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
 }
 
 /// Nome que ajuda a achar o arquivo na pasta, como `C 2026-12-27 14-30`.

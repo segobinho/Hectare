@@ -36,6 +36,14 @@ pub(crate) fn volumes() -> io::Result<Vec<Volume>> {
     Ok(choose(mounts).iter().filter_map(describe).collect())
 }
 
+/// O volume montado mais perto de `path`.
+pub(crate) fn volume_of(path: &Path) -> Option<Volume> {
+    let mounts = parse(&fs::read("/proc/self/mountinfo").ok()?);
+    let around = mounts.iter().filter(|mount| path.starts_with(&mount.root));
+    // Entre dois no mesmo lugar, vale o que foi montado por último.
+    describe(around.max_by_key(|mount| mount.root.as_os_str().len())?)
+}
+
 fn parse(list: &[u8]) -> Vec<Mount> {
     let lines = list.split(|&byte| byte == b'\n');
     lines.filter_map(parse_line).collect()
@@ -106,6 +114,7 @@ fn describe(mount: &Mount) -> Option<Volume> {
         root: mount.root.clone(),
         label: None,
         file_system: mount.file_system.clone(),
+        id: (space.f_fsid != 0).then_some(space.f_fsid),
         total: size(space.f_blocks),
         free: size(space.f_bavail),
         media: media_of(mount),

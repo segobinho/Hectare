@@ -17,6 +17,7 @@ clap.workspace = true
 hectare-analyze.workspace = true
 hectare-core.workspace = true
 hectare-scan.workspace = true
+hectare-snapshot.workspace = true
 jiff.workspace = true
 serde_json.workspace = true
 

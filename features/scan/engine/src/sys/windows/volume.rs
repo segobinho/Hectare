@@ -3,7 +3,13 @@
 use super::calls;
 use crate::volume::{Media, Volume};
 use hectare_core::ByteSize;
-use std::{ffi::OsStr, fs::OpenOptions, io, os::windows::fs::OpenOptionsExt};
+use std::{
+    ffi::OsStr,
+    fs::OpenOptions,
+    io,
+    os::windows::fs::OpenOptionsExt,
+    path::{Component, Path, Prefix},
+};
 use windows_sys::Win32::{
     Storage::FileSystem::SYNCHRONIZE, System::WindowsProgramming::DRIVE_REMOTE,
 };
@@ -19,14 +25,26 @@ pub(crate) fn volumes() -> io::Result<Vec<Volume>> {
     Ok(roots.filter_map(|root| describe(&root).ok()).collect())
 }
 
+/// O volume da letra com que `path` começa.
+pub(crate) fn volume_of(path: &Path) -> Option<Volume> {
+    let Some(Component::Prefix(prefix)) = path.components().next() else {
+        return None;
+    };
+    let (Prefix::Disk(letter) | Prefix::VerbatimDisk(letter)) = prefix.kind() else {
+        return None;
+    };
+    describe(&format!("{}:\\", char::from(letter))).ok()
+}
+
 fn describe(root: &str) -> io::Result<Volume> {
     let name = OsStr::new(root);
-    let (label, system) = calls::volume_names(name)?;
+    let (label, system, id) = calls::volume_names(name)?;
     let (total, free) = calls::space(name)?;
     Ok(Volume {
         root: root.into(),
         label: (!label.is_empty()).then_some(label),
         file_system: system.to_string_lossy().into_owned(),
+        id: (id != 0).then_some(id.into()),
         total: ByteSize::new(total),
         free: ByteSize::new(free),
         media: media(root),

@@ -25,7 +25,7 @@ pub use issue::{Issue, IssueKind, Issues, Operation};
 pub use options::Options;
 pub use progress::{Control, Progress};
 pub use rescan::{Changes, rescan};
-pub use volume::{Media, Volume, volumes};
+pub use volume::{Media, Volume, volume_of, volumes};
 pub use watch::{Anchor, Notices, Watch, WatchError};
 
 use follow::Target;

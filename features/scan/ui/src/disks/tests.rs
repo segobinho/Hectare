@@ -11,6 +11,7 @@ fn only_the_start_of_a_disk_has_its_space() {
         root: "/dados".into(),
         label: None,
         file_system: "ext4".into(),
+        id: None,
         total,
         free,
         media: Media::Unknown,

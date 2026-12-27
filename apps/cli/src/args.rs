@@ -23,6 +23,10 @@ pub(crate) enum Command {
     Scan(ScanArgs),
     /// Varre uma pasta e procura arquivos dentro dela.
     Search(SearchArgs),
+    /// Varre uma pasta e salva o resultado, para comparar depois.
+    Save(SaveArgs),
+    /// Mostra o que mudou entre duas leituras salvas, ou entre uma e agora.
+    Diff(DiffArgs),
     /// Lista os discos que podem ser varridos.
     Volumes(VolumesArgs),
 }
@@ -34,12 +38,19 @@ pub(crate) struct VolumesArgs {
     pub(crate) json: bool,
 }
 
-/// Como ler o disco.
+/// O que ler, e como.
 #[derive(Debug, clap::Args)]
 pub(crate) struct ReadArgs {
     /// Pasta a varrer.
     #[arg(value_name = "PASTA")]
     pub(crate) path: PathBuf,
+    #[command(flatten)]
+    pub(crate) how: HowArgs,
+}
+
+/// Como ler o disco.
+#[derive(Debug, clap::Args)]
+pub(crate) struct HowArgs {
     /// Quantas threads leem o disco, até 32 [padrão: duas por núcleo].
     #[arg(long, value_name = "N")]
     pub(crate) threads: Option<NonZeroUsize>,
@@ -86,6 +97,39 @@ pub(crate) struct SearchArgs {
     /// Só uma faixa de idade.
     #[arg(long, value_enum, value_name = "FAIXA")]
     pub(crate) age: Option<AgeArg>,
+    /// Escreve uma planilha CSV.
+    #[arg(long, group = "format")]
+    pub(crate) csv: bool,
+    /// Escreve em JSON.
+    #[arg(long, group = "format")]
+    pub(crate) json: bool,
+    /// Grava a planilha ou o JSON neste arquivo, no lugar da tela.
+    #[arg(long, value_name = "ARQUIVO", requires = "format")]
+    pub(crate) output: Option<PathBuf>,
+    /// Quantos arquivos mostrar [padrão: 20 na tela, todos em CSV e JSON].
+    #[arg(long, value_name = "N")]
+    pub(crate) top: Option<usize>,
+}
+
+#[derive(Debug, clap::Args)]
+pub(crate) struct SaveArgs {
+    #[command(flatten)]
+    pub(crate) read: ReadArgs,
+    /// Salva neste arquivo, no lugar da pasta de leituras do Hectare.
+    #[arg(long, value_name = "ARQUIVO")]
+    pub(crate) output: Option<PathBuf>,
+}
+
+#[derive(Debug, clap::Args)]
+pub(crate) struct DiffArgs {
+    /// Leitura salva mais antiga.
+    #[arg(value_name = "ANTES")]
+    pub(crate) before: PathBuf,
+    /// Leitura salva mais nova. Sem ela, a mesma pasta é lida agora.
+    #[arg(value_name = "DEPOIS")]
+    pub(crate) after: Option<PathBuf>,
+    #[command(flatten)]
+    pub(crate) how: HowArgs,
     /// Escreve uma planilha CSV.
     #[arg(long, group = "format")]
     pub(crate) csv: bool,

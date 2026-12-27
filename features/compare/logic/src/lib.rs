@@ -18,6 +18,6 @@ mod write;
 pub use diff::{Case, Change, Comparison, Count, Pair, Row};
 pub use export::{Export, Table};
 pub use format::{Details, Info, VolumeInfo};
-pub use library::{EXTENSION, Library, Saved, save};
+pub use library::{EXTENSION, Library, Saved, replace, save};
 pub use read::{ReadError, read, read_info};
 pub use write::write;

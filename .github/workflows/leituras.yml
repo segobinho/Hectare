@@ -1,0 +1,49 @@
+# Bombardeia o leitor das leituras salvas com arquivos aleatórios.
+name: Leituras salvas
+
+on:
+  push:
+    branches: [main, "validacao/**"]
+    paths: [features/compare/logic/**, shared/core/**, .github/workflows/leituras.yml]
+  pull_request:
+    paths: [features/compare/logic/**, shared/core/**, .github/workflows/leituras.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  fuzzing:
+    name: Fuzzing
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      # Antes de fechar uma etapa que mexa no formato, use 3600.
+      SEGUNDOS: 60
+      # O fuzzing exige o nightly. O produto continua no Rust estável.
+      NIGHTLY: nightly-2026-12-20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Instalar o Rust nightly e o cargo-fuzz
+        run: |
+          rustup toolchain install "$NIGHTLY" --profile minimal
+          cargo "+$NIGHTLY" install cargo-fuzz --version 0.13.2 --locked
+      - name: Usar leituras de verdade como ponto de partida
+        run: |
+          exemplos="$PWD/features/compare/logic/fuzz/corpus/snapshot"
+          mkdir -p "$exemplos" teste/a/b teste/vazia
+          echo a > teste/a/um.txt
+          ln teste/a/um.txt teste/a/b/outro.txt
+          ln -s um.txt teste/a/link
+          truncate -s 1M teste/a/b/grande
+          for pasta in teste features/compare shared; do
+            cargo run --locked -q -p hectare-cli -- save "$pasta" --output "$exemplos/$(basename "$pasta")"
+          done
+          ls -l "$exemplos"
+      - name: Fuzzing
+        working-directory: features/compare/logic
+        run: |
+          cargo "+$NIGHTLY" fuzz run snapshot -- "-max_total_time=$SEGUNDOS" -max_len=65536 -rss_limit_mb=4096 > fuzz.txt 2>&1 || falhou=1
+          echo "::notice::$(tail -c 2500 fuzz.txt | tr '\n' ' ')"
+          exit ${falhou:-0}

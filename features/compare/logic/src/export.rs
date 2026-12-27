@@ -138,7 +138,7 @@ fn separator(root: &[u8]) -> u8 {
 }
 
 /// Nome de uma mudança para outro programa ler.
-pub(crate) const fn change_name(change: Change) -> &'static str {
+const fn change_name(change: Change) -> &'static str {
     match change {
         Change::New => "new",
         Change::Grew => "grew",

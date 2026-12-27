@@ -1,0 +1,24 @@
+[package]
+name = "hectare-snapshot-fuzz"
+description = "Dados aleatórios contra as leituras salvas. Exige Rust nightly."
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+hectare-snapshot = { path = ".." }
+libfuzzer-sys = "0.4"
+
+[[bin]]
+name = "snapshot"
+path = "fuzz_targets/snapshot.rs"
+test = false
+doc = false
+bench = false
+
+# Fora do projeto principal, que só usa o Rust estável.
+[workspace]

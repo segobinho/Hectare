@@ -3416,6 +3416,7 @@ dependencies = [
  "hectare-analyze",
  "hectare-core",
  "hectare-scan",
+ "hectare-snapshot",
  "jiff 1.1.1",
  "serde_json",
  "tempfile",

@@ -118,7 +118,7 @@ fn read_header(input: &mut impl Read) -> Result<(Info, Folder), ReadError> {
     }
     let mut header = vec![0; size as usize];
     input.read_exact(&mut header)?;
-    if crc32fast::hash(&header) != check {
+    if !is_intact(&header, check) {
         return Err(ReadError::Damaged);
     }
     parse_header(&header).ok_or(ReadError::Damaged)
@@ -175,7 +175,7 @@ fn read_block(input: &mut impl Read, raw: &mut Vec<u8>) -> Result<bool, ReadErro
     }
     let mut packed = vec![0; packed_size];
     input.read_exact(&mut packed)?;
-    if crc32fast::hash(&packed) != check {
+    if !is_intact(&packed, check) {
         return Err(ReadError::Damaged);
     }
     if packed_size == size {
@@ -192,6 +192,12 @@ fn read_block(input: &mut impl Read, raw: &mut Vec<u8>) -> Result<bool, ReadErro
         return Err(ReadError::Damaged);
     }
     Ok(true)
+}
+
+/// Confere um trecho. Os testes com dados aleatórios pulam esta parte, porque
+/// quase nada passaria dela.
+fn is_intact(bytes: &[u8], check: u32) -> bool {
+    cfg!(fuzzing) || crc32fast::hash(bytes) == check
 }
 
 fn numbers<const N: usize>(input: &mut impl Read) -> Result<[u32; N], ReadError> {

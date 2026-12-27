@@ -260,3 +260,61 @@ fn search_exports_a_spreadsheet_or_data() {
     let (code, _, errors) = hectare(&args, Some(&missing));
     assert_eq!(code, 1, "{errors}");
 }
+
+#[test]
+fn saves_and_compares_with_now() {
+    let (root, place) = (sample(), TempDir::new().unwrap());
+    let file = place.path().join("antes.hectare");
+    let file = file.to_str().unwrap();
+    let (code, output, errors) = hectare(&["save", "--output", file], Some(root.path()));
+    assert_eq!((code, errors.as_str()), (0, ""));
+    assert!(output.contains("antes.hectare"), "{output}");
+
+    let (code, output, _) = hectare(&["diff", file], None);
+    assert_eq!(code, 0);
+    assert!(
+        output.contains("0  novos") && output.contains("0  sumiram"),
+        "{output}"
+    );
+
+    fs::remove_file(root.path().join("medio.txt")).unwrap();
+    fs::write(root.path().join("grande/novo.bin"), vec![1; 300_000]).unwrap();
+    let (code, output, _) = hectare(&["diff", file], None);
+    assert_eq!(code, 0);
+    let position = |text| output.find(text).unwrap_or_else(|| panic!("{output}"));
+    assert!(position("novo.bin") < position("medio.txt"), "{output}");
+    assert!(
+        output.contains("1  novo ") && output.contains("1  sumiu "),
+        "{output}"
+    );
+
+    let (_, output, _) = hectare(&["diff", file, file, "--json"], None);
+    let report: Value = serde_json::from_str(&output).unwrap();
+    assert_eq!(report["items"].as_array().unwrap().len(), 0);
+
+    let table = place.path().join("mudou.csv");
+    let table = table.to_str().unwrap();
+    let (_, output, _) = hectare(&["diff", file, "--csv", "--output", table], None);
+    assert!(output.starts_with("2 arquivos em"), "{output}");
+    assert!(fs::read_to_string(table).unwrap().contains("novo.bin;"));
+}
+
+#[test]
+fn explains_what_cannot_be_compared() {
+    let (root, other) = (sample(), sample());
+    let place = TempDir::new().unwrap();
+    let path = |name: &str| place.path().join(name).to_str().unwrap().to_owned();
+    let (one, two, text) = (path("um"), path("dois"), path("texto"));
+    hectare(&["save", "--output", &one], Some(root.path()));
+    hectare(&["save", "--output", &two], Some(other.path()));
+    fs::write(&text, "não é uma leitura").unwrap();
+    for (args, problem) in [
+        ([&one, &two], "pastas diferentes"),
+        ([&one, &text], "não é uma leitura do Hectare"),
+        ([&path("nenhum"), &one], "nenhum"),
+    ] {
+        let (code, output, errors) = hectare(&["diff", args[0], args[1]], None);
+        assert_eq!((code, output.as_str()), (1, ""));
+        assert!(errors.contains(problem), "{errors}");
+    }
+}
