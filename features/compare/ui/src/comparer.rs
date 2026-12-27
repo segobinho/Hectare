@@ -162,7 +162,8 @@ impl Comparer {
         self.view
     }
 
-    fn show(&mut self, view: View, cx: &mut Context<'_, Self>) {
+    /// Troca como as mudanças são mostradas.
+    pub fn show(&mut self, view: View, cx: &mut Context<'_, Self>) {
         self.view = view;
         self.refresh(cx);
         cx.notify();
