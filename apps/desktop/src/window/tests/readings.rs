@@ -71,6 +71,19 @@ fn an_old_reading_cannot_be_cleaned(cx: &mut TestAppContext) {
     for hidden in ["read-again", "open-cleanup", "toggle-cleanup"] {
         assert!(!exists(hidden, cx), "{hidden}");
     }
+    // Todas as telas dizem de quando são os números.
+    for tab in [
+        "tab-search",
+        "tab-kinds",
+        "tab-ages",
+        "tab-issues",
+        "tab-compare",
+    ] {
+        click(tab, cx);
+        assert!(exists("read-now", cx), "{tab}");
+    }
+    click("tab-explore", cx);
+    assert!(exists("read-now", cx));
     // Nem pelo teclado, em nenhuma tela.
     press("down", cx);
     press("delete", cx);

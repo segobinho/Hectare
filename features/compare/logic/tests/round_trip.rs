@@ -124,6 +124,28 @@ fn long_names_come_back() {
     assert!(everything(&opened) == everything(&tree));
 }
 
+/// Um resumo intacto na frente do conteúdo de outra leitura.
+#[test]
+fn a_summary_from_another_reading_is_refused() {
+    let one_file = |bytes| {
+        let mut builder = TreeBuilder::new(b"/").unwrap();
+        let mut root = Batch::new(builder.root_dir());
+        let size = ByteSize::new(bytes);
+        root.push(b"um", Item::file(size, size)).unwrap();
+        builder.add(&root).unwrap();
+        saved(&builder.finish().unwrap())
+    };
+    let (small, large) = (one_file(10), one_file(20));
+    // Oito bytes de assinatura, dois de versão, e o tamanho e a soma do resumo.
+    let end = |file: &[u8]| {
+        let size = u32::from_le_bytes(file[10..14].try_into().unwrap());
+        18 + size as usize
+    };
+    let mixed = [&small[..end(&small)], &large[end(&large)..]].concat();
+    assert!(open(&small).is_ok() && open(&large).is_ok());
+    assert!(matches!(open(&mixed), Err(ReadError::Damaged)));
+}
+
 #[test]
 fn a_newer_version_is_named() {
     let mut file = saved(&wide(1));
