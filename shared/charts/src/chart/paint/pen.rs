@@ -88,7 +88,7 @@ impl<'a> Pen<'a> {
         let left = self.bounds.left() + Pixels::from(rect.left) + margin;
         let top = self.bounds.top() + Pixels::from(rect.top);
         let name = name(self.drawing, cell.key, cell.count, self.cx);
-        let size = self.cx.design().look.language.size(cell.size);
+        let size = self.number(cell);
         if cell.is_open() {
             let header = Pixels::from(cell.shape.header + cell.shape.padding);
             if cell.shape.header == 0. {
@@ -119,6 +119,14 @@ impl<'a> Pen<'a> {
             return;
         }
         let ink = swatch(tone, &self.colors).0.text.opacity(alpha);
+        if self.drawing.request.differences.is_some() {
+            // O nome fica na dica. Em cada forma, os olhos procuram o número.
+            let size = self.line(size.into(), small, FontWeight::NORMAL, ink, Pixels::MAX);
+            if size.width() <= room {
+                self.write(&size, point(left, top), line);
+            }
+            return;
+        }
         let name = self.line(name, small, FontWeight::NORMAL, ink, room);
         self.write(&name, point(left, top), line);
         if height >= line * 2. + Pixels::from(8.) {
@@ -126,6 +134,19 @@ impl<'a> Pen<'a> {
             if size.width() <= room {
                 self.write(&size, point(left, top + line), line);
             }
+        }
+    }
+
+    /// O tamanho ou, no gráfico do que mudou, a diferença. Fica vazio se nada
+    /// mudou.
+    fn number(&self, cell: &Cell<Tile>) -> String {
+        let language = self.cx.design().look.language;
+        if self.drawing.request.differences.is_none() {
+            return language.size(cell.size);
+        }
+        match self.drawing.difference(cell.key) {
+            None | Some(0) => String::new(),
+            Some(difference) => language.difference(difference),
         }
     }
 

@@ -85,7 +85,10 @@ pub(super) fn swatch(tone: Tone, colors: &Colors) -> (Swatch, bool) {
             let step = usize::from(depth).saturating_sub(1).min(STEPS - 1);
             (chart.steps[step], false)
         }
-        Tone::Undated | Tone::Smaller => (chart.neutral, true),
+        Tone::Grew => (chart.changes[0], false),
+        Tone::Shrank => (chart.changes[1], false),
+        Tone::Same => (chart.changes[2], false),
+        Tone::Undated | Tone::Smaller | Tone::Unknown => (chart.neutral, true),
     }
 }
 

@@ -1,7 +1,10 @@
 //! Números, tamanhos e datas no formato de cada idioma.
 
 use hectare_core::{Age, ByteSize, FileKind, Timestamp};
-use jiff::{civil::Date, tz::TimeZone};
+use jiff::{
+    civil::{Date, DateTime},
+    tz::TimeZone,
+};
 use serde::{Deserialize, Serialize};
 
 #[cfg(test)]
@@ -162,6 +165,66 @@ impl Language {
         local_date(time, &TimeZone::system()).map_or_else(String::new, |date| self.day(date))
     }
 
+    /// Dia, mês por extenso e ano, como `1 dez. 2026`.
+    #[must_use]
+    pub fn long_date(self, time: Timestamp) -> String {
+        let time = local(time, &TimeZone::system());
+        time.map_or_else(String::new, |time| self.long_day(time.date()))
+    }
+
+    /// Como [`Self::long_date`], com a hora.
+    #[must_use]
+    pub fn date_and_time(self, time: Timestamp) -> String {
+        let time = local(time, &TimeZone::system());
+        time.map_or_else(String::new, |time| self.moment(time))
+    }
+
+    fn moment(self, time: DateTime) -> String {
+        let (date, hour, minute) = (self.long_day(time.date()), time.hour(), time.minute());
+        match self {
+            Self::Portuguese => format!("{date}, {hour:02}:{minute:02}"),
+            Self::English => {
+                let half = if hour < 12 { "AM" } else { "PM" };
+                let hour = (hour + 11) % 12 + 1;
+                format!("{date}, {hour}:{minute:02} {half}")
+            }
+        }
+    }
+
+    fn long_day(self, date: Date) -> String {
+        let month = usize::try_from(date.month() - 1).unwrap_or(0);
+        let (day, year) = (date.day(), date.year());
+        match self {
+            // "Maio" já é curto e não é abreviado.
+            Self::Portuguese => {
+                let names = [
+                    "jan.", "fev.", "mar.", "abr.", "maio", "jun.", "jul.", "ago.", "set.", "out.",
+                    "nov.", "dez.",
+                ];
+                format!("{day} {} {year}", names[month % 12])
+            }
+            Self::English => {
+                let names = [
+                    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov",
+                    "Dec",
+                ];
+                format!("{} {day}, {year}", names[month % 12])
+            }
+        }
+    }
+
+    /// Diferença de tamanho com o sinal, como `+1,5 GB` ou `−300,0 MB`.
+    #[must_use]
+    pub fn difference(self, bytes: i64) -> String {
+        let size = self.size(ByteSize::new(bytes.unsigned_abs()));
+        match bytes {
+            0 => size,
+            1.. => format!("+{size}"),
+            // O sinal de menos tem a largura do sinal de mais. O hífen, não.
+            _ => format!("\u{2212}{size}"),
+        }
+    }
+
     fn day(self, date: Date) -> String {
         let (day, month, year) = (date.day(), date.month(), date.year());
         match self {
@@ -172,6 +235,10 @@ impl Language {
 }
 
 fn local_date(time: Timestamp, zone: &TimeZone) -> Option<Date> {
+    local(time, zone).map(DateTime::date)
+}
+
+fn local(time: Timestamp, zone: &TimeZone) -> Option<DateTime> {
     let time = jiff::Timestamp::from_second(time.unix()).ok()?;
-    Some(zone.to_datetime(time).date())
+    Some(zone.to_datetime(time))
 }

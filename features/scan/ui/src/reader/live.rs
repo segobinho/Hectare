@@ -217,10 +217,13 @@ impl Reader {
         }
     }
 
+    /// A árvore que dá para atualizar. Uma leitura salva é de outra data, e não
+    /// acompanha nada.
     fn tree(&self, cx: &Context<'_, Self>) -> Option<Arc<Tree>> {
-        match self.session.read(cx).content() {
-            Content::Ready(tree) => Some(tree.clone()),
-            Content::Empty | Content::Live(_) => None,
+        let session = self.session.read(cx);
+        match session.content() {
+            Content::Ready(tree) if session.taken().is_none() => Some(tree.clone()),
+            _ => None,
         }
     }
 

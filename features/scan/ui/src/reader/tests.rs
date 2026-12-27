@@ -1,10 +1,11 @@
-use super::{FailureReason, Reader, ReaderEvent};
+use super::{FailureReason, Following, Reader, ReaderEvent};
 use crate::ReadingPreferences;
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
-use hectare_core::ItemPath;
+use hectare_core::{ByteSize, ItemPath, Timestamp};
 use hectare_design::{Design, Language, Library, Look};
-use hectare_session::{Content, Session};
-use std::{cell::RefCell, fs, rc::Rc};
+use hectare_session::{Content, DiskSpace, Session};
+use hectare_testkit::nested::{file, tree};
+use std::{cell::RefCell, fs, rc::Rc, sync::Arc};
 use tempfile::TempDir;
 
 /// Pasta com `fotos/mar` e `texto`.
@@ -246,4 +247,45 @@ fn a_reading_brings_the_chart_of_the_open_folder(cx: &mut TestAppContext) {
     // Sem deixar a leitura andar, só o aviso da sessão chega ao leitor.
     cx.update(|_| ());
     assert_eq!(asked(cx), Some(photos));
+}
+
+#[gpui_kit::test]
+fn a_saved_reading_stops_everything_and_follows_nothing(cx: &mut TestAppContext) {
+    let folder = folder();
+    let (session, reader) = reader(cx);
+    let tree = Arc::new(tree(&[file("antigo", 7)]).unwrap());
+    let taken = Timestamp::from_unix(1_000_000_000).unwrap();
+    let space = DiskSpace {
+        total: ByteSize::new(100),
+        free: ByteSize::new(40),
+    };
+    reader.update(cx, |reader, cx| {
+        reader.read(folder.path().to_owned(), cx);
+        let path = folder.path().to_owned();
+        reader.show_saved(path, tree.clone(), taken, Some(space), cx);
+        assert!(!reader.is_reading());
+        assert_eq!(reader.date(), taken);
+        // Nenhum destes pedidos pode misturar o disco de agora com o antigo.
+        reader.set_follow(true, cx);
+        reader.reread(ItemPath::root(), cx);
+        reader.refresh_disks(cx);
+    });
+    cx.run_until_parked();
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(20));
+    cx.run_until_parked();
+    session.read_with(cx, |session, _| {
+        assert!(matches!(session.content(), Content::Ready(shown) if Arc::ptr_eq(shown, &tree)));
+        assert_eq!(session.taken(), Some(taken));
+        assert_eq!(session.disk(), Some(space));
+    });
+    reader.read_with(cx, |reader, _| {
+        assert_eq!(reader.following(), Following::Off)
+    });
+
+    // "Ler agora" volta ao disco.
+    reader.update(cx, Reader::read_again);
+    cx.run_until_parked();
+    assert_eq!(items(&session, cx), Some(3));
+    session.read_with(cx, |session, _| assert_eq!(session.taken(), None));
 }

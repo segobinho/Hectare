@@ -49,7 +49,16 @@ pub fn dir(name: &str, items: Vec<Nested>) -> Nested {
 ///
 /// Os mesmos do [`TreeBuilder`].
 pub fn tree(items: &[Nested]) -> Result<Tree, TreeError> {
-    let mut builder = TreeBuilder::new(b"/")?;
+    tree_at(b"/", items)
+}
+
+/// Como [`tree`], para uma pasta com o caminho `root`.
+///
+/// # Errors
+///
+/// Os mesmos do [`TreeBuilder`].
+pub fn tree_at(root: &[u8], items: &[Nested]) -> Result<Tree, TreeError> {
+    let mut builder = TreeBuilder::new(root)?;
     let ids = builder.dir_ids();
     let mut pending: Vec<(DirId, &[Nested])> = vec![(builder.root_dir(), items)];
     while let Some((dir, items)) = pending.pop() {

@@ -1,4 +1,5 @@
 use super::{IssueKind, Issues, MAX_DETAILS, Operation};
+use hectare_core::{Batch, Item, TreeBuilder};
 use std::{io, path::PathBuf};
 
 fn add(issues: &mut Issues, kind: io::ErrorKind) -> bool {
@@ -28,4 +29,31 @@ fn keeps_counting_after_the_details_are_full() {
     }
     assert_eq!(issues.details().len(), MAX_DETAILS);
     assert_eq!(issues.denied(), MAX_DETAILS as u64 + 5);
+}
+
+#[test]
+fn a_saved_reading_lists_the_folders_that_were_cut() {
+    let mut builder = TreeBuilder::new(b"raiz").unwrap();
+    let ids = builder.dir_ids();
+    let [open, closed, inside] = [(); 3].map(|()| ids.next().unwrap());
+    let mut root = Batch::new(builder.root_dir());
+    root.push(b"aberta", Item::dir(open)).unwrap();
+    root.push(b"fechada", Item::dir(closed)).unwrap();
+    builder.add(&root).unwrap();
+    let mut batch = Batch::new(open);
+    batch.push(b"dentro", Item::dir(inside)).unwrap();
+    builder.add(&batch).unwrap();
+    for folder in [closed, inside] {
+        let mut batch = Batch::new(folder);
+        batch.mark_incomplete();
+        builder.add(&batch).unwrap();
+    }
+    let issues = Issues::of_saved(&builder.finish().unwrap());
+    assert_eq!(
+        (issues.total(), issues.denied(), issues.failed()),
+        (2, 0, 0)
+    );
+    let paths: Vec<_> = issues.details().iter().map(|issue| &issue.path).collect();
+    let root = PathBuf::from("raiz");
+    assert_eq!(paths, [&root.join("aberta/dentro"), &root.join("fechada")]);
 }

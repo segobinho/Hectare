@@ -201,6 +201,7 @@ impl Render for FileList {
             .id("file-list")
             .key_context(LIST)
             .size_full()
+            .bg(cx.design().colors.panel)
             .text_size(cx.design().text(TextSize::Body))
             .on_action(cx.listener(|this, _: &ShowSelected, _, cx| {
                 this.open(this.selected(cx), cx);

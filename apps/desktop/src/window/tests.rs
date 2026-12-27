@@ -8,10 +8,12 @@ use hectare_analyze_ui::AnalyzeTab;
 use hectare_design::{Design, Language, Library, Mode};
 use hectare_explore_ui::{ChartKind, Coloring};
 use hectare_session::Content;
+use hectare_snapshot::Library as Readings;
 use std::{fs, path::Path};
 use tempfile::TempDir;
 
 mod live;
+mod readings;
 
 /// Pasta de preferências e uma pasta para ler, com `fotos/mar` e `texto`.
 struct Folders {
@@ -45,6 +47,7 @@ fn open<'a>(
     cx: &'a mut TestAppContext,
 ) -> (Entity<Main>, &'a mut VisualTestContext) {
     let store = Store::open(Some(config.to_owned()));
+    let library = Readings::new(config.join("leituras"));
     cx.update(|cx| {
         gpui_kit::init(cx);
         bind_keys(cx);
@@ -53,7 +56,7 @@ fn open<'a>(
     });
     // `Root` é quem leva o Tab de um botão para outro.
     let (root, cx) = cx.add_window_view(|window, cx| {
-        let main = cx.new(|cx| Main::new(store, window, cx));
+        let main = cx.new(|cx| Main::new(store, Some(library), window, cx));
         Root::new(main, window, cx)
     });
     let main = root.read_with(cx, |root, _| root.view().clone().downcast().unwrap());

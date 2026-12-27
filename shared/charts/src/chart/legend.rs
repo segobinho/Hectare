@@ -25,10 +25,18 @@ impl Charts {
             .text_size(design.text(TextSize::Small))
             .text_color(design.colors.muted)
             .children(
-                entries(self.coloring, found, design.look.language)
+                self.entries(found, design.look.language)
                     .into_iter()
                     .map(|(tone, name)| entry(tone, name, cx)),
             )
+    }
+
+    fn entries(&self, found: &[Tone], language: Language) -> Vec<(Tone, SharedString)> {
+        if self.differences.is_some() {
+            changes(found)
+        } else {
+            entries(self.coloring, found, language)
+        }
     }
 }
 
@@ -59,6 +67,22 @@ pub(super) fn entries(
     };
     if found.contains(&Tone::Undated) {
         entries.push((Tone::Undated, t!("legend.undated").into()));
+    }
+    if found.contains(&Tone::Smaller) {
+        entries.push((Tone::Smaller, t!("legend.smaller").into()));
+    }
+    entries
+}
+
+/// Cores do que mudou entre duas datas.
+pub(super) fn changes(found: &[Tone]) -> Vec<(Tone, SharedString)> {
+    let mut entries = vec![
+        (Tone::Grew, t!("legend.grew").into()),
+        (Tone::Shrank, t!("legend.shrank").into()),
+        (Tone::Same, t!("legend.same").into()),
+    ];
+    if found.contains(&Tone::Unknown) {
+        entries.push((Tone::Unknown, t!("legend.unknown").into()));
     }
     if found.contains(&Tone::Smaller) {
         entries.push((Tone::Smaller, t!("legend.smaller").into()));

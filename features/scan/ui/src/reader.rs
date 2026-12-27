@@ -1,14 +1,14 @@
 //! Faz a leitura em segundo plano e guarda o que se sabe dela.
 
 use crate::{
-    disks::{Disks, name_of},
+    disks::{Disks, place_name},
     preferences::ReadingPreferences,
 };
 use gpui_kit::{
     App, AppContext as _, Context, Entity, EventEmitter, PathPromptOptions, SharedString,
     Subscription, Task,
 };
-use hectare_core::{ByteSize, Preview};
+use hectare_core::{ByteSize, Preview, Timestamp};
 use hectare_design::Design;
 use hectare_scan::{
     Control, FallbackReason, Issues, Options, Progress, Scan, ScanError, UsedEngine, Watch, scan,
@@ -24,6 +24,7 @@ use std::{
 };
 
 mod live;
+mod saved;
 #[cfg(test)]
 mod tests;
 
@@ -38,7 +39,7 @@ const PATIENCE: Duration = Duration::from_millis(100);
 /// O que aconteceu com a leitura.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ReaderEvent {
-    /// Uma leitura começou.
+    /// Uma leitura começou, ou uma salva foi aberta.
     Started,
     /// As escolhas ou os lugares recentes mudaram.
     PreferencesChanged,
@@ -56,6 +57,8 @@ pub struct Reader {
     outcome: Option<Outcome>,
     failure: Option<Failure>,
     live: Live,
+    /// Quando terminou a leitura que está na tela.
+    read_at: Option<Timestamp>,
     /// A pessoa fechou o aviso desta leitura.
     is_notice_closed: bool,
     disks_task: Task<()>,
@@ -142,6 +145,7 @@ impl Reader {
             outcome: None,
             failure: None,
             live: Live::default(),
+            read_at: None,
             is_notice_closed: false,
             disks_task: Task::ready(()),
             _subscriptions: subscriptions,
@@ -175,20 +179,24 @@ impl Reader {
             return;
         };
         self.session.update(cx, |session, cx| {
-            let space = session.place();
-            let space = space.and_then(|place| self.disks.space(&place.path));
-            session.set_disk(space, cx);
+            // Uma leitura salva traz o espaço da data dela.
+            if session.taken().is_none() {
+                let space = session.place();
+                let space = space.and_then(|place| self.disks.space(&place.path));
+                session.set_disk(space, cx);
+            }
         });
     }
 
     /// Lê um disco ou uma pasta.
     pub fn read(&mut self, path: PathBuf, cx: &mut Context<'_, Self>) {
         let place = Place {
-            name: name_of(&path),
+            name: place_name(&path),
             path: path.clone(),
         };
         let reading = self.session.update(cx, |session, cx| {
-            if session.place().is_none_or(|open| open.path != path) {
+            let is_other = session.place().is_none_or(|open| open.path != path);
+            if is_other || session.taken().is_some() {
                 self.outcome = None;
             }
             session.start(place, cx)
@@ -467,6 +475,7 @@ impl Reader {
                     let disk = scan.tree.root().disk();
                     self.change_preferences(cx, |preferences| preferences.remember(path, disk));
                 }
+                self.read_at = Some(Timestamp::now());
                 let tree = Arc::new(scan.tree);
                 self.session.update(cx, |session, cx| {
                     if scan.cancelled {
@@ -497,7 +506,7 @@ impl Reader {
     fn translate_place(&mut self, cx: &mut Context<'_, Self>) {
         self.session.update(cx, |session, cx| {
             if let Some(place) = session.place() {
-                let name = name_of(&place.path);
+                let name = place_name(&place.path);
                 session.rename(name, cx);
             }
         });

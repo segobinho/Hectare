@@ -64,6 +64,10 @@
     "pt-BR": "Este PC",
     "en": "This PC"
   },
+  "path.dated": {
+    "pt-BR": "%{name} em %{date}",
+    "en": "%{name} on %{date}"
+  },
   "path.hidden": {
     "pt-BR": "Pastas do meio do caminho",
     "en": "Folders in the middle of the path"

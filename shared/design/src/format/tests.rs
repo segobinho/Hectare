@@ -1,4 +1,4 @@
-use super::{Language, local_date};
+use super::{Language, local, local_date};
 use hectare_core::{Age, ByteSize, FileKind, Timestamp};
 use jiff::tz::{TimeZone, offset};
 
@@ -44,6 +44,29 @@ fn dates_follow_the_time_zone_and_the_language() {
     let date = local_date(time, &zone).unwrap();
     assert_eq!(PT.day(date), "31/12/2025");
     assert_eq!(EN.day(date), "12/31/2025");
+}
+
+#[test]
+fn long_dates_have_the_month_name_and_the_hour() {
+    let moments = |second| {
+        let time = local(Timestamp::from_unix(second).unwrap(), &TimeZone::UTC).unwrap();
+        [PT.moment(time), EN.moment(time)]
+    };
+    // 1º de dezembro de 2026, 18:04.
+    let evening = moments(1_796_148_240);
+    assert_eq!(evening, ["1 dez. 2026, 18:04", "Dec 1, 2026, 6:04 PM"]);
+    let midnight = moments(1_796_083_200);
+    assert_eq!(midnight, ["1 dez. 2026, 00:00", "Dec 1, 2026, 12:00 AM"]);
+    let noon = moments(1_796_126_400);
+    assert_eq!(noon[1], "Dec 1, 2026, 12:00 PM");
+}
+
+#[test]
+fn differences_always_have_a_sign() {
+    assert_eq!(PT.difference(3 << 29), "+1,5 GB");
+    assert_eq!(EN.difference(-(3 << 29)), "\u{2212}1.5 GB");
+    assert_eq!(PT.difference(0), "0 B");
+    assert_eq!(PT.difference(i64::MIN), "\u{2212}8,0 EB");
 }
 
 #[test]

@@ -11,7 +11,7 @@ use gpui_kit::{
     prelude::FluentBuilder as _,
 };
 use hectare_core::ItemPath;
-use hectare_design::{ActiveDesign as _, Space, TextSize};
+use hectare_design::{ActiveDesign as _, Language, Space, TextSize};
 use hectare_session::Session;
 use rust_i18n::t;
 use std::rc::Rc;
@@ -38,7 +38,7 @@ pub fn breadcrumb(
     let design = cx.design();
     let colors = design.colors;
     let go_home = Rc::new(go_home);
-    let steps = steps(session.read(cx));
+    let steps = steps(session.read(cx), design.look.language);
     let last = steps.len().saturating_sub(1);
     let link = |id: SharedString, label: SharedString| {
         Button::new(id)
@@ -100,7 +100,7 @@ const GAP: &str = "…";
 
 /// O lugar aberto, as pastas do fim e, entre eles, "…" se houver outras. O "…"
 /// leva à mais próxima das escondidas.
-fn steps(session: &Session) -> Vec<Step> {
+fn steps(session: &Session, language: Language) -> Vec<Step> {
     let Some(place) = session.place() else {
         return Vec::new();
     };
@@ -119,8 +119,15 @@ fn steps(session: &Session) -> Vec<Step> {
         }
         folder = parent;
     }
+    let label = match session.taken() {
+        None => place.name.clone(),
+        Some(taken) => {
+            let date = language.long_date(taken);
+            t!("path.dated", name = place.name, date = date).into()
+        }
+    };
     steps.push(Step {
-        label: place.name.clone(),
+        label,
         folder: ItemPath::root(),
     });
     steps.reverse();

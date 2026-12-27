@@ -16,7 +16,7 @@ cargo run --release -p hectare-app
 
 1. `main.rs` chama `run_helper` antes de tudo: na leitura rápida, o Windows abre este mesmo programa como administrador, e nesse caso não há janela.
 2. `preferences.rs` lê as escolhas da pessoa, e o `hectare-design` aplica o tema e o idioma.
-3. `window.rs` monta as abas e a tela de cada momento, e `window/bar.rs`, a barra do topo.
+3. `window.rs` monta as abas e a tela de cada momento, e `window/bar.rs`, a barra do topo. `window/tabs.rs` tem as abas, e `window/readings.rs` liga as leituras salvas às outras telas.
 4. `settings.rs` tem as páginas de aparência, idioma e sobre. As opções de leitura vêm da fatia de varredura.
 
 | Atalho | Ação |
@@ -25,7 +25,7 @@ cargo run --release -p hectare-app
 | Shift+F5 | cancelar a leitura |
 | Ctrl+F | buscar |
 | Ctrl+, | configurações |
-| Esc | sair das configurações |
+| Esc | sair das configurações e das leituras salvas |
 
 Os atalhos da tabela e do gráfico estão no README da exploração, e os da lista de resultados, no da análise.
 
@@ -53,6 +53,8 @@ Os temas da pessoa ficam em `themes`, dentro dela. O formato está no guia visua
 - **A leitura continua ao voltar ao início.** A barra mostra um botão para retornar a ela.
 - **A limpeza ocupa a janela inteira.** Enquanto algo está sendo apagado, não dá para ler de novo nem mudar de tela, porque a árvore mudaria no meio.
 - **A pasta das preferências entra na proteção.** Só o programa sabe onde ela está.
+- **Uma leitura antiga usa as mesmas telas.** A data fica no topo e em uma faixa, e tudo o que apaga ou relê sai da tela e do teclado.
+- **As leituras salvas ficam fora da pasta de preferências.** Elas são só deste computador, e a pasta de preferências pode ser sincronizada pelo Windows.
 - **Abas e botões de funções futuras não aparecem.** Nada na tela deixa de funcionar.
 
 ## Como testar

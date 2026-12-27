@@ -3366,6 +3366,7 @@ dependencies = [
  "hectare-analyze",
  "hectare-core",
  "hectare-design",
+ "hectare-exporter",
  "hectare-session",
  "hectare-testkit",
  "jiff 1.1.1",
@@ -3387,6 +3388,10 @@ dependencies = [
  "hectare-scan",
  "hectare-scan-ui",
  "hectare-session",
+ "hectare-snapshot",
+ "hectare-snapshot-ui",
+ "hectare-testkit",
+ "jiff 1.1.1",
  "rust-i18n",
  "serde",
  "serde_json",
@@ -3461,6 +3466,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "hectare-exporter"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "hectare-design",
+ "rust-i18n",
+]
+
+[[package]]
 name = "hectare-ntfs"
 version = "0.1.0"
 dependencies = [
@@ -3521,6 +3535,7 @@ dependencies = [
  "hectare-design",
  "hectare-scan",
  "hectare-session",
+ "hectare-testkit",
  "rust-i18n",
  "serde",
  "serde_json",
@@ -3549,6 +3564,23 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror 2.0.24",
+]
+
+[[package]]
+name = "hectare-snapshot-ui"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "hectare-charts",
+ "hectare-core",
+ "hectare-design",
+ "hectare-exporter",
+ "hectare-session",
+ "hectare-snapshot",
+ "hectare-testkit",
+ "jiff 1.1.1",
+ "rust-i18n",
+ "tempfile",
 ]
 
 [[package]]

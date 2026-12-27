@@ -1,0 +1,499 @@
+{
+  "_version": 2,
+  "ask.cancel": {
+    "pt-BR": "Cancelar",
+    "en": "Cancel"
+  },
+  "change.gone": {
+    "pt-BR": "Sumiu",
+    "en": "Gone"
+  },
+  "change.grew": {
+    "pt-BR": "Cresceu",
+    "en": "Grew"
+  },
+  "change.new": {
+    "pt-BR": "Novo",
+    "en": "New"
+  },
+  "change.same": {
+    "pt-BR": "Igual",
+    "en": "Same"
+  },
+  "change.shrank": {
+    "pt-BR": "Diminuiu",
+    "en": "Shrank"
+  },
+  "change.unknown": {
+    "pt-BR": "Não dá para comparar",
+    "en": "Can’t compare"
+  },
+  "change.span.day": {
+    "pt-BR": "De %{before} para %{after} no mesmo dia.",
+    "en": "From %{before} to %{after} on the same day."
+  },
+  "change.span.one": {
+    "pt-BR": "De %{before} para %{after} em 1 dia.",
+    "en": "From %{before} to %{after} in 1 day."
+  },
+  "change.span.many": {
+    "pt-BR": "De %{before} para %{after} em %{days} dias.",
+    "en": "From %{before} to %{after} in %{days} days."
+  },
+  "chart.gone": {
+    "pt-BR": "%{size} sumiram e não aparecem no gráfico.",
+    "en": "%{size} are gone and not in the chart."
+  },
+  "chart.see_gone": {
+    "pt-BR": "Ver lista",
+    "en": "See the list"
+  },
+  "chip.gone": {
+    "pt-BR": "Sumiram",
+    "en": "Gone"
+  },
+  "chip.grew": {
+    "pt-BR": "Cresceram",
+    "en": "Grew"
+  },
+  "chip.new": {
+    "pt-BR": "Novos",
+    "en": "New"
+  },
+  "chip.shrank": {
+    "pt-BR": "Diminuíram",
+    "en": "Shrank"
+  },
+  "column.after": {
+    "pt-BR": "Depois",
+    "en": "After"
+  },
+  "column.archive": {
+    "pt-BR": "Arquivo",
+    "en": "File"
+  },
+  "column.before": {
+    "pt-BR": "Antes",
+    "en": "Before"
+  },
+  "column.bytes_after": {
+    "pt-BR": "Bytes depois",
+    "en": "Bytes after"
+  },
+  "column.bytes_before": {
+    "pt-BR": "Bytes antes",
+    "en": "Bytes before"
+  },
+  "column.bytes_difference": {
+    "pt-BR": "Diferença em bytes",
+    "en": "Difference in bytes"
+  },
+  "column.change": {
+    "pt-BR": "Mudança",
+    "en": "Change"
+  },
+  "column.difference": {
+    "pt-BR": "Diferença",
+    "en": "Difference"
+  },
+  "column.file": {
+    "pt-BR": "Arquivo",
+    "en": "File"
+  },
+  "column.folder": {
+    "pt-BR": "Pasta",
+    "en": "Folder"
+  },
+  "column.happened": {
+    "pt-BR": "O que houve",
+    "en": "What happened"
+  },
+  "column.name": {
+    "pt-BR": "Nome",
+    "en": "Name"
+  },
+  "column.place": {
+    "pt-BR": "Local",
+    "en": "Place"
+  },
+  "column.read_at": {
+    "pt-BR": "Lido em",
+    "en": "Read on"
+  },
+  "column.size": {
+    "pt-BR": "Tamanho",
+    "en": "Size"
+  },
+  "dated.compare": {
+    "pt-BR": "Comparar com agora",
+    "en": "Compare with now"
+  },
+  "dated.detail": {
+    "pt-BR": "O disco pode ter mudado. A limpeza fica desligada aqui.",
+    "en": "The drive may have changed. Cleanup is off here."
+  },
+  "dated.read": {
+    "pt-BR": "Ler agora",
+    "en": "Read now"
+  },
+  "dated.title": {
+    "pt-BR": "Leitura de %{date}.",
+    "en": "Reading from %{date}."
+  },
+  "doubt.disk": {
+    "pt-BR": "Parece ser outro disco.",
+    "en": "This looks like another drive."
+  },
+  "doubt.disk_detail": {
+    "pt-BR": "As duas leituras têm a mesma letra, mas números de disco diferentes.",
+    "en": "Both readings have the same letter but different drive numbers."
+  },
+  "doubt.unread": {
+    "pt-BR": "Parte das pastas ficou de fora.",
+    "en": "Some folders were left out."
+  },
+  "doubt.unread_detail": {
+    "pt-BR": "Elas não foram lidas por completo em uma das datas e não contam na diferença.",
+    "en": "They were not fully read on one of the dates and don’t count in the difference."
+  },
+  "empty.title": {
+    "pt-BR": "Esta pasta está vazia",
+    "en": "This folder is empty"
+  },
+  "empty.detail": {
+    "pt-BR": "Ela também estava vazia na outra data.",
+    "en": "It was also empty on the other date."
+  },
+  "export.file": {
+    "pt-BR": "Comparação do Hectare",
+    "en": "Hectare comparison"
+  },
+  "failure.title": {
+    "pt-BR": "Não deu para comparar",
+    "en": "Couldn’t compare"
+  },
+  "failure.other_place": {
+    "pt-BR": "As duas leituras são de pastas diferentes.",
+    "en": "The two readings are of different folders."
+  },
+  "first.title": {
+    "pt-BR": "Ainda não há com o que comparar",
+    "en": "Nothing to compare with yet"
+  },
+  "first.detail": {
+    "pt-BR": "Salve a leitura de hoje. Daqui a alguns dias, leia o disco de novo e veja aqui o que cresceu e o que sumiu.",
+    "en": "Save today’s reading. In a few days, read the drive again and see here what grew and what is gone."
+  },
+  "first.private": {
+    "pt-BR": "Fica só neste computador. Guarda nomes, tamanhos e datas, nunca o conteúdo dos arquivos.",
+    "en": "It stays on this computer. It keeps names, sizes and dates, never what is inside your files."
+  },
+  "folder.title": {
+    "pt-BR": "Abrir a pasta das leituras salvas?",
+    "en": "Open the saved readings folder?"
+  },
+  "folder.detail": {
+    "pt-BR": "Estes arquivos mostram os nomes das suas pastas e arquivos, e não têm senha. Pense nisso antes de copiar um deles para outra pessoa.",
+    "en": "These files show the names of your folders and files, and have no password. Keep that in mind before giving a copy to someone."
+  },
+  "folder.go": {
+    "pt-BR": "Abrir pasta",
+    "en": "Open folder"
+  },
+  "footer.none_disk": {
+    "pt-BR": "Nenhuma leitura salva deste disco",
+    "en": "No saved readings of this drive"
+  },
+  "footer.none_folder": {
+    "pt-BR": "Nenhuma leitura salva desta pasta",
+    "en": "No saved readings of this folder"
+  },
+  "footer.files.one": {
+    "pt-BR": "1 arquivo diferente",
+    "en": "1 different file"
+  },
+  "footer.files.many": {
+    "pt-BR": "%{count} arquivos diferentes",
+    "en": "%{count} different files"
+  },
+  "footer.new.one": {
+    "pt-BR": "1 pasta nova",
+    "en": "1 new folder"
+  },
+  "footer.new.many": {
+    "pt-BR": "%{count} pastas novas",
+    "en": "%{count} new folders"
+  },
+  "footer.select": {
+    "pt-BR": "Selecione um item para ver os detalhes",
+    "en": "Select an item to see its details"
+  },
+  "footer.sizes": {
+    "pt-BR": "%{before} antes, %{after} depois",
+    "en": "%{before} before, %{after} after"
+  },
+  "headline.disk": {
+    "pt-BR": "O disco",
+    "en": "The drive"
+  },
+  "headline.place": {
+    "pt-BR": "A pasta",
+    "en": "The folder"
+  },
+  "headline.folder": {
+    "pt-BR": "A pasta %{name}",
+    "en": "The folder %{name}"
+  },
+  "headline.grew": {
+    "pt-BR": "%{name} cresceu %{size}",
+    "en": "%{name} grew by %{size}"
+  },
+  "headline.shrank": {
+    "pt-BR": "%{name} diminuiu %{size}",
+    "en": "%{name} shrank by %{size}"
+  },
+  "headline.same": {
+    "pt-BR": "%{name} não mudou de tamanho",
+    "en": "%{name} didn’t change in size"
+  },
+  "headline.unknown": {
+    "pt-BR": "%{name} não foi lida por completo",
+    "en": "%{name} was not fully read"
+  },
+  "menu.copy_path": {
+    "pt-BR": "Copiar caminho",
+    "en": "Copy path"
+  },
+  "menu.enter": {
+    "pt-BR": "Entrar na pasta",
+    "en": "Go into folder"
+  },
+  "menu.reveal": {
+    "pt-BR": "Mostrar na pasta",
+    "en": "Show in folder"
+  },
+  "menu.show": {
+    "pt-BR": "Mostrar no Explorar",
+    "en": "Show in Explore"
+  },
+  "nothing.title": {
+    "pt-BR": "Nenhum arquivo diferente",
+    "en": "No different files"
+  },
+  "nothing.files": {
+    "pt-BR": "Os tamanhos são os mesmos nas duas datas.",
+    "en": "Sizes are the same on both dates."
+  },
+  "nothing.filtered": {
+    "pt-BR": "Ligue outros filtros para ver mais.",
+    "en": "Turn on other filters to see more."
+  },
+  "only.title": {
+    "pt-BR": "Só há uma leitura deste lugar",
+    "en": "There is only one reading of this place"
+  },
+  "only.detail": {
+    "pt-BR": "Leia o disco agora para ver o que mudou desde então.",
+    "en": "Read the drive now to see what changed since then."
+  },
+  "partial.title": {
+    "pt-BR": "A leitura não foi até o fim",
+    "en": "The reading didn’t finish"
+  },
+  "partial.detail": {
+    "pt-BR": "Pela metade, ela mostraria arquivos que sumiram sem terem sumido.",
+    "en": "Halfway, it would show files as gone when they are not."
+  },
+  "partial.go": {
+    "pt-BR": "Ler de novo",
+    "en": "Read again"
+  },
+  "read.damaged": {
+    "pt-BR": "O arquivo está danificado.",
+    "en": "The file is damaged."
+  },
+  "read.denied": {
+    "pt-BR": "O sistema não deu permissão.",
+    "en": "The system didn’t allow it."
+  },
+  "read.full": {
+    "pt-BR": "O disco está cheio.",
+    "en": "The disk is full."
+  },
+  "read.missing": {
+    "pt-BR": "O arquivo não existe mais.",
+    "en": "The file no longer exists."
+  },
+  "read.newer": {
+    "pt-BR": "Ele foi salvo por uma versão mais nova do Hectare.",
+    "en": "It was saved by a newer version of Hectare."
+  },
+  "read.not_ours": {
+    "pt-BR": "Não é uma leitura salva do Hectare.",
+    "en": "It is not a Hectare saved reading."
+  },
+  "read.other": {
+    "pt-BR": "O sistema não conseguiu terminar.",
+    "en": "The system couldn’t finish."
+  },
+  "remove.title": {
+    "pt-BR": "Excluir esta leitura salva?",
+    "en": "Delete this saved reading?"
+  },
+  "remove.detail": {
+    "pt-BR": "%{name}, de %{date}. Os arquivos do disco não mudam, mas não dá para recuperar o registro.",
+    "en": "%{name}, from %{date}. The files on the drive don’t change, but the record can’t be recovered."
+  },
+  "remove.go": {
+    "pt-BR": "Excluir",
+    "en": "Delete"
+  },
+  "saved.detail.many": {
+    "pt-BR": "Ocupam %{size} neste computador.",
+    "en": "They use %{size} on this computer."
+  },
+  "saved.detail.one": {
+    "pt-BR": "Ocupa %{size} neste computador.",
+    "en": "It uses %{size} on this computer."
+  },
+  "saved.detail.none": {
+    "pt-BR": "Elas ficam só neste computador.",
+    "en": "They stay on this computer."
+  },
+  "saved.empty.title": {
+    "pt-BR": "Nada foi salvo ainda",
+    "en": "Nothing saved yet"
+  },
+  "saved.empty.detail": {
+    "pt-BR": "Leia um disco ou uma pasta e salve na aba Comparar.",
+    "en": "Read a drive or a folder and save it in the Compare tab."
+  },
+  "saved.folder": {
+    "pt-BR": "Abrir pasta",
+    "en": "Open folder"
+  },
+  "saved.note": {
+    "pt-BR": "Excluir uma leitura salva apaga só o registro. Os arquivos do disco não mudam.",
+    "en": "Deleting a saved reading only removes the record. The files on the drive don’t change."
+  },
+  "saved.open": {
+    "pt-BR": "Abrir",
+    "en": "Open"
+  },
+  "saved.open_one": {
+    "pt-BR": "Abrir %{name}, de %{date}",
+    "en": "Open %{name}, from %{date}"
+  },
+  "saved.remove_one": {
+    "pt-BR": "Excluir %{name}, de %{date}",
+    "en": "Delete %{name}, from %{date}"
+  },
+  "saved.title.none": {
+    "pt-BR": "Leituras salvas",
+    "en": "Saved readings"
+  },
+  "saved.title.one": {
+    "pt-BR": "1 leitura salva",
+    "en": "1 saved reading"
+  },
+  "saved.title.many": {
+    "pt-BR": "%{count} leituras salvas",
+    "en": "%{count} saved readings"
+  },
+  "shelf.choose": {
+    "pt-BR": "Abrir leitura salva",
+    "en": "Open a saved reading"
+  },
+  "shelf.close": {
+    "pt-BR": "Fechar",
+    "en": "Close"
+  },
+  "shelf.no_compare": {
+    "pt-BR": "Não dá para comparar.",
+    "en": "Can’t compare."
+  },
+  "shelf.open_failed": {
+    "pt-BR": "O arquivo não abriu.",
+    "en": "The file didn’t open."
+  },
+  "shelf.open_file": {
+    "pt-BR": "Abrir de um arquivo",
+    "en": "Open from a file"
+  },
+  "shelf.other_place": {
+    "pt-BR": "Esta leitura é de outro lugar: %{name}",
+    "en": "This reading is of another place: %{name}"
+  },
+  "shelf.remove_failed": {
+    "pt-BR": "A leitura não foi excluída.",
+    "en": "The reading was not deleted."
+  },
+  "shelf.save": {
+    "pt-BR": "Salvar leitura de hoje",
+    "en": "Save today’s reading"
+  },
+  "shelf.save_failed": {
+    "pt-BR": "A leitura não foi salva.",
+    "en": "The reading was not saved."
+  },
+  "shelf.saved": {
+    "pt-BR": "Leitura salva.",
+    "en": "Reading saved."
+  },
+  "shelf.saved_detail": {
+    "pt-BR": "Ocupa %{size} neste computador.",
+    "en": "It uses %{size} on this computer."
+  },
+  "side.after": {
+    "pt-BR": "Data nova: %{date}",
+    "en": "New date: %{date}"
+  },
+  "side.all": {
+    "pt-BR": "Ver todas as leituras salvas",
+    "en": "See all saved readings"
+  },
+  "side.before": {
+    "pt-BR": "Data antiga: %{date}",
+    "en": "Old date: %{date}"
+  },
+  "side.now": {
+    "pt-BR": "Agora",
+    "en": "Now"
+  },
+  "view.files": {
+    "pt-BR": "Arquivos",
+    "en": "Files"
+  },
+  "view.folders": {
+    "pt-BR": "Pastas",
+    "en": "Folders"
+  },
+  "view.treemap": {
+    "pt-BR": "Treemap",
+    "en": "Treemap"
+  },
+  "waiting.title": {
+    "pt-BR": "Lendo",
+    "en": "Reading"
+  },
+  "waiting.detail": {
+    "pt-BR": "A comparação aparece quando a leitura terminar.",
+    "en": "The comparison appears when the reading finishes."
+  },
+  "working.title": {
+    "pt-BR": "Comparando",
+    "en": "Comparing"
+  },
+  "working.detail": {
+    "pt-BR": "Leva poucos segundos, mesmo em um disco cheio.",
+    "en": "It takes a few seconds, even on a full drive."
+  },
+  "column.now": {
+    "pt-BR": "Agora",
+    "en": "Now"
+  },
+  "footer.sizes_now": {
+    "pt-BR": "%{before} antes, %{after} agora",
+    "en": "%{before} before, %{after} now"
+  }
+}

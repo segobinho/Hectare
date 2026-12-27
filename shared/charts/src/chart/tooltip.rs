@@ -28,6 +28,16 @@ impl Tip {
         let size = language.size(mark.size);
         let share = language.percent(mark.size, total);
         let mut lines = vec![t!("chart.tip.size", size = size, share = share).into()];
+        if drawing.request.differences.is_some() && matches!(mark.key, Key::Item(_)) {
+            lines.push(match drawing.difference(mark.key) {
+                None => t!("chart.tip.unknown").into(),
+                Some(0) => t!("chart.tip.same").into(),
+                Some(difference) => {
+                    let difference = language.difference(difference);
+                    t!("chart.tip.change", difference = difference).into()
+                }
+            });
+        }
         match mark.key {
             Key::Item(id) => {
                 let entry = drawing.tree.get(id)?;

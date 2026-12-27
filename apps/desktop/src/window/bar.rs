@@ -20,6 +20,7 @@ impl Main {
     pub(super) fn bar(&self, cx: &mut Context<'_, Self>) -> TitleBar {
         let design = cx.design();
         let colors = design.colors;
+        let is_dated = self.session.read(cx).taken().is_some();
         let place = match self.page {
             Page::Home => None,
             Page::Settings => Some(
@@ -32,7 +33,12 @@ impl Main {
                     .child(t!("cleanup.title").into_owned())
                     .into_any_element(),
             ),
-            Page::Explore | Page::Analyze | Page::Issues => {
+            Page::Saved => Some(
+                div()
+                    .child(t!("saved.title").into_owned())
+                    .into_any_element(),
+            ),
+            Page::Explore | Page::Analyze | Page::Issues | Page::Compare => {
                 let this = cx.weak_entity();
                 let go_home = move |window: &mut Window, cx: &mut App| {
                     // Só falha se a janela já fechou.
@@ -73,7 +79,7 @@ impl Main {
                     )
                     .children(self.search_field(cx))
                     .children(
-                        self.is_place_page()
+                        (self.is_place_page() && !is_dated)
                             .then(|| following_badge(&self.reader, cx))
                             .flatten(),
                     )
@@ -90,7 +96,7 @@ impl Main {
 
     /// Parece um campo, mas abre a tela de busca, onde estão os filtros.
     fn search_field(&self, cx: &mut Context<'_, Self>) -> Option<Button> {
-        if self.page != Page::Explore {
+        if !matches!(self.page, Page::Explore | Page::Compare) {
             return None;
         }
         let design = cx.design();
@@ -118,6 +124,8 @@ impl Main {
         };
         let reader = self.reader.read(cx);
         let action = match self.page {
+            Page::Saved => back(t!("saved.back").into(), cx)
+                .on_click(cx.listener(|this, _, window, cx| this.go_back(window, cx))),
             Page::Settings => back(t!("settings.back").into(), cx)
                 .on_click(cx.listener(|this, _, window, cx| this.go_back(window, cx))),
             Page::Cleanup if !self.cleaner.read(cx).can_leave() => return None,
@@ -131,14 +139,14 @@ impl Main {
                         cx.listener(|this, _, window, cx| this.show(Page::Explore, window, cx)),
                     )
             }
-            Page::Explore | Page::Analyze | Page::Issues if reader.is_reading() => {
-                bar_button("cancel", BarButton::Outlined, cx)
-                    .icon(Icon::new(IconName::CircleX))
-                    .label(t!("bar.cancel"))
-                    .disabled(reader.is_cancelling())
-                    .on_click(cx.listener(|this, _, _, cx| this.cancel(cx)))
-            }
-            Page::Explore | Page::Analyze | Page::Issues => {
+            _ if reader.is_reading() => bar_button("cancel", BarButton::Outlined, cx)
+                .icon(Icon::new(IconName::CircleX))
+                .label(t!("bar.cancel"))
+                .disabled(reader.is_cancelling())
+                .on_click(cx.listener(|this, _, _, cx| this.cancel(cx))),
+            // A faixa da leitura salva tem o "Ler agora".
+            _ if self.session.read(cx).taken().is_some() => return None,
+            Page::Explore | Page::Analyze | Page::Issues | Page::Compare => {
                 bar_button("read-again", BarButton::Plain, cx)
                     .icon(Icon::new(IconName::RefreshCw))
                     .label(t!("bar.read_again"))

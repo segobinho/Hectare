@@ -288,6 +288,18 @@
     "pt-BR": "Tente ler de novo",
     "en": "Try reading again"
   },
+  "issue.unrecorded": {
+    "pt-BR": "Não foi lida por completo",
+    "en": "Not fully read"
+  },
+  "todo.read_now": {
+    "pt-BR": "Leia agora para saber o motivo",
+    "en": "Read now to know why"
+  },
+  "home.open_saved": {
+    "pt-BR": "Abrir leitura salva",
+    "en": "Open a saved reading"
+  },
   "issues.reading": {
     "pt-BR": "Ainda lendo",
     "en": "Still reading"

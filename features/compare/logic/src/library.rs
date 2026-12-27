@@ -138,6 +138,29 @@ impl Library {
         Saved::open(path).map_err(io::Error::other)
     }
 
+    /// Indica se um arquivo está nesta pasta, e não em outro lugar.
+    #[must_use]
+    pub fn has(&self, path: &Path) -> bool {
+        path.parent() == Some(&self.folder)
+            && path.extension().is_some_and(|found| found == EXTENSION)
+    }
+
+    /// Exclui uma leitura salva. Só aceita um arquivo desta pasta.
+    ///
+    /// # Errors
+    ///
+    /// Os de apagar o arquivo, e [`io::ErrorKind::InvalidInput`] se ele for de
+    /// outro lugar. Um arquivo que já não existe não é erro.
+    pub fn remove(&self, path: &Path) -> io::Result<()> {
+        if !self.has(path) {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        match fs::remove_file(path) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
+    }
+
     /// Apaga o que sobrou de gravações interrompidas há mais de um dia.
     fn sweep(&self) {
         let Ok(entries) = fs::read_dir(&self.folder) else {

@@ -230,6 +230,7 @@ impl Render for ItemTable {
                     }))
             })
             .size_full()
+            .bg(cx.design().colors.panel)
             .text_size(cx.design().text(TextSize::Body))
             .on_prepaint(move |bounds, window, cx| {
                 if this.read(cx).available == bounds.size.width {

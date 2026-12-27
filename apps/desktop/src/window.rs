@@ -7,32 +7,34 @@ use crate::{
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Div, Entity, FocusHandle, Focusable as _,
     InteractiveElement as _, IntoElement, KeyBinding, ParentElement as _, Render, Styled as _,
-    Subscription, Task, Window, actions,
-    assets::IconName,
-    component::{h_flex, v_flex},
-    div,
+    Subscription, Task, Window, actions, assets::IconName, component::v_flex, div,
 };
 use hectare_analyze_ui::{AnalyzeTab, Analyzer, ShowInExplorer};
 use hectare_core::ItemPath;
 use hectare_design::{
-    ActiveDesign as _, Design, Part, Space, TextSize,
-    components::{TabState, Tone, button, footer, notice_band, tab},
+    ActiveDesign as _, Design, TextSize,
+    components::{Tone, button, footer, notice_band},
     watch_themes,
 };
-use hectare_explore_ui::{
-    Explorer, PreferencesChanged, ReadFolder, SearchFolder, chart_controls, selection_bar,
-};
+use hectare_explore_ui::{Explorer, PreferencesChanged, ReadFolder, SearchFolder, selection_bar};
 use hectare_ops_ui::{Cleaner, CleanerEvent, cleanup_buttons};
 use hectare_scan_ui::{
     Home, IssuesPage, Reader, ReaderEvent, progress_band, reading_hint, reading_notice,
 };
 use hectare_session::{
-    AddToCleanup, Content, OpenCleanup, RevealItem, Session, ToggleCleanup, ToggleSelected,
+    AddToCleanup, Content, OpenCleanup, RevealItem, Session, ShowReadings, ToggleCleanup,
+    ToggleSelected,
+};
+use hectare_snapshot::Library;
+use hectare_snapshot_ui::{
+    CompareWithNow, Comparer, ComparerEvent, ReadNow, SavedPage, Shelf, dated_notice,
 };
 use rust_i18n::t;
 
 mod bar;
 mod cleanup;
+mod readings;
+mod tabs;
 #[cfg(test)]
 mod tests;
 
@@ -45,7 +47,7 @@ actions!(
         CancelReading,
         /// Abre as configurações.
         OpenSettings,
-        /// Sai das configurações ou da limpeza.
+        /// Sai das configurações, da limpeza ou das leituras salvas.
         GoBack,
         /// Abre a busca, com o cursor no nome.
         OpenSearch,
@@ -71,6 +73,7 @@ pub fn bind_keys(cx: &mut App) {
     hectare_explore_ui::bind_keys(cx);
     hectare_analyze_ui::bind_keys(cx);
     hectare_ops_ui::bind_keys(cx);
+    hectare_snapshot_ui::bind_keys(cx);
 }
 
 /// Telas da janela.
@@ -81,7 +84,11 @@ enum Page {
     /// Uma das telas do [`Analyzer`].
     Analyze,
     Issues,
+    /// O que mudou entre duas datas.
+    Compare,
     Cleanup,
+    /// As leituras salvas neste computador.
+    Saved,
     Settings,
 }
 
@@ -92,6 +99,10 @@ pub struct Main {
     previous: Page,
     /// Para onde voltar ao sair da limpeza.
     before_cleanup: Page,
+    /// Para onde voltar ao sair das leituras salvas.
+    before_saved: Page,
+    /// A próxima leitura foi pedida pela tela Comparar, e volta para ela.
+    is_for_compare: bool,
     session: Entity<Session>,
     reader: Entity<Reader>,
     home: Entity<Home>,
@@ -99,6 +110,8 @@ pub struct Main {
     analyzer: Entity<Analyzer>,
     issues: Entity<IssuesPage>,
     cleaner: Entity<Cleaner>,
+    comparer: Entity<Comparer>,
+    saved: Entity<SavedPage>,
     settings: Entity<SettingsPage>,
     focus: FocusHandle,
     store: Store,
@@ -109,7 +122,13 @@ pub struct Main {
 }
 
 impl Main {
-    pub fn new(store: Store, window: &mut Window, cx: &mut Context<'_, Self>) -> Self {
+    /// Monta a janela. `library` é onde as leituras salvas ficam.
+    pub fn new(
+        store: Store,
+        library: Option<Library>,
+        window: &mut Window,
+        cx: &mut Context<'_, Self>,
+    ) -> Self {
         let session = cx.new(|_| Session::default());
         let reading = store.preferences().reading.clone();
         let reader = cx.new(|cx| Reader::new(session.clone(), reading, cx));
@@ -119,9 +138,11 @@ impl Main {
         // As preferências do próprio programa também não podem ser apagadas.
         let own = Vec::from_iter(store.folder());
         let cleaner = cx.new(|cx| Cleaner::new(session.clone(), own, window, cx));
+        let shelf = cx.new(|cx| Shelf::new(readings::links(library, &reader), cx));
+        let comparer = cx.new(|cx| Comparer::new(session.clone(), shelf.clone(), window, cx));
         let subscriptions = vec![
             cx.subscribe_in(&reader, window, |this, _, event, window, cx| match event {
-                ReaderEvent::Started => this.show(Page::Explore, window, cx),
+                ReaderEvent::Started => this.show_reading(window, cx),
                 ReaderEvent::PreferencesChanged => this.save(cx),
             }),
             cx.observe_in(&reader, window, |this, _, window, cx| {
@@ -149,6 +170,15 @@ impl Main {
                 CleanerEvent::Explore => this.show(Page::Explore, window, cx),
                 CleanerEvent::Cleaned => this.reader.update(cx, Reader::refresh_disks),
             }),
+            cx.subscribe(&shelf, |this, _, event, cx| this.open_saved(event, cx)),
+            cx.observe(&comparer, |_, _, cx| cx.notify()),
+            cx.subscribe_in(
+                &comparer,
+                window,
+                |this, _, event, window, cx| match event {
+                    ComparerEvent::Explore => this.show(Page::Explore, window, cx),
+                },
+            ),
             // Os botões do gráfico ficam na linha das abas.
             cx.subscribe(&explorer, |this, _, _: &PreferencesChanged, cx| {
                 this.save(cx);
@@ -166,11 +196,15 @@ impl Main {
             page: Page::Home,
             previous: Page::Home,
             before_cleanup: Page::Explore,
+            before_saved: Page::Home,
+            is_for_compare: false,
             home: cx.new(|cx| Home::new(reader.clone(), cx)),
             explorer,
             analyzer,
             issues: cx.new(|cx| IssuesPage::new(reader.clone(), cx)),
             cleaner,
+            comparer,
+            saved: cx.new(|cx| SavedPage::new(shelf, cx)),
             settings: cx.new(|cx| SettingsPage::new(reader.clone(), themes.clone(), cx)),
             session,
             reader,
@@ -196,11 +230,16 @@ impl Main {
         self.analyzer.update(cx, |analyzer, cx| {
             analyzer.set_shown(page == Page::Analyze, cx);
         });
+        self.comparer.update(cx, |comparer, cx| {
+            comparer.set_shown(page == Page::Compare, cx);
+        });
         // O elemento que tinha o foco saiu da tela, e sem foco os atalhos param.
         let focus = match page {
             Page::Explore => self.explorer.focus_handle(cx),
             Page::Analyze => self.analyzer.focus_handle(cx),
             Page::Cleanup => self.cleaner.focus_handle(cx),
+            Page::Compare => self.comparer.focus_handle(cx),
+            Page::Saved => self.saved.focus_handle(cx),
             Page::Home | Page::Issues | Page::Settings => self.focus.clone(),
         };
         window.focus(&focus, cx);
@@ -216,10 +255,11 @@ impl Main {
             return;
         }
         match self.page {
-            Page::Explore | Page::Analyze | Page::Issues | Page::Cleanup => {
+            Page::Explore | Page::Analyze | Page::Issues | Page::Compare | Page::Cleanup => {
                 self.show(Page::Home, window, cx);
             }
             Page::Settings => self.previous = Page::Home,
+            Page::Saved => self.before_saved = Page::Home,
             Page::Home => {}
         }
     }
@@ -250,8 +290,10 @@ impl Main {
                 let folder = self.session.read(cx).folder().clone();
                 self.search_in(folder, window, cx);
             }
-            Page::Analyze | Page::Issues => self.analyze(AnalyzeTab::Search, window, cx),
-            Page::Home | Page::Cleanup | Page::Settings => {}
+            Page::Analyze | Page::Issues | Page::Compare => {
+                self.analyze(AnalyzeTab::Search, window, cx);
+            }
+            Page::Home | Page::Cleanup | Page::Saved | Page::Settings => {}
         }
     }
 
@@ -269,13 +311,17 @@ impl Main {
             Page::Cleanup if self.cleaner.read(cx).can_leave() => {
                 self.show(self.before_cleanup, window, cx);
             }
+            Page::Saved => self.show(self.before_saved, window, cx),
             _ => {}
         }
     }
 
     /// Uma das telas com abas, sobre o lugar aberto.
     const fn is_place_page(&self) -> bool {
-        matches!(self.page, Page::Explore | Page::Analyze | Page::Issues)
+        matches!(
+            self.page,
+            Page::Explore | Page::Analyze | Page::Issues | Page::Compare
+        )
     }
 
     fn save(&mut self, cx: &mut Context<'_, Self>) {
@@ -296,65 +342,17 @@ impl Main {
         });
     }
 
-    fn read_again(&self, cx: &mut Context<'_, Self>) {
+    fn read_again(&mut self, cx: &mut Context<'_, Self>) {
         // Uma leitura agora trocaria a árvore no meio da limpeza.
         let is_cleaning = self.page == Page::Cleanup || self.cleaner.read(cx).is_busy();
         if !self.reader.read(cx).is_reading() && !is_cleaning {
+            self.is_for_compare = self.page == Page::Compare;
             self.reader.update(cx, Reader::read_again);
         }
     }
 
     fn cancel(&self, cx: &mut Context<'_, Self>) {
         self.reader.update(cx, Reader::cancel);
-    }
-
-    fn tabs(&self, cx: &mut Context<'_, Self>) -> Div {
-        let design = cx.design();
-        let language = design.look.language;
-        let errors = match self.reader.read(cx).issue_count() {
-            0 => t!("tab.issues"),
-            count => t!("tab.issues_count", count = language.count(count)),
-        };
-        let row = h_flex()
-            .w_full()
-            .flex_shrink_0()
-            .h(design.part(Part::Tabs))
-            .px(design.space(Space::Small))
-            .border_b_1()
-            .border_color(design.colors.divider);
-        let analyses = [
-            ("tab-search", t!("tab.search"), AnalyzeTab::Search),
-            ("tab-largest", t!("tab.largest"), AnalyzeTab::Largest),
-            ("tab-kinds", t!("tab.kinds"), AnalyzeTab::Kinds),
-            ("tab-ages", t!("tab.ages"), AnalyzeTab::Ages),
-        ];
-        let (shown, can_analyze) = (self.analyzer.read(cx).tab(), self.can_analyze(cx));
-        let analyses = analyses.map(|(id, label, page)| {
-            let state = match shown {
-                Some(shown) if shown == page => TabState::Active,
-                _ if can_analyze => TabState::Idle,
-                _ => TabState::Disabled,
-            };
-            let show = cx.listener(move |this, _, window, cx| this.analyze(page, window, cx));
-            tab(id, label, state, show, cx)
-        });
-        let page_tab = |id, label, page| {
-            let state = if page == self.page {
-                TabState::Active
-            } else {
-                TabState::Idle
-            };
-            let show = cx.listener(move |this, _, window, cx| this.show(page, window, cx));
-            tab(id, label, state, show, cx)
-        };
-        let explore = page_tab("tab-explore", t!("tab.explore"), Page::Explore);
-        let issues = page_tab("tab-issues", errors, Page::Issues);
-        let controls = (self.page == Page::Explore).then(|| chart_controls(&self.explorer, cx));
-        row.child(explore)
-            .children(analyses)
-            .child(issues)
-            .child(div().flex_1())
-            .children(controls)
     }
 
     /// Avisa que as preferências voltaram ao padrão.
@@ -386,7 +384,9 @@ impl Main {
             Page::Explore => self.explorer.clone().into_any_element(),
             Page::Analyze => self.analyzer.clone().into_any_element(),
             Page::Issues => self.issues.clone().into_any_element(),
+            Page::Compare => self.comparer.clone().into_any_element(),
             Page::Cleanup => self.cleaner.clone().into_any_element(),
+            Page::Saved => self.saved.clone().into_any_element(),
             Page::Settings => self.settings.clone().into_any_element(),
         }
     }
@@ -398,10 +398,12 @@ impl Render for Main {
         let is_open = self.is_place_page();
         let tabs = is_open.then(|| self.tabs(cx));
         let band = is_open.then(|| progress_band(&self.reader, cx));
-        let notice = (self.page != Page::Settings).then(|| reading_notice(&self.reader, cx));
+        let dated = is_open.then(|| dated_notice(&self.session, cx));
+        let has_notices = !matches!(self.page, Page::Settings | Page::Saved);
+        let notice = has_notices.then(|| reading_notice(&self.reader, cx));
         let damage = self.damage_notice(cx);
-        let refused = (self.page != Page::Settings)
-            .then(|| self.cleaner.update(cx, |cleaner, cx| cleaner.notice(cx)));
+        let refused =
+            has_notices.then(|| self.cleaner.update(cx, |cleaner, cx| cleaner.notice(cx)));
         let footer = match self.page {
             Page::Explore => Some(selection_bar(
                 &self.session,
@@ -410,7 +412,8 @@ impl Render for Main {
             )),
             Page::Analyze => Some(self.analyzer.read(cx).footer(cx)),
             Page::Issues => Some(footer(cx).justify_end()),
-            Page::Home | Page::Cleanup | Page::Settings => None,
+            Page::Compare => Some(self.comparer.update(cx, |page, cx| page.footer(cx))),
+            Page::Home | Page::Cleanup | Page::Saved | Page::Settings => None,
         };
         let footer = footer.map(|footer| {
             let selected = self.selected(cx);
@@ -452,10 +455,18 @@ impl Render for Main {
                     .update(cx, |cleaner, cx| cleaner.add(items, cx));
             }))
             .on_action(cx.listener(|this, RevealItem(item), _, cx| this.reveal(item, cx)))
+            .on_action(cx.listener(|this, _: &ShowReadings, window, cx| {
+                this.show_saved(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &CompareWithNow, _, cx| {
+                this.compare_with_now(cx);
+            }))
+            .on_action(cx.listener(|this, _: &ReadNow, _, cx| this.read_again(cx)))
             .on_action(cx.listener(|this, _: &GoBack, window, cx| this.go_back(window, cx)))
             .child(bar)
             .children(tabs)
             .children(band.flatten())
+            .children(dated.flatten())
             .children(damage)
             .children(notice.flatten())
             .children(refused.flatten())

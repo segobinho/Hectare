@@ -147,7 +147,7 @@ fn issue_row(
 ) -> impl IntoElement + use<> {
     let icon = match issue.kind {
         IssueKind::Denied => IconName::Lock,
-        IssueKind::Failed => IconName::FileX,
+        IssueKind::Failed | IssueKind::Unrecorded => IconName::FileX,
     };
     let path = SharedString::from(issue.path.display().to_string());
     row(
@@ -222,6 +222,7 @@ fn what(issue: &Issue) -> Cow<'static, str> {
             Operation::ReadRecord => t!("issue.damaged_record"),
         },
         IssueKind::Failed => t!("issue.failed", code = issue.code.unwrap_or(0)),
+        IssueKind::Unrecorded => t!("issue.unrecorded"),
     }
 }
 
@@ -232,6 +233,7 @@ fn what_to_do(issue: &Issue, engine: UsedEngine) -> Cow<'static, str> {
         IssueKind::Denied => t!("todo.permission"),
         IssueKind::Failed if is_damage(issue) => t!("todo.check_disk"),
         IssueKind::Failed => t!("todo.again"),
+        IssueKind::Unrecorded => t!("todo.read_now"),
     }
 }
 

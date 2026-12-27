@@ -10,5 +10,5 @@ mod session;
 pub use cleanup::{
     AddToCleanup, CleanupList, Listed, OpenCleanup, RevealItem, ToggleCleanup, ToggleSelected,
 };
-pub use navigation::{CopyPath, Deselect, EnterFolder, LeaveFolder, copy_path};
+pub use navigation::{CopyPath, Deselect, EnterFolder, LeaveFolder, ShowReadings, copy_path};
 pub use session::{Content, DiskSpace, Place, Reading, Session, Sort};

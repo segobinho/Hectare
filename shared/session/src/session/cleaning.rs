@@ -21,12 +21,15 @@ impl Session {
     }
 
     /// Põe itens na lista de limpeza, já conferidos por quem conhece os lugares
-    /// protegidos.
+    /// protegidos. Uma leitura salva não aceita nenhum.
     pub fn add_to_cleanup(
         &mut self,
         items: impl IntoIterator<Item = ItemPath>,
         cx: &mut Context<'_, Self>,
     ) {
+        if self.taken.is_some() {
+            return;
+        }
         for item in items {
             self.cleanup.add(item);
         }

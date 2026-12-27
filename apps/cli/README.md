@@ -1,17 +1,19 @@
 # Hectare no terminal
 
-O comando `hectare`. Ele só lê opções e mostra resultados: a varredura fica em `features/scan`, e a busca, em `features/analyze`.
+O comando `hectare`. Ele só lê opções e mostra resultados: a varredura fica em `features/scan`, a busca, em `features/analyze`, e a comparação, em `features/compare`.
 
 ```
 hectare scan <PASTA> [--json] [--threads N] [--engine MOTOR] [--elevate] [--ignore PASTA] [--top N]
 hectare search <PASTA> [NOME]... [--kind TIPO] [--larger-than TAMANHO] [--unchanged-for DIAS | --age FAIXA]
                [--csv | --json] [--output ARQUIVO] [--top N]
+hectare save <PASTA> [--output ARQUIVO]
+hectare diff <ANTES> [DEPOIS] [--csv | --json] [--output ARQUIVO] [--top N]
 hectare volumes [--json]
 ```
 
-`scan` varre uma pasta, `search` varre e procura arquivos dentro dela, e `volumes` lista os discos.
+`scan` varre uma pasta, `search` varre e procura arquivos dentro dela, `save` varre e salva a leitura, `diff` mostra o que mudou entre duas leituras, e `volumes` lista os discos.
 
-Em `scan` e `search`:
+Em todos os que varrem:
 
 - `--threads N`: quantas threads leem o disco, até 32. Sem ela, usa duas por núcleo.
 - `--engine MOTOR`: como varrer. `mft` lê a tabela de arquivos do NTFS direto do disco e exige um terminal de administrador ou `--elevate`. `folders` lê pasta por pasta. `auto`, o padrão, usa a MFT em um disco NTFS inteiro, se houver permissão. Quando a MFT não pode ser usada, a varredura é feita pasta por pasta e o motivo aparece.
@@ -34,6 +36,15 @@ Só em `search`:
 - `--output ARQUIVO`: grava a planilha ou os dados neste arquivo. No PowerShell, prefira esta opção a `>`, que pode trocar os acentos.
 - `--top N`: quantos arquivos mostrar. O padrão é 20 na tela e todos em CSV e JSON.
 
+Em `save` e `diff`:
+
+- `ANTES`, `DEPOIS`: arquivos `.hectare`. Sem `DEPOIS`, a mesma pasta é varrida agora.
+- `--output ARQUIVO`: em `save`, onde salvar. Sem ela, a leitura vai para a pasta que o programa com janela usa. Em `diff`, onde gravar a planilha ou os dados.
+- `--csv`, `--json`: planilha ou dados, nos formatos descritos em `features/compare`.
+- `--top N`: quantos arquivos mostrar. O padrão é 20 na tela e todos em CSV e JSON.
+
+Uma leitura salva mostra os nomes dos arquivos e não tem senha.
+
 Por exemplo, os vídeos com mais de 1 GB que não mudam há um ano:
 
 ```
@@ -44,10 +55,10 @@ O progresso aparece na saída de erros, e só quando ela é um terminal.
 
 | Código de saída | Significado |
 | --- | --- |
-| 0 | tudo foi lido |
-| 1 | a varredura não pôde ser feita |
+| 0 | tudo foi lido e, em `diff`, comparado |
+| 1 | o comando não pôde ser feito |
 | 2 | opção inválida |
-| 3 | a varredura terminou, mas parte do disco não pôde ser lida |
+| 3 | o comando terminou, mas parte do disco não pôde ser lida ou comparada |
 
 ## Formato do JSON de `scan` e `volumes`
 

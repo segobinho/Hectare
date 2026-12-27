@@ -54,7 +54,8 @@ pub(crate) fn used(volume: &Volume) -> ByteSize {
 }
 
 /// "Disco C:" para um disco do Windows, e o caminho para o resto.
-pub(crate) fn name_of(path: &Path) -> SharedString {
+#[must_use]
+pub fn place_name(path: &Path) -> SharedString {
     let text = path.to_string_lossy();
     match text.strip_suffix(":\\") {
         Some(letter) if letter.chars().count() == 1 => {

@@ -1,6 +1,7 @@
 //! Treemap e sunburst da pasta aberta.
 
 use crate::actions::{CONTEXT, SelectInside, SelectNext, SelectOutside, SelectPrevious};
+pub use drawing::Differences;
 use drawing::{Area, Drawing, Request};
 use gpui_kit::{
     AnyElement, AnyView, App, AppContext as _, Bounds, Context, Entity, FocusHandle, Focusable,
@@ -86,6 +87,7 @@ pub struct Charts {
     session: Entity<Session>,
     kind: ChartKind,
     coloring: Coloring,
+    differences: Option<Differences>,
     menu: ItemMenu,
     picture: Entity<Picture>,
     /// Cálculo em andamento, ou a espera até o próximo.
@@ -127,6 +129,7 @@ impl Charts {
             session,
             kind,
             coloring,
+            differences: None,
             menu,
             picture,
             working: None,
@@ -159,6 +162,18 @@ impl Charts {
         cx.notify();
     }
 
+    /// Mostra o que mudou em cada item, ou volta a mostrar a cor escolhida. As
+    /// diferenças são da árvore que está aberta.
+    pub fn show_differences(
+        &mut self,
+        differences: Option<Differences>,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.differences = differences;
+        self.refresh(cx);
+        cx.notify();
+    }
+
     fn drawing<'a>(&self, cx: &'a App) -> Option<&'a Arc<Drawing>> {
         self.picture.read(cx).drawing()
     }
@@ -171,6 +186,7 @@ impl Charts {
             folder: session.folder().clone(),
             kind: self.kind,
             coloring: self.coloring,
+            differences: self.differences.clone(),
             area: Area {
                 width: size.width.into(),
                 height: size.height.into(),

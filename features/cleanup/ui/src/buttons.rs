@@ -13,13 +13,17 @@ use hectare_design::{
 use hectare_session::{Listed, OpenCleanup, Session, ToggleCleanup};
 use rust_i18n::t;
 
-/// O que dá para fazer com o item selecionado, e o botão que abre a lista.
+/// O que dá para fazer com o item selecionado, e o botão que abre a lista. Em uma
+/// leitura salva não há nenhum.
 pub fn cleanup_buttons(
     session: &Entity<Session>,
     selected: Option<ItemPath>,
     cx: &App,
 ) -> Vec<Button> {
     let state = session.read(cx);
+    if state.taken().is_some() {
+        return Vec::new();
+    }
     let mut buttons = Vec::new();
     if let Some(item) = selected {
         let listed = state.cleanup().status(&item);

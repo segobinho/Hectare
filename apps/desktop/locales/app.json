@@ -191,5 +191,17 @@
   "about.licenses": {
     "pt-BR": "Licenças",
     "en": "Licenses"
+  },
+  "tab.compare": {
+    "pt-BR": "Comparar",
+    "en": "Compare"
+  },
+  "saved.title": {
+    "pt-BR": "Leituras salvas",
+    "en": "Saved readings"
+  },
+  "saved.back": {
+    "pt-BR": "Voltar",
+    "en": "Back"
   }
 }

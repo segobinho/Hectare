@@ -38,7 +38,7 @@ As telas aprovadas estão em `docs/telas.md`.
 | `search.rs`, `filters.rs` | busca e os filtros |
 | `largest.rs`, `summary.rs` | maiores arquivos; tipos e idade |
 | `list.rs`, `list/` | lista de arquivos, igual na busca e nos maiores |
-| `export.rs` | botão de exportar e aviso no fim |
+| `export.rs` | o que vai em cada formato; o botão é do `shared/exporter` |
 | `work.rs` | conta em segundo plano que pode ser cancelada |
 | `actions.rs` | atalhos |
 

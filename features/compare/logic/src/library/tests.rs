@@ -110,3 +110,31 @@ fn a_missing_file_is_a_system_error() {
     let path = std::env::temp_dir().join(format!("não existe.{EXTENSION}"));
     assert!(matches!(Saved::open(path), Err(ReadError::Io(_))));
 }
+
+#[test]
+fn deletes_only_what_is_in_the_folder() {
+    let folder = tempfile::tempdir().unwrap();
+    let library = Library::new(folder.path().join("leituras"));
+    let saved = library.add(&tree(1), details(5), &zone()).unwrap();
+    let kept = [
+        folder.path().join("fora.hectare"),
+        library.folder().join("anotação.txt"),
+    ];
+    for path in &kept {
+        fs::write(path, b"x").unwrap();
+        assert!(!library.has(path));
+        let error = library.remove(path).unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
+        assert!(path.exists());
+    }
+    // Um caminho que sai da pasta pelo meio também é recusado.
+    let sneaky = library.folder().join("..").join("fora.hectare");
+    library.remove(&sneaky).unwrap_err();
+    assert!(kept[0].exists());
+
+    assert!(library.has(&saved.path));
+    library.remove(&saved.path).unwrap();
+    assert!(!saved.path.exists());
+    // Outro programa já pode ter excluído.
+    library.remove(&saved.path).unwrap();
+}

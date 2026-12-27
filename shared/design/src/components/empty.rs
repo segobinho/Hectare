@@ -6,6 +6,9 @@ use gpui_kit::{
     div,
 };
 
+/// Maior largura da explicação, em algarismos. Depois disto, ela quebra.
+const WIDTH: u16 = 56;
+
 /// O que aparece no lugar de uma lista sem itens.
 pub fn empty_state(
     icon: IconName,
@@ -27,5 +30,10 @@ pub fn empty_state(
                 .text_color(design.colors.text)
                 .child(title.into()),
         )
-        .child(detail.into())
+        .child(
+            div()
+                .max_w(design.digits(WIDTH))
+                .text_center()
+                .child(detail.into()),
+        )
 }

@@ -339,8 +339,15 @@ impl Comparison {
     /// O item na leitura mais nova em que ele existe.
     #[must_use]
     pub fn entry(&self, item: Pair) -> Option<Entry<'_>> {
-        let after = item.after.and_then(|id| self.after.get(id));
-        after.or_else(|| item.before.and_then(|id| self.before.get(id)))
+        let (tree, id) = self.place(item)?;
+        tree.get(id)
+    }
+
+    /// O item na leitura mais nova em que ele existe, e a árvore dela.
+    #[must_use]
+    pub fn place(&self, item: Pair) -> Option<(&Tree, NodeId)> {
+        let after = item.after.map(|id| (&*self.after, id));
+        after.or_else(|| item.before.map(|id| (&*self.before, id)))
     }
 
     fn folder(&self, after: NodeId) -> Option<&Folder> {

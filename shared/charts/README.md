@@ -7,6 +7,7 @@ O treemap e o sunburst na janela, com mouse, teclado, legenda e dica. Fica em `s
 - Não calcula posições. Elas vêm do `hectare-viz`.
 - Mostra e altera a `Session` que recebe. Quem quer um gráfico independente cria outra `Session`.
 - O menu do botão direito é de quem usa o gráfico, e chega por `ItemMenu`.
+- Com `show_differences`, a cor e o texto de cada forma dizem o que mudou, e não o tipo. Quem compara é a fatia de comparação.
 - `bind_keys` liga as teclas do gráfico. A tecla Delete é da tela que tem a lista de limpeza.
 
 ## Como funciona

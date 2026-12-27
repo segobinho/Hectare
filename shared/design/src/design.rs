@@ -423,8 +423,9 @@ impl Design {
             theme.scrollbar_thumb = colors.muted.opacity(0.5);
             theme.scrollbar_thumb_hover = colors.muted;
 
-            theme.table = colors.panel;
-            theme.table_head = colors.panel;
+            // Quem usa a tabela escolhe o fundo.
+            theme.table = colors.panel.opacity(0.);
+            theme.table_head = colors.panel.opacity(0.);
             theme.table_head_foreground = colors.muted;
             theme.table_hover = colors.text.opacity(0.08);
             theme.table_active = colors.selection;

@@ -19,7 +19,13 @@ impl Main {
         match self.page {
             Page::Explore => self.session.read(cx).selected().cloned(),
             Page::Analyze => self.analyzer.read(cx).selected(cx),
-            Page::Home | Page::Issues | Page::Cleanup | Page::Settings => None,
+            // A comparação só mostra. Para apagar, a pessoa vai ao Explorar.
+            Page::Home
+            | Page::Issues
+            | Page::Compare
+            | Page::Cleanup
+            | Page::Saved
+            | Page::Settings => None,
         }
     }
 
@@ -31,7 +37,9 @@ impl Main {
     }
 
     pub(super) fn reveal(&self, item: &ItemPath, cx: &App) {
-        if let Some(path) = self.session.read(cx).system_path(item) {
+        if let Some(mut path) = self.session.read(cx).system_path(item) {
+            // Em uma leitura salva, o item pode não existir mais.
+            while !path.exists() && path.pop() {}
             cx.reveal_path(&path);
         }
     }

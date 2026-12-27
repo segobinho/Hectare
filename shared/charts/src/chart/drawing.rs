@@ -5,12 +5,44 @@ use hectare_core::{ByteSize, EntryKind, ItemPath, NodeId, Timestamp, Tree};
 use hectare_session::Content;
 use hectare_viz::{
     Arc as Slice, Cell, Chart, ColorBy, Key, Point, Rect, SunburstOptions, Tile, Tone,
-    TreemapOptions, sunburst, tones, treemap,
+    TreemapOptions, change_tones, sunburst, tones, treemap,
 };
-use std::{collections::HashMap, f32::consts::PI, sync::Arc};
+use std::{collections::HashMap, f32::consts::PI, fmt, sync::Arc};
 
 #[cfg(test)]
 mod tests;
+
+/// Bytes que cada item da árvore ganhou ou perdeu desde outra data. `None` se não
+/// dá para saber.
+#[derive(Clone)]
+pub struct Differences(Arc<dyn Fn(NodeId) -> Option<i64> + Send + Sync>);
+
+impl Differences {
+    /// `find` é chamada fora da thread da tela, uma vez por forma, e também ao
+    /// escrever os números.
+    pub fn new(find: impl Fn(NodeId) -> Option<i64> + Send + Sync + 'static) -> Self {
+        Self(Arc::new(find))
+    }
+
+    /// Diferença de um item.
+    #[must_use]
+    pub fn of(&self, item: NodeId) -> Option<i64> {
+        (self.0)(item)
+    }
+}
+
+impl PartialEq for Differences {
+    /// Indica se vêm da mesma comparação.
+    fn eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl fmt::Debug for Differences {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Differences")
+    }
+}
 
 /// Formas durante a leitura. O gráfico muda várias vezes por segundo, e os
 /// itens pequenos só piscariam.
@@ -46,6 +78,8 @@ pub(crate) struct Request {
     pub folder: ItemPath,
     pub kind: ChartKind,
     pub coloring: Coloring,
+    /// Com elas, a cor e os números mostram o que mudou, e não [`Coloring`].
+    pub differences: Option<Differences>,
     pub area: Area,
 }
 
@@ -69,7 +103,9 @@ impl Request {
     }
 
     pub fn is_same(&self, other: &Self) -> bool {
-        self.coloring == other.coloring && self.has_same_shapes(other)
+        self.coloring == other.coloring
+            && self.differences == other.differences
+            && self.has_same_shapes(other)
     }
 }
 
@@ -160,6 +196,13 @@ impl Drawing {
     }
 
     fn find_tones(&self) -> Vec<Tone> {
+        if let Some(differences) = &self.request.differences {
+            let find = |id| differences.of(id);
+            return match &*self.shapes {
+                Shapes::Treemap(chart) => change_tones(chart, find),
+                Shapes::Sunburst(chart) => change_tones(chart, find),
+            };
+        }
         let by = match self.request.coloring {
             Coloring::Kind => ColorBy::Kind,
             Coloring::Age => ColorBy::Age {
@@ -193,6 +236,12 @@ impl Drawing {
             Shapes::Treemap(chart) => chart.cells().len(),
             Shapes::Sunburst(chart) => chart.cells().len(),
         }
+    }
+
+    /// O que mudou em um item, se o gráfico mostra isso e dá para saber.
+    pub fn difference(&self, key: Key) -> Option<i64> {
+        let Key::Item(id) = key else { return None };
+        self.request.differences.as_ref()?.of(id)
     }
 
     pub fn position(&self, key: Key) -> Option<usize> {

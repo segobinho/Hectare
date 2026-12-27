@@ -86,7 +86,8 @@ fn every_theme(check: impl Fn(&str, &Palette)) {
 #[test]
 fn chart_shapes_stand_out_from_what_is_behind() {
     every_theme(|name, palette| {
-        for color in palette.kinds.into_iter().chain(steps(palette)) {
+        let kinds = palette.kinds.into_iter();
+        for color in kinds.chain(palette.changes).chain(steps(palette)) {
             for back in behind(palette) {
                 let contrast = color.contrast(back);
                 assert!(
@@ -119,6 +120,28 @@ fn every_pair_of_kinds_stays_distinct_in_color_blindness() {
                         "{name} {a:?} e {b:?}, visão {vision}: {found:.1}"
                     );
                 }
+            }
+        }
+    });
+}
+
+/// O texto com o sinal e a legenda completam a cor, então o limite entre as duas
+/// mudanças e o cinza é menor.
+#[test]
+fn changes_stay_distinct_in_color_blindness() {
+    every_theme(|name, palette| {
+        let [larger, smaller, same] = palette.changes;
+        for (vision, matrix) in &VISIONS {
+            for (a, b, least) in [
+                (larger, smaller, 10.0),
+                (larger, same, 10.0),
+                (smaller, same, 5.0),
+            ] {
+                let found = difference(a, b, matrix);
+                assert!(
+                    found >= least,
+                    "{name} {a:?} e {b:?}, visão {vision}: {found:.1}"
+                );
             }
         }
     });

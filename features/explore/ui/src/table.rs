@@ -265,6 +265,7 @@ impl Render for FileTable {
             .id("file-table")
             .key_context(CONTEXT)
             .size_full()
+            .bg(cx.design().colors.panel)
             .text_size(cx.design().text(TextSize::Body))
             .on_action(cx.listener(|this, _: &EnterFolder, _, cx| {
                 this.enter(this.selected_row(cx), cx);

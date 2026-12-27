@@ -93,6 +93,8 @@ pub struct Palette {
     pub chart_folder: Color,
     /// Um por tipo de arquivo.
     pub kinds: [Color; KINDS],
+    /// No gráfico do que mudou: novo ou maior, menor e igual.
+    pub changes: [Color; 3],
 }
 
 /// O arquivo como a pessoa escreve. Um campo desconhecido é erro, para que um
@@ -134,6 +136,7 @@ struct Colors {
     danger_text: Option<Color>,
     chart_folder: Option<Color>,
     kinds: Option<[Color; KINDS]>,
+    changes: Option<[Color; 3]>,
 }
 
 /// O que há de errado em um arquivo de tema.
@@ -266,6 +269,7 @@ impl Colors {
             danger_text: self.danger_text.unwrap_or(danger.ink()),
             chart_folder: self.chart_folder.unwrap_or(toward_text(0.05)),
             kinds: self.kinds.unwrap_or(states.kinds),
+            changes: self.changes.unwrap_or(states.changes),
         }
     }
 }
@@ -276,6 +280,7 @@ struct Common {
     warning: Color,
     danger: Color,
     kinds: [Color; KINDS],
+    changes: [Color; 3],
 }
 
 impl Common {
@@ -303,6 +308,11 @@ static ON_LIGHT: Common = Common {
         Color::new(0x0E, 0x6A, 0x07),
         Color::new(0x67, 0x64, 0x5F),
     ],
+    changes: [
+        Color::new(0xD9, 0x69, 0x1E),
+        Color::new(0x17, 0x60, 0x3A),
+        Color::new(0x7D, 0x8E, 0x91),
+    ],
 };
 
 static ON_DARK: Common = Common {
@@ -318,6 +328,12 @@ static ON_DARK: Common = Common {
         Color::new(0xBD, 0x5A, 0x52),
         Color::new(0xA1, 0xC5, 0x65),
         Color::new(0x9B, 0x98, 0x93),
+    ],
+    // O verde de "deu certo" se confundiria com o laranja no daltonismo.
+    changes: [
+        Color::new(0xFF, 0xB0, 0x7A),
+        Color::new(0x2E, 0x8B, 0x57),
+        Color::new(0x6F, 0x82, 0x86),
     ],
 };
 

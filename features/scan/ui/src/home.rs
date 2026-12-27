@@ -2,7 +2,7 @@
 
 use crate::{
     Reader, Recent,
-    disks::{Disks, name_of, used},
+    disks::{Disks, place_name, used},
     options::fast_read_row,
 };
 use gpui_kit::{
@@ -20,6 +20,7 @@ use hectare_design::{
     components::{Tone, button, meter, notice_block, path_text, primary_button},
 };
 use hectare_scan::{Media, Volume};
+use hectare_session::ShowReadings;
 use rust_i18n::t;
 
 /// Menor largura de um cartão, em algarismos.
@@ -78,7 +79,7 @@ impl Home {
         } else {
             button(id, label, cx)
         };
-        let name = name_of(&volume.root);
+        let name = place_name(&volume.root);
         let (reader, root) = (self.reader.clone(), volume.root.clone());
         v_flex()
             .min_w_0()
@@ -166,7 +167,7 @@ impl Home {
         let is_disk = recent.path.parent().is_none();
         let date = Timestamp::from_unix(i64::try_from(recent.read_at).unwrap_or(0));
         let date = date.map_or_else(String::new, |date| language.date(date));
-        let name = name_of(&recent.path);
+        let name = place_name(&recent.path);
         let (reader, path) = (self.reader.clone(), recent.path.clone());
         let read = move |cx: &mut App| {
             reader.update(cx, |reader, cx| reader.read(path.clone(), cx));
@@ -243,13 +244,24 @@ impl Render for Home {
                 )
             })
             .child(
-                h_flex().flex_shrink_0().child(
-                    button("choose-folder", t!("home.choose_folder"), cx)
-                        .icon(Icon::new(IconName::FolderOpen))
-                        .on_click(move |_, _, cx| {
-                            reader.update(cx, Reader::choose_folder);
-                        }),
-                ),
+                h_flex()
+                    .flex_shrink_0()
+                    .flex_wrap()
+                    .gap(design.space(Space::Medium))
+                    .child(
+                        button("choose-folder", t!("home.choose_folder"), cx)
+                            .icon(Icon::new(IconName::FolderOpen))
+                            .on_click(move |_, _, cx| {
+                                reader.update(cx, Reader::choose_folder);
+                            }),
+                    )
+                    .child(
+                        button("open-saved", t!("home.open_saved"), cx)
+                            .icon(Icon::new(IconName::FileClock))
+                            .on_click(|_, window, cx| {
+                                window.dispatch_action(Box::new(ShowReadings), cx);
+                            }),
+                    ),
             )
             .children(self.recents(cx))
     }

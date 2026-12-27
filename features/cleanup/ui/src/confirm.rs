@@ -4,15 +4,13 @@ use crate::{Cleaner, check::Checked, report::reason_text, table::name_of};
 use gpui_kit::{
     App, Div, Entity, FontWeight, ParentElement as _, SharedString, Styled as _, Window,
     assets::IconName,
-    component::{
-        Disableable as _, Icon, WindowExt as _, checkbox::Checkbox, dialog::Dialog, h_flex, v_flex,
-    },
+    component::{Disableable as _, Icon, WindowExt as _, checkbox::Checkbox, h_flex, v_flex},
     div,
     prelude::FluentBuilder as _,
 };
 use hectare_design::{
-    ActiveDesign as _, Corner, Part, Space, TextSize,
-    components::{Tone, button, danger_button, notice_block},
+    ActiveDesign as _, Space, TextSize,
+    components::{Tone, button, danger_button, notice_block, question_dialog},
 };
 use hectare_ops::{Method, Planned};
 use rust_i18n::t;
@@ -158,7 +156,7 @@ pub(crate) fn ask(
     window.open_dialog(cx, move |dialog, _, cx| {
         let design = cx.design();
         let closed = cleaner.clone();
-        surface(dialog, cx)
+        question_dialog(dialog, cx)
             .title(question.title.clone())
             .on_close(move |_, _, cx| closed.update(cx, Cleaner::give_up))
             .child(body(&question, &cleaner, cx))
@@ -171,19 +169,6 @@ pub(crate) fn ask(
                     .child(go(&question, &cleaner, cx)),
             )
     });
-}
-
-fn surface(dialog: Dialog, cx: &App) -> Dialog {
-    let design = cx.design();
-    dialog
-        .centered()
-        .close_button(false)
-        .width(design.part(Part::Dialog))
-        .p(design.space(Space::Page))
-        .rounded(design.corner(Corner::Large))
-        .bg(design.colors.background)
-        .border_color(design.colors.border)
-        .text_size(design.text(TextSize::Page))
 }
 
 fn body(question: &Question, cleaner: &Entity<Cleaner>, cx: &App) -> Div {

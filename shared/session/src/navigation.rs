@@ -15,6 +15,8 @@ actions!(
         Deselect,
         /// Copia o caminho do item selecionado.
         CopyPath,
+        /// Mostra as leituras salvas neste computador.
+        ShowReadings,
     ]
 );
 

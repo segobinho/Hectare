@@ -27,7 +27,7 @@ pub(crate) fn item_menu(
 ) -> PopupMenu {
     let state = session.read(cx);
     let can_clean = state.can_clean();
-    let is_ready = matches!(state.content(), Content::Ready(_));
+    let is_ready = matches!(state.content(), Content::Ready(_)) && state.taken().is_none();
     let listed = state.cleanup().status(&path);
     menu.when(can_enter, |menu| {
         let (session, folder) = (session.clone(), path.clone());

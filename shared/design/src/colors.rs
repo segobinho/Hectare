@@ -57,6 +57,8 @@ pub struct ChartColors {
     pub folders: [Hsla; 2],
     /// Um por tipo de arquivo, na ordem da legenda.
     pub kinds: [Swatch; KINDS],
+    /// O que mudou entre duas datas: novo ou maior, menor e igual.
+    pub changes: [Swatch; 3],
     /// Idade e nível: uma cor só, da mais fraca à mais forte.
     pub steps: [Swatch; STEPS],
     /// O que não tem cor própria, como a soma dos itens menores. Usa também o
@@ -113,6 +115,7 @@ impl From<&Palette> for ChartColors {
         Self {
             folders: [hsla(outer), hsla(inner)],
             kinds: palette.kinds.map(swatch),
+            changes: palette.changes.map(swatch),
             steps: steps(palette).map(swatch),
             neutral: Swatch {
                 fill: hsla(palette.divider),

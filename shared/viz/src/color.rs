@@ -37,6 +37,32 @@ pub enum Tone {
     Depth(u16),
     /// Soma de itens pequenos.
     Smaller,
+    /// Entre duas datas, novo ou maior.
+    Grew,
+    /// Entre duas datas, menor.
+    Shrank,
+    /// Entre duas datas, do mesmo tamanho.
+    Same,
+    /// Não dá para saber o que mudou.
+    Unknown,
+}
+
+/// Significado da cor de cada forma pelo que mudou entre duas datas.
+///
+/// `difference` diz quantos bytes um item ganhou ou perdeu, ou `None` se não dá
+/// para saber.
+#[must_use]
+pub fn change_tones<S>(chart: &Chart<S>, difference: impl Fn(NodeId) -> Option<i64>) -> Vec<Tone> {
+    let tone = |key| match key {
+        Key::Smaller(_) => Tone::Smaller,
+        Key::Item(id) => match difference(id) {
+            None => Tone::Unknown,
+            Some(0) => Tone::Same,
+            Some(1..) => Tone::Grew,
+            Some(_) => Tone::Shrank,
+        },
+    };
+    chart.cells().iter().map(|cell| tone(cell.key)).collect()
 }
 
 /// Significado da cor de cada forma, na ordem de [`Chart::cells`].

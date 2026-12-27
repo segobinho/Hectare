@@ -113,6 +113,7 @@ pub(crate) fn write_notes(output: &mut impl Write, scan: &Scan) -> io::Result<()
         let reason = match issue.kind {
             IssueKind::Denied => "acesso negado",
             IssueKind::Failed => "falha na leitura",
+            IssueKind::Unrecorded => "motivo não guardado",
         };
         let path = printable(&issue.path.to_string_lossy());
         writeln!(output, "  {path} ({reason})")?;
@@ -147,6 +148,7 @@ pub(crate) fn write_json(
                 "kind": match issue.kind {
                     IssueKind::Denied => "denied",
                     IssueKind::Failed => "failed",
+                    IssueKind::Unrecorded => "unrecorded",
                 },
                 "os_code": issue.code,
             })

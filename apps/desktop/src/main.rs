@@ -14,6 +14,7 @@ use gpui_kit::{
     App, AppContext as _, Bounds, Result, WindowBounds, WindowOptions, component::TitleBar,
 };
 use hectare_design::{Assets, Design, Library, load_fonts, window_size};
+use hectare_snapshot::Library as Readings;
 use std::process::ExitCode;
 
 rust_i18n::i18n!("locales", fallback = "en");
@@ -56,7 +57,7 @@ fn open(cx: &mut App) -> Result<()> {
     };
     let opened = gpui_kit::open_window(options, cx, move |window, cx| {
         window.set_window_title(NAME);
-        cx.new(|cx| window::Main::new(store, window, cx))
+        cx.new(|cx| window::Main::new(store, Readings::standard(), window, cx))
     });
     cx.spawn(async move |cx| {
         if let Err(error) = opened.await {

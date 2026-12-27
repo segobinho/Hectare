@@ -9,4 +9,4 @@ mod chart;
 rust_i18n::i18n!("locales", fallback = "en");
 
 pub use actions::bind_keys;
-pub use chart::{ChartKind, Charts, Coloring, ItemMenu};
+pub use chart::{ChartKind, Charts, Coloring, Differences, ItemMenu};

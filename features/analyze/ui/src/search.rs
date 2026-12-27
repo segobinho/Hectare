@@ -2,7 +2,7 @@
 
 use crate::{
     actions::{ClearName, GoToResults, SEARCH},
-    export::Exporter,
+    export::writer,
     filters::{Condition, filters},
     list::{FileList, Layout, OpenFile},
     work::Work,
@@ -28,6 +28,7 @@ use hectare_design::{
     ActiveDesign as _, Design, Part, Space, TextSize,
     components::{button, empty_state, footer, footer_text},
 };
+use hectare_exporter::Exporter;
 use hectare_session::{AddToCleanup, Session};
 use rust_i18n::t;
 use std::{path::PathBuf, sync::Arc};
@@ -310,7 +311,10 @@ impl SearchPage {
                     )
                     .children(filters(&cx.entity(), &self.filter, cx)),
             )
-            .child(Exporter::button(&self.exporter, self.results.as_ref(), cx))
+            .child({
+                let write = writer(self.results.as_ref(), design.look.language);
+                Exporter::button(&self.exporter, t!("export.file").into(), write, cx)
+            })
     }
 
     /// O que aparece no lugar da lista quando nada foi encontrado.

@@ -1,0 +1,17 @@
+[package]
+name = "hectare-exporter"
+description = "Botão de exportar uma lista do Hectare, com a pergunta de onde gravar."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+gpui-kit.workspace = true
+hectare-design.workspace = true
+rust-i18n.workspace = true
+
+[lints]
+workspace = true

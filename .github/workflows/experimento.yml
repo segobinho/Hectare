@@ -43,10 +43,12 @@ jobs:
           $pasta = "$env:PUBLIC\experimento"; New-Item -ItemType Directory $pasta > $null
           Copy-Item experimento\usn.py $pasta
           icacls $pasta /grant "*S-1-5-32-545:(OI)(CI)M" > $null
-          $senha = "Aa1!" + [guid]::NewGuid().ToString("N")
-          net user visitante $senha /add > $null
-          $conta = New-Object System.Management.Automation.PSCredential("visitante", (ConvertTo-SecureString $senha -AsPlainText -Force))
+          $senha = ConvertTo-SecureString ("Aa1!" + [guid]::NewGuid().ToString("N")) -AsPlainText -Force
+          New-LocalUser visitante -Password $senha > $null
+          Add-LocalGroupMember -SID S-1-5-32-545 -Member visitante
+          $conta = New-Object System.Management.Automation.PSCredential("visitante", $senha)
           $py = (Get-Command python).Source
           Start-Process $py -ArgumentList "$pasta\usn.py", "comum", "U" -Credential $conta -WorkingDirectory $pasta -Wait -RedirectStandardOutput "$pasta\saida.txt" -RedirectStandardError "$pasta\erro.txt"
+          Get-Content "$pasta\saida.txt", "$pasta\erro.txt" -Encoding utf8
           $texto = (Get-Content "$pasta\saida.txt", "$pasta\erro.txt" -Encoding utf8) -join '%0A'
           "::notice::$texto"

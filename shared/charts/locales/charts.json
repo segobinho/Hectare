@@ -64,6 +64,34 @@
     "pt-BR": "Na pasta %{name}",
     "en": "In the folder %{name}"
   },
+  "chart.tip.change": {
+    "pt-BR": "%{difference} desde a outra data",
+    "en": "%{difference} since the other date"
+  },
+  "chart.tip.same": {
+    "pt-BR": "Igual nas duas datas",
+    "en": "Same on both dates"
+  },
+  "chart.tip.unknown": {
+    "pt-BR": "Não foi lido em uma das datas",
+    "en": "Not read on one of the dates"
+  },
+  "legend.grew": {
+    "pt-BR": "Novo ou maior",
+    "en": "New or larger"
+  },
+  "legend.shrank": {
+    "pt-BR": "Diminuiu",
+    "en": "Smaller than before"
+  },
+  "legend.same": {
+    "pt-BR": "Igual",
+    "en": "Same"
+  },
+  "legend.unknown": {
+    "pt-BR": "Não dá para comparar",
+    "en": "Cannot be compared"
+  },
   "legend.undated": {
     "pt-BR": "Sem data",
     "en": "No date"

@@ -1,6 +1,8 @@
 use super::{Content, Place, Session, Sort};
 use gpui_kit::{AppContext as _, Entity, TestAppContext};
-use hectare_core::{Batch, ByteSize, Direction, Item, ItemPath, Preview, SortKey, TreeBuilder};
+use hectare_core::{
+    Batch, ByteSize, Direction, Item, ItemPath, Preview, SortKey, Timestamp, TreeBuilder,
+};
 use std::{path::PathBuf, sync::Arc};
 
 fn place(path: &str) -> Place {
@@ -153,6 +155,44 @@ fn only_a_whole_reading_can_be_cleaned(cx: &mut TestAppContext) {
         assert!(!session.can_clean());
         session.show_cancelled(again, tree(), cx);
         assert!(!session.can_clean());
+    });
+}
+
+#[gpui_kit::test]
+fn nothing_can_be_cleaned_or_saved_from_an_old_reading(cx: &mut TestAppContext) {
+    let day = Timestamp::from_unix(1_796_148_240).unwrap();
+    session(cx).update(cx, |session, cx| {
+        let reading = session.start(place("/um"), cx);
+        assert!(session.current_tree().is_none());
+        session.show_tree(reading, tree(), cx);
+        assert!(session.current_tree().is_some());
+        session.enter(path(&["a"]), cx);
+        session.add_to_cleanup([path(&["a", "b"])], cx);
+
+        // O mesmo lugar em outra data continua na mesma pasta, mas o que ia ser
+        // apagado não vale para ela.
+        session.show_saved(place("/um"), tree(), day, None, cx);
+        assert_eq!(session.taken(), Some(day));
+        assert_eq!(session.folder(), &path(&["a"]));
+        assert!(session.cleanup().is_empty());
+        assert!(!session.can_clean() && session.current_tree().is_none());
+        session.add_to_cleanup([path(&["a", "b"])], cx);
+        assert!(session.cleanup().is_empty());
+        // A leitura que estava em andamento chegou tarde.
+        session.show_tree(reading, tree(), cx);
+        assert_eq!(session.taken(), Some(day));
+
+        // Ao ler agora, os números antigos saem da tela na hora.
+        let again = session.start(place("/um"), cx);
+        assert_eq!(session.taken(), None);
+        assert!(matches!(session.content(), Content::Live(_)));
+        session.show_tree(again, tree(), cx);
+        assert!(session.can_clean() && session.current_tree().is_some());
+
+        session.show_saved(place("/dois"), tree(), day, None, cx);
+        assert_eq!(session.folder(), &ItemPath::root());
+        session.close(cx);
+        assert_eq!(session.taken(), None);
     });
 }
 

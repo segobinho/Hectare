@@ -1,0 +1,39 @@
+{
+  "_version": 2,
+  "export.button": {
+    "pt-BR": "Exportar",
+    "en": "Export"
+  },
+  "export.csv": {
+    "pt-BR": "Planilha (CSV)",
+    "en": "Spreadsheet (CSV)"
+  },
+  "export.json": {
+    "pt-BR": "Dados (JSON)",
+    "en": "Data (JSON)"
+  },
+  "export.saved": {
+    "pt-BR": "Lista exportada.",
+    "en": "List exported."
+  },
+  "export.failed": {
+    "pt-BR": "A lista não foi exportada.",
+    "en": "The list was not exported."
+  },
+  "export.denied": {
+    "pt-BR": "Sem permissão para gravar neste lugar. Escolha outra pasta.",
+    "en": "No permission to write there. Choose another folder."
+  },
+  "export.full": {
+    "pt-BR": "Falta espaço no disco. Escolha outro lugar.",
+    "en": "The drive is full. Choose another place."
+  },
+  "export.other": {
+    "pt-BR": "O arquivo não pôde ser gravado. Tente em outra pasta.",
+    "en": "The file could not be written. Try another folder."
+  },
+  "export.close": {
+    "pt-BR": "Fechar",
+    "en": "Close"
+  }
+}

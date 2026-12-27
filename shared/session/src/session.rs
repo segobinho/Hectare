@@ -2,7 +2,7 @@
 
 use crate::cleanup::CleanupList;
 use gpui_kit::{Context, SharedString};
-use hectare_core::{ByteSize, Direction, ItemPath, Preview, SortKey, Tree};
+use hectare_core::{ByteSize, Direction, ItemPath, Preview, SortKey, Timestamp, Tree};
 use std::{
     collections::HashSet,
     path::{Path, PathBuf},
@@ -107,6 +107,9 @@ pub struct Session {
     is_whole: bool,
     /// O disco do lugar aberto foi desconectado.
     is_disconnected: bool,
+    /// Data da leitura salva que está aberta. Sem ela, o que está na tela veio
+    /// do disco.
+    taken: Option<Timestamp>,
 }
 
 impl Session {
@@ -115,13 +118,10 @@ impl Session {
     /// Ler o mesmo lugar de novo mantém a pasta atual, a seleção, as pastas
     /// abertas e, até chegar o primeiro número novo, o que estava na tela.
     pub fn start(&mut self, place: Place, cx: &mut Context<'_, Self>) -> Reading {
-        if self.place.as_ref().map(|place| &place.path) != Some(&place.path) {
-            self.folder = ItemPath::root();
-            self.selected = None;
-            self.open.clear();
-            self.cleanup.clear();
+        self.leave_other_place(&place);
+        // Os números de outra data não podem passar por atuais.
+        if self.taken.take().is_some() {
             self.content = Content::Live(Arc::default());
-            self.disk = None;
         }
         self.place = Some(place);
         self.reading += 1;
@@ -129,6 +129,40 @@ impl Session {
         self.is_disconnected = false;
         cx.notify();
         Reading(self.reading)
+    }
+
+    /// Mostra uma leitura salva, feita em `taken`. Uma leitura em andamento perde
+    /// a validade, e nada pode ser apagado a partir daqui.
+    pub fn show_saved(
+        &mut self,
+        place: Place,
+        tree: Arc<Tree>,
+        taken: Timestamp,
+        disk: Option<DiskSpace>,
+        cx: &mut Context<'_, Self>,
+    ) {
+        self.leave_other_place(&place);
+        self.cleanup.clear();
+        self.place = Some(place);
+        self.reading += 1;
+        self.is_whole = false;
+        self.is_disconnected = false;
+        self.disk = disk;
+        self.taken = Some(taken);
+        self.selected.take_if(|item| tree.find(item).is_none());
+        self.put(tree, cx);
+    }
+
+    /// Esquece o que valia só para o lugar aberto, se `place` for outro.
+    fn leave_other_place(&mut self, place: &Place) {
+        if self.place.as_ref().map(|open| &open.path) != Some(&place.path) {
+            self.folder = ItemPath::root();
+            self.selected = None;
+            self.open.clear();
+            self.cleanup.clear();
+            self.content = Content::Live(Arc::default());
+            self.disk = None;
+        }
     }
 
     /// Informa o espaço do disco, se o lugar aberto for um disco inteiro.
@@ -257,6 +291,23 @@ impl Session {
     #[must_use]
     pub const fn disk(&self) -> Option<DiskSpace> {
         self.disk
+    }
+
+    /// Quando foi feita a leitura salva que está aberta. É `None` se o que está
+    /// na tela veio do disco.
+    #[must_use]
+    pub const fn taken(&self) -> Option<Timestamp> {
+        self.taken
+    }
+
+    /// A árvore, se ela mostra o disco como está agora e foi lida até o fim. Só
+    /// esta pode ser salva.
+    #[must_use]
+    pub const fn current_tree(&self) -> Option<&Arc<Tree>> {
+        match &self.content {
+            Content::Ready(tree) if self.is_whole && self.taken.is_none() => Some(tree),
+            _ => None,
+        }
     }
 
     /// O que há para mostrar.

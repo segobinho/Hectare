@@ -67,6 +67,7 @@ Uma pasta enorme é enviada em partes de 128 KB, por um canal só dela. Enquanto
 - **A tela espera no máximo 100 ms por uma leitura cancelada.** Um pedido que o disco já recebeu não pode ser desfeito, e em um disco lento levou 0,6 s. A tela já mostra a leitura como cancelada, e o resultado entra quando chegar.
 - **Uma leitura por vez.** Começar outra ou fechar a janela cancela a anterior.
 - **Um lugar que não abre não apaga a leitura anterior dele.**
+- **Uma leitura salva entra por `Reader::show_saved`.** Ela interrompe a leitura e o acompanhamento em andamento, e nada nela é relido sozinho. O motivo de uma pasta não ter sido lida não é salvo, e a aba Erros diz isso.
 - **Cancelada, a leitura não entra nos recentes.** O tamanho estaria errado.
 - **A barra de andamento só aparece em um disco inteiro.** Em uma pasta, não dá para saber o total antes de ler.
 - **Na leitura rápida, a tabela só aparece perto do fim.** A MFT não vem em ordem de pastas, e a árvore é montada depois dela. A quantidade e a barra andam desde o começo.

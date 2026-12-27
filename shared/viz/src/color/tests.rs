@@ -1,4 +1,4 @@
-use super::{ColorBy, Tone, tones};
+use super::{ColorBy, Tone, change_tones, tones};
 use crate::{Chart, Key, Rect, SunburstOptions, TreemapOptions, sunburst, treemap};
 use hectare_core::{Age, EntryKind, FileKind, NodeId, Timestamp, Tree};
 use hectare_testkit::nested::{self, Nested, dir, file};
@@ -72,6 +72,28 @@ fn folder_kind_counts_what_is_too_small_to_show() {
     assert_eq!(tones[1], Tone::Kind(FileKind::Image));
     assert!(tones.contains(&Tone::Smaller));
     assert!(tones.contains(&Tone::Kind(FileKind::Video)));
+}
+
+#[test]
+fn a_change_is_known_by_the_sign_of_the_difference() {
+    let tree = nested::tree(&[file("a", 40), file("b", 30), file("c", 20), file("d", 10)]);
+    let tree = tree.unwrap();
+    let tones = change_tones(&draw(&tree, 300.0), |id| {
+        match tree.get(id).unwrap().name() {
+            b"a" => Some(5),
+            b"b" => Some(-1),
+            b"c" => None,
+            _ => Some(0),
+        }
+    });
+    let expected = [
+        Tone::Same,
+        Tone::Grew,
+        Tone::Shrank,
+        Tone::Unknown,
+        Tone::Same,
+    ];
+    assert_eq!(tones, expected);
 }
 
 #[test]

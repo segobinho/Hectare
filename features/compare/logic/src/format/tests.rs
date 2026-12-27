@@ -1,5 +1,9 @@
 use super::{difference, is_windows_path, lower, put, restore, take, usual_disk};
+use crate::{Details, Info, VolumeInfo};
+use hectare_core::Timestamp;
+use hectare_testkit::nested;
 use proptest::prelude::*;
+use std::path::Path;
 
 proptest! {
     #[test]
@@ -42,4 +46,15 @@ fn knows_where_case_does_not_matter() {
     assert!(!is_windows_path(b"/home"));
     assert_eq!(lower("AÇÃO".as_bytes()), "ação".as_bytes());
     assert_eq!(lower(b"A\xFFB"), b"a\xFFb");
+}
+
+#[test]
+fn the_path_goes_back_to_the_system() {
+    let details = Details {
+        taken: Timestamp::from_unix(5).unwrap(),
+        volume: VolumeInfo::default(),
+    };
+    let tree = nested::tree_at("/dados/Fotos de verão".as_bytes(), &[]).unwrap();
+    let info = Info::of(&tree, details);
+    assert_eq!(info.path(), Path::new("/dados/Fotos de verão"));
 }

@@ -1,0 +1,28 @@
+[package]
+name = "hectare-snapshot-ui"
+description = "Telas de comparação entre duas datas e de leituras salvas do Hectare."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+gpui-kit.workspace = true
+hectare-charts.workspace = true
+hectare-core.workspace = true
+hectare-design.workspace = true
+hectare-exporter.workspace = true
+hectare-session.workspace = true
+hectare-snapshot.workspace = true
+jiff.workspace = true
+rust-i18n.workspace = true
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
+hectare-testkit.workspace = true
+tempfile.workspace = true
+
+[lints]
+workspace = true

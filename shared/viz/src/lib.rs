@@ -19,7 +19,7 @@ mod treemap;
 mod update;
 
 pub use chart::{Cell, Chart, Key, Measure};
-pub use color::{ColorBy, Tone, tones};
+pub use color::{ColorBy, Tone, change_tones, tones};
 pub use geometry::{Arc, Point, Rect};
 pub use sunburst::{SunburstOptions, sunburst};
 pub use treemap::{Tile, TreemapOptions, treemap};

@@ -1,6 +1,7 @@
 //! O que a gravação e a leitura do arquivo têm em comum.
 
 use hectare_core::{ByteSize, EntryKind, Timestamp, Tree};
+use std::path::PathBuf;
 
 #[cfg(test)]
 mod tests;
@@ -70,7 +71,7 @@ pub(crate) const fn kind_code(kind: EntryKind) -> u8 {
 }
 
 /// O disco de onde uma leitura veio.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct VolumeInfo {
     /// Número que o sistema deu ao disco quando ele foi formatado. Diz se dois
     /// discos com a mesma letra são o mesmo.
@@ -118,6 +119,17 @@ impl Info {
             files: root.file_count(),
             dirs: root.dir_count(),
         }
+    }
+
+    /// O caminho da pasta lida, para o sistema abrir. Um nome que não é texto
+    /// válido só tem como ser guardado fora do Windows.
+    #[must_use]
+    pub fn path(&self) -> PathBuf {
+        #[cfg(unix)]
+        let path: &std::ffi::OsStr = std::os::unix::ffi::OsStrExt::from_bytes(&self.root);
+        #[cfg(not(unix))]
+        let path = String::from_utf8_lossy(&self.root).into_owned();
+        path.into()
     }
 
     /// Indica se as duas leituras são da mesma pasta.

@@ -13,6 +13,7 @@ gpui-kit.workspace = true
 hectare-analyze.workspace = true
 hectare-core.workspace = true
 hectare-design.workspace = true
+hectare-exporter.workspace = true
 hectare-session.workspace = true
 jiff.workspace = true
 rust-i18n.workspace = true

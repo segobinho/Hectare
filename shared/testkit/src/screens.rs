@@ -43,7 +43,8 @@ const SIZED_METHODS: [&str; 24] = [
 ///
 /// Falha se uma pasta ou um arquivo de textos não puder ser lido.
 pub fn violations(root: &Path) -> Result<Vec<String>, Box<dyn Error>> {
-    let mut crates = vec![root.join("apps/desktop"), root.join("shared/charts")];
+    let with_texts = ["apps/desktop", "shared/charts", "shared/exporter"];
+    let mut crates = with_texts.map(|name| root.join(name)).to_vec();
     for slice in fs::read_dir(root.join("features"))? {
         crates.push(slice?.path().join("ui"));
     }
@@ -153,7 +154,7 @@ impl Code {
         let lines = text.lines().map(|line| {
             let is_comment = line.trim_start().starts_with("//");
             // Um atributo só fala com quem programa.
-            let is_attribute = line.contains("reason = ");
+            let is_attribute = line.contains("reason = ") && !line.contains("let reason = ");
             if is_comment || is_attribute {
                 String::new()
             } else {

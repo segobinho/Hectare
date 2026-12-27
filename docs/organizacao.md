@@ -20,6 +20,7 @@ Se a pasta ainda não tem conteúdo, ela não existe.
 | `shared/core` | árvore de arquivos e somas | 0 e 1 |
 | `shared/viz` | posições e cores dos gráficos | 7 |
 | `shared/charts` | treemap e sunburst na janela | 10 e 14 |
+| `shared/exporter` | botão de exportar das listas | 14 |
 | `shared/testkit` | teste das regras de pastas e gerador de dados | 0 e 1 |
 | `shared/design` | guia visual na Etapa 8, código na 9 | 8 e 9 |
 | `shared/session` | árvore aberta, pasta atual e seleção | 9 |
@@ -73,7 +74,7 @@ features/cleanup/
 | `shared` | outras pastas de `shared` | qualquer fatia |
 | `apps` | tudo; `cli` não usa telas nem GPUI | ter regra própria |
 
-Em `shared`, só `charts`, `design` e `session` podem usar o GPUI. Quem não pode usá-lo também não depende de um crate que pode. `testkit` só aparece como dependência de teste.
+Em `shared`, só `charts`, `design`, `exporter` e `session` podem usar o GPUI. Quem não pode usá-lo também não depende de um crate que pode. `testkit` só aparece como dependência de teste.
 
 Quando duas fatias precisam da mesma coisa, ela sobe para `shared`, com justificativa no plano da etapa. Não existe pasta `utils`: tudo recebe o nome do que faz.
 

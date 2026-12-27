@@ -1,4 +1,4 @@
-use super::{Area, ChartKind, Coloring, Drawing, Request};
+use super::{Area, ChartKind, Coloring, Differences, Drawing, Request};
 use hectare_core::{Batch, ByteSize, DirId, FileKind, Item, ItemPath, Preview, Tree, TreeBuilder};
 use hectare_session::Content;
 use hectare_testkit::nested::{dir, file, tree};
@@ -19,6 +19,7 @@ fn request(content: Content, folder: &[&str], kind: ChartKind) -> Request {
         folder: path(folder),
         kind,
         coloring: Coloring::Kind,
+        differences: None,
         area: Area {
             width: 600.,
             height: 400.,
@@ -138,6 +139,33 @@ fn another_color_keeps_the_shapes() {
 }
 
 /// Durante a leitura, a pasta `b` já foi encontrada e ainda não foi lida.
+#[test]
+fn differences_change_the_colors_and_keep_the_shapes() {
+    let tree = Arc::new(sample());
+    let kinds = request(Content::Ready(tree.clone()), &[], ChartKind::Treemap);
+    let plain = Drawing::build(kinds.clone(), None).unwrap();
+    assert_eq!(plain.difference(plain.mark(1).unwrap().key), None);
+    let text = tree.find(&path(&["texto.txt"])).unwrap();
+    let find = move |id| (id != text).then_some(-3);
+    let mut changed = kinds;
+    changed.differences = Some(Differences::new(find));
+    assert!(!plain.request.is_same(&changed));
+    let drawing = Drawing::build(changed.clone(), Some(&plain)).unwrap();
+    assert!(Arc::ptr_eq(&drawing.shapes, &plain.shapes));
+    let tone = |names| drawing.tones[drawing.find(&path(names)).unwrap()];
+    assert_eq!(tone(&["fotos"]), Tone::Shrank);
+    assert_eq!(tone(&["texto.txt"]), Tone::Unknown);
+    assert_eq!(
+        drawing.difference(shown(&drawing, &["fotos"]).unwrap()),
+        Some(-3)
+    );
+
+    // A mesma comparação não é calculada de novo, e outra é.
+    assert!(drawing.request.is_same(&changed));
+    changed.differences = Some(Differences::new(find));
+    assert!(!drawing.request.is_same(&changed));
+}
+
 fn live(folder: &ItemPath) -> Content {
     let mut builder = TreeBuilder::new(b"/").unwrap();
     let root = builder.root_dir();

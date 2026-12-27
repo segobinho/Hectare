@@ -192,3 +192,28 @@ proptest! {
         prop_assert_eq!(same.root().difference, 0);
     }
 }
+
+#[test]
+fn finds_an_item_in_the_newest_reading_that_has_it() {
+    use hectare_testkit::nested::{file, tree};
+    let before = Arc::new(tree(&[file("sumiu", 1), file("ficou", 2)]).unwrap());
+    let after = Arc::new(tree(&[file("ficou", 9)]).unwrap());
+    let cancel = AtomicBool::new(false);
+    let comparison =
+        Comparison::new(before.clone(), after.clone(), Case::Matters, &cancel).unwrap();
+    let root = comparison.root().item;
+    for row in comparison.children(root) {
+        let (tree, id) = comparison.place(row.item).unwrap();
+        let (expected, name) = match row.change {
+            Change::Gone => (&*before, &b"sumiu"[..]),
+            _ => (&*after, &b"ficou"[..]),
+        };
+        assert!(std::ptr::eq(tree, expected));
+        assert_eq!(tree.get(id).unwrap().name(), name);
+    }
+    let nowhere = Pair {
+        before: None,
+        after: None,
+    };
+    assert!(comparison.place(nowhere).is_none());
+}

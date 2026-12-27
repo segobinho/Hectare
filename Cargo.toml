@@ -10,6 +10,7 @@ members = [
   "features/cleanup/logic",
   "features/cleanup/ui",
   "features/compare/logic",
+  "features/compare/ui",
   "features/explore/ui",
   "features/scan/engine",
   "features/scan/ntfs",
@@ -17,6 +18,7 @@ members = [
   "shared/charts",
   "shared/core",
   "shared/design",
+  "shared/exporter",
   "shared/session",
   "shared/testkit",
   "shared/viz",
@@ -49,6 +51,7 @@ hectare-charts = { path = "shared/charts" }
 hectare-core = { path = "shared/core" }
 hectare-design = { path = "shared/design" }
 hectare-explore-ui = { path = "features/explore/ui" }
+hectare-exporter = { path = "shared/exporter" }
 hectare-ntfs = { path = "features/scan/ntfs" }
 hectare-ops = { path = "features/cleanup/logic" }
 hectare-ops-ui = { path = "features/cleanup/ui" }
@@ -56,6 +59,7 @@ hectare-scan = { path = "features/scan/engine" }
 hectare-scan-ui = { path = "features/scan/ui" }
 hectare-session = { path = "shared/session" }
 hectare-snapshot = { path = "features/compare/logic" }
+hectare-snapshot-ui = { path = "features/compare/ui" }
 hectare-testkit = { path = "shared/testkit" }
 hectare-viz = { path = "shared/viz" }
 # Já vem com o GPUI. Tira os acentos na busca.

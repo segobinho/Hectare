@@ -63,6 +63,8 @@ impl Palette {
             Tone::Undated => self.undated,
             Tone::Depth(depth) => self.depths[usize::from(depth).min(self.depths.len() - 1)],
             Tone::Smaller => self.smaller,
+            // As imagens deste teste são de uma leitura só.
+            Tone::Grew | Tone::Shrank | Tone::Same | Tone::Unknown => self.undated,
         }
     }
 }
