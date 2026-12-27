@@ -7,6 +7,8 @@ members = [
   "apps/desktop",
   "features/analyze/logic",
   "features/analyze/ui",
+  "features/cleanup/logic",
+  "features/cleanup/ui",
   "features/explore/layout",
   "features/explore/ui",
   "features/scan/engine",
@@ -30,6 +32,8 @@ publish = false
 clap = { version = "4.6", features = ["derive"] }
 criterion = { version = "0.8", default-features = false }
 crossbeam-deque = "0.8"
+# Já vem com o GPUI. Acha Documentos, Downloads e outras pastas da pessoa.
+dirs = "6.0"
 embed-resource = "3.0"
 # Versão exata: o GPUI ainda muda bastante de uma para outra.
 gpui-kit = { version = "=1.1.0", default-features = false, features = ["gpui-pre", "component", "assets", "x11"] }
@@ -39,6 +43,8 @@ hectare-core = { path = "shared/core" }
 hectare-design = { path = "shared/design" }
 hectare-explore-ui = { path = "features/explore/ui" }
 hectare-ntfs = { path = "features/scan/ntfs" }
+hectare-ops = { path = "features/cleanup/logic" }
+hectare-ops-ui = { path = "features/cleanup/ui" }
 hectare-scan = { path = "features/scan/engine" }
 hectare-scan-ui = { path = "features/scan/ui" }
 hectare-session = { path = "shared/session" }
@@ -55,6 +61,8 @@ serde_json = "1.0"
 sys-locale = "0.3"
 tempfile = "3.27"
 thiserror = "2.0"
+# Já vem com o GPUI. Lê a identidade de um arquivo sem código `unsafe`.
+winapi-util = "0.1"
 # Mesma versão que o GPUI já usa, para não compilar outra.
 windows = "0.62"
 windows-sys = "0.61"
@@ -62,7 +70,8 @@ windows-sys = "0.61"
 [workspace.lints.rust]
 missing_docs = "warn"
 rust_2018_idioms = { level = "warn", priority = -1 }
-# Só `features/scan/engine/src/sys/windows/calls.rs` abre exceção.
+# Só abrem exceção `features/scan/engine/src/sys/windows/calls.rs` e
+# `features/cleanup/logic/src/sys/recycle.rs`.
 unsafe_code = "deny"
 # O `cargo-fuzz` define `fuzzing`.
 unexpected_cfgs = { level = "warn", check-cfg = ["cfg(fuzzing)"] }

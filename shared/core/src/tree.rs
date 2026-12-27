@@ -46,6 +46,10 @@ impl Tree {
         Self { store }
     }
 
+    pub(crate) const fn store(&self) -> &Store {
+        &self.store
+    }
+
     /// A pasta raiz. O nome dela é o caminho completo.
     #[must_use]
     pub fn root(&self) -> Entry<'_> {

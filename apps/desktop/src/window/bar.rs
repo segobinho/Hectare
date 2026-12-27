@@ -26,6 +26,11 @@ impl Main {
                     .child(t!("settings.title").into_owned())
                     .into_any_element(),
             ),
+            Page::Cleanup => Some(
+                div()
+                    .child(t!("cleanup.title").into_owned())
+                    .into_any_element(),
+            ),
             Page::Explore | Page::Analyze | Page::Issues => {
                 let this = cx.weak_entity();
                 let go_home = move |window: &mut Window, cx: &mut App| {
@@ -108,6 +113,9 @@ impl Main {
         let reader = self.reader.read(cx);
         let action = match self.page {
             Page::Settings => back(t!("settings.back").into(), cx)
+                .on_click(cx.listener(|this, _, window, cx| this.go_back(window, cx))),
+            Page::Cleanup if !self.cleaner.read(cx).can_leave() => return None,
+            Page::Cleanup => back(t!("cleanup.back").into(), cx)
                 .on_click(cx.listener(|this, _, window, cx| this.go_back(window, cx))),
             Page::Home => {
                 let place = self.session.read(cx).place()?;

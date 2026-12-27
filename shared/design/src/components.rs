@@ -12,7 +12,7 @@ mod path_text;
 mod sample;
 mod segmented;
 
-pub use button::{BarButton, bar_button, bar_icon_button, button, primary_button};
+pub use button::{BarButton, bar_button, bar_icon_button, button, danger_button, primary_button};
 pub use cells::cell_paddings;
 pub use empty::empty_state;
 pub use footer::{footer, footer_text};

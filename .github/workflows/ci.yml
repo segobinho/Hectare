@@ -38,7 +38,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update > /dev/null
-          sudo apt-get install -y libfontconfig-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev > /dev/null
+          sudo apt-get install -y libfontconfig-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev libxcb1-dev libglib2.0-bin > /dev/null
       - name: Formatação
         run: cargo fmt --all --check
       - name: Avisos
@@ -57,6 +57,17 @@ jobs:
           if [ "${{ steps.testes.outcome }}" = failure ]; then
             echo "::error::$(grep -a -A 3 'panicked at\|^error' testes.txt | tail -c 3000 | sed -z 's/%/%25/g;s/\n/%0A/g')"
           fi
+      # Põe arquivos inventados na Lixeira da máquina do GitHub, que é descartada
+      # em seguida. Fora daqui, só quem quiser executa este teste.
+      - name: Lixeira de verdade
+        shell: bash
+        run: |
+          if ! cargo test -p hectare-ops --locked --color never -- --ignored > lixeira.txt 2>&1; then
+            cat lixeira.txt
+            echo "::error::$(tail -c 3000 lixeira.txt | sed -z 's/%/%25/g;s/\n/%0A/g')"
+            exit 1
+          fi
+          grep -a 'test result: ok. [1-9]' lixeira.txt
       - name: Documentação
         run: cargo doc --workspace --no-deps --locked
 

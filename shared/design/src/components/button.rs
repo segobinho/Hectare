@@ -29,6 +29,11 @@ pub fn primary_button(
     button(id, label, cx).primary()
 }
 
+/// Botão que apaga algo. Só aparece na tela de limpeza.
+pub fn danger_button(id: impl Into<ElementId>, label: impl Into<SharedString>, cx: &App) -> Button {
+    button(id, label, cx).danger()
+}
+
 /// Aparência de um botão na barra do topo.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum BarButton {

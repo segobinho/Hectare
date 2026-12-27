@@ -51,6 +51,8 @@ Os temas da pessoa ficam em `themes`, dentro dela. O formato está no guia visua
 - **As análises esperam a leitura terminar.** Uma resposta pela metade enganaria. As abas delas ficam desligadas até lá.
 - **O campo Buscar da barra é um botão.** Ele abre a tela em que estão os filtros, com o cursor no nome.
 - **A leitura continua ao voltar ao início.** A barra mostra um botão para retornar a ela.
+- **A limpeza ocupa a janela inteira.** Enquanto algo está sendo apagado, não dá para ler de novo nem mudar de tela, porque a árvore mudaria no meio.
+- **A pasta das preferências entra na proteção.** Só o programa sabe onde ela está.
 - **Abas e botões de funções futuras não aparecem.** Nada na tela deixa de funcionar.
 
 ## Como testar

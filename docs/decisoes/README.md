@@ -23,3 +23,4 @@ Para mudar uma decisão aceita, crie um arquivo novo que explique o motivo e mar
 | [0015](0015-logica-e-tela-separadas.md) | Lógica e tela de cada fatia em crates vizinhos |
 | [0016](0016-visual-antes-do-codigo.md) | Visual aprovado em protótipos antes do código de tela |
 | [0017](0017-temas-sem-valores-soltos.md) | Toda aparência vem do tema |
+| [0018](0018-lixeira-propria.md) | Lixeira própria e segundo lugar com `unsafe` |

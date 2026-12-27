@@ -107,6 +107,16 @@ impl Analyzer {
         self.show(AnalyzeTab::Search, window, cx);
     }
 
+    /// Arquivo selecionado na tela atual.
+    #[must_use]
+    pub fn selected(&self, cx: &App) -> Option<ItemPath> {
+        match self.tab {
+            AnalyzeTab::Search => self.search.read(cx).selected(cx),
+            AnalyzeTab::Largest => self.largest.read(cx).selected(cx),
+            AnalyzeTab::Kinds | AnalyzeTab::Ages => None,
+        }
+    }
+
     /// Rodapé da tela atual.
     pub fn footer(&self, cx: &App) -> Div {
         match self.tab {

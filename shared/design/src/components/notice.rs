@@ -12,6 +12,8 @@ use gpui_kit::{
 pub enum Tone {
     /// Só informa.
     Neutral,
+    /// Deu certo.
+    Success,
     /// Pede atenção.
     Warning,
     /// Algo falhou.
@@ -23,6 +25,7 @@ impl Tone {
         let colors = cx.design().colors;
         match self {
             Self::Neutral => colors.border,
+            Self::Success => colors.success,
             Self::Warning => colors.warning,
             Self::Danger => colors.danger,
         }

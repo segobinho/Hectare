@@ -5,6 +5,15 @@ targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
 
 [advisories]
 yanked = "deny"
+# RETIRAR quando o GPUI usar o `zbus` 6.9 ou mais novo. Confira a cada
+# atualização do `gpui-kit`: `cargo tree --target all -i zbus@5`.
+#
+# O GPUI prende o `zbus` 5, que não tem correção. Só existe no Linux. Outro
+# programa da mesma pessoa pode cortar a ligação da janela com o sistema, como a
+# do leitor de telas. Nenhum arquivo é lido nem apagado por essa falha.
+ignore = [
+  { id = "RUSTSEC-2026-0724", reason = "o GPUI prende o zbus 5, sem correção; só no Linux" },
+]
 
 [licenses]
 # Compatíveis com MIT OR Apache-2.0. Além destas duas, a Unicode-3.0 cobre as

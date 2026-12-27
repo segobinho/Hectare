@@ -18,6 +18,7 @@ hectare-analyze-ui.workspace = true
 hectare-core.workspace = true
 hectare-design.workspace = true
 hectare-explore-ui.workspace = true
+hectare-ops-ui.workspace = true
 hectare-scan.workspace = true
 hectare-scan-ui.workspace = true
 hectare-session.workspace = true

@@ -2,6 +2,7 @@
 
 use gpui_kit::{Action, App, KeyBinding, actions};
 use hectare_core::ItemPath;
+use hectare_session::ToggleSelected;
 
 actions!(
     explore,
@@ -56,6 +57,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("left", Collapse, inside),
         KeyBinding::new("escape", Deselect, inside),
         KeyBinding::new(COPY, CopyPath, inside),
+        KeyBinding::new("delete", ToggleSelected, inside),
         KeyBinding::new("right", SelectNext, Some(CHART)),
         KeyBinding::new("left", SelectPrevious, Some(CHART)),
         KeyBinding::new("down", SelectInside, Some(CHART)),
@@ -65,5 +67,6 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("alt-up", LeaveFolder, Some(CHART)),
         KeyBinding::new("escape", Deselect, Some(CHART)),
         KeyBinding::new(COPY, CopyPath, Some(CHART)),
+        KeyBinding::new("delete", ToggleSelected, Some(CHART)),
     ]);
 }

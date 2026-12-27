@@ -1,6 +1,6 @@
 //! As chamadas do Windows que a biblioteca padrão não oferece.
 //!
-//! Todo o `unsafe` do projeto fica neste arquivo, atrás de funções seguras.
+//! Todo o `unsafe` da varredura fica neste arquivo, atrás de funções seguras.
 
 #![allow(unsafe_code, reason = "o Windows só oferece estas funções assim")]
 

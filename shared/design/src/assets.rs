@@ -6,6 +6,9 @@ use gpui_kit::{
 };
 use std::borrow::Cow;
 
+#[cfg(test)]
+mod tests;
+
 /// Caminho do símbolo do programa.
 pub const LOGO: &str = "hectare/logo.svg";
 
@@ -24,10 +27,13 @@ icon_assets!(
     Icons,
     [
         ArrowLeft,
+        CircleCheck,
         CircleX,
+        Cloud,
         Copy,
         CornerDownRight,
         Download,
+        ExternalLink,
         FileX,
         Folder,
         FolderOpen,
@@ -39,6 +45,8 @@ icon_assets!(
         Search,
         SearchX,
         Settings,
+        Shield,
+        Trash,
         TriangleAlert,
         Unplug,
         Usb,

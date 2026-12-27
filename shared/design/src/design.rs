@@ -8,7 +8,7 @@ use crate::{
     theme::{Mode, Palette, Theme},
 };
 use gpui_kit::{
-    App, Global, Pixels, SharedString, Size,
+    App, Global, Pixels, SharedString, Size, black,
     component::{Theme as KitTheme, ThemeMode},
     px, size,
 };
@@ -129,6 +129,8 @@ pub enum Part {
     BarField,
     /// Largura do campo de busca na página.
     Field,
+    /// Largura de uma pergunta sobre a tela.
+    Dialog,
     /// Maior altura de um gráfico de colunas.
     Columns,
     /// Altura de uma barra dividida em partes.
@@ -312,6 +314,7 @@ impl Design {
             Part::Side => 190.,
             Part::BarField => 180.,
             Part::Field => 240.,
+            Part::Dialog => 560.,
             Part::Columns => 320.,
             Part::Stack => 34.,
             Part::Icon => 16.,
@@ -404,7 +407,13 @@ impl Design {
             theme.danger_foreground = colors.danger_text;
             theme.danger_hover = on(palette.danger, palette.danger_text, 0.12);
             theme.danger_active = on(palette.danger, palette.danger_text, 0.24);
+            theme.button_danger = theme.danger;
+            theme.button_danger_foreground = theme.danger_foreground;
+            theme.button_danger_hover = theme.danger_hover;
+            theme.button_danger_active = theme.danger_active;
 
+            // Uma pergunta deixa o resto da janela escuro nos dois modos.
+            theme.overlay = black().opacity(0.6);
             theme.popover = colors.background;
             theme.popover_foreground = colors.text;
             theme.selection = colors.accent.opacity(0.4);

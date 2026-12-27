@@ -1,5 +1,6 @@
 //! Estado central, sem desenhar nada.
 
+use crate::cleanup::CleanupList;
 use gpui_kit::{Context, SharedString};
 use hectare_core::{ByteSize, Direction, ItemPath, Preview, SortKey, Tree};
 use std::{
@@ -8,6 +9,7 @@ use std::{
     sync::Arc,
 };
 
+mod cleaning;
 #[cfg(test)]
 mod tests;
 
@@ -100,6 +102,9 @@ pub struct Session {
     selected: Option<ItemPath>,
     open: HashSet<ItemPath>,
     sort: Sort,
+    cleanup: CleanupList,
+    /// A leitura foi até o fim, e nenhuma outra começou depois dela.
+    is_whole: bool,
 }
 
 impl Session {
@@ -112,11 +117,13 @@ impl Session {
             self.folder = ItemPath::root();
             self.selected = None;
             self.open.clear();
+            self.cleanup.clear();
             self.content = Content::Live(Arc::default());
             self.disk = None;
         }
         self.place = Some(place);
         self.reading += 1;
+        self.is_whole = false;
         cx.notify();
         Reading(self.reading)
     }
@@ -157,14 +164,38 @@ impl Session {
     ///
     /// Se a pasta atual não existir mais, volta para a mais próxima que existe.
     pub fn show_tree(&mut self, reading: Reading, tree: Arc<Tree>, cx: &mut Context<'_, Self>) {
-        if !self.is_current(reading) {
-            return;
+        if self.is_current(reading) {
+            self.is_whole = true;
+            self.put(tree, cx);
         }
+    }
+
+    /// Mostra o que uma leitura cancelada chegou a ler. Nada pode ser apagado a
+    /// partir dela.
+    pub fn show_cancelled(
+        &mut self,
+        reading: Reading,
+        tree: Arc<Tree>,
+        cx: &mut Context<'_, Self>,
+    ) {
+        if self.is_current(reading) {
+            self.is_whole = false;
+            self.put(tree, cx);
+        }
+    }
+
+    fn put(&mut self, tree: Arc<Tree>, cx: &mut Context<'_, Self>) {
         while tree.find(&self.folder).is_none() {
             let Some(parent) = self.folder.parent() else {
                 break;
             };
             self.folder = parent;
+        }
+        if !self.cleanup.is_empty() {
+            let items: Vec<_> = self.cleanup.iter().map(|(item, _)| item.clone()).collect();
+            let found = tree.find_all(&items);
+            let found: HashSet<_> = found.iter().filter_map(|&id| tree.item_path(id)).collect();
+            self.cleanup.retain(|item| found.contains(item));
         }
         self.content = Content::Ready(tree);
         cx.notify();
@@ -337,8 +368,15 @@ impl Session {
     /// desconhecido.
     #[must_use]
     pub fn full_path(&self, item: &ItemPath) -> Option<String> {
+        Some(self.system_path(item)?.display().to_string())
+    }
+
+    /// Caminho de um item, para mostrar a outro programa. Não serve para apagar:
+    /// um nome que não é texto válido vem trocado.
+    #[must_use]
+    pub fn system_path(&self, item: &ItemPath) -> Option<PathBuf> {
         let place = self.place.as_ref()?;
-        Some(join(&place.path, item).display().to_string())
+        Some(join(&place.path, item))
     }
 
     fn is_inside(&self, item: Option<&ItemPath>, folder: &ItemPath) -> bool {

@@ -7,6 +7,7 @@ use gpui_kit::{
 use hectare_analyze_ui::AnalyzeTab;
 use hectare_design::{Design, Language, Library, Mode};
 use hectare_explore_ui::{ChartKind, Coloring};
+use hectare_session::Content;
 use std::{fs, path::Path};
 use tempfile::TempDir;
 
@@ -369,4 +370,98 @@ fn settings_return_to_the_same_analysis(cx: &mut TestAppContext) {
     let tab = main.read_with(cx, |main, cx| main.analyzer.read(cx).tab());
     assert_eq!(tab, Some(AnalyzeTab::Largest));
     assert_eq!(results(cx), 2);
+}
+
+/// Lê a pasta de `folders` e põe `fotos`, a maior linha, na lista de limpeza.
+fn with_a_list<'a>(
+    folders: &Folders,
+    cx: &'a mut TestAppContext,
+) -> (Entity<Main>, &'a mut VisualTestContext) {
+    let (main, cx) = open(folders.config.path(), cx);
+    cx.update(|window, cx| window.click(("recent", 0_usize), cx));
+    settle(cx);
+    press("down", cx);
+    press("delete", cx);
+    assert_eq!(listed(&main, cx), 1);
+    (main, cx)
+}
+
+fn listed(main: &Entity<Main>, cx: &VisualTestContext) -> usize {
+    main.read_with(cx, |main, cx| main.session.read(cx).cleanup().len())
+}
+
+#[gpui_kit::test]
+fn the_cleanup_list_opens_from_any_tab_and_goes_back(cx: &mut TestAppContext) {
+    let folders = folders();
+    let (main, cx) = with_a_list(&folders, cx);
+    // A mesma tecla e o mesmo botão tiram e põem de novo.
+    press("delete", cx);
+    assert_eq!(listed(&main, cx), 0);
+    click("toggle-cleanup", cx);
+    assert_eq!(listed(&main, cx), 1);
+    for (tab, expected) in [
+        ("tab-explore", Page::Explore),
+        ("tab-largest", Page::Analyze),
+        ("tab-issues", Page::Issues),
+    ] {
+        click(tab, cx);
+        click("open-cleanup", cx);
+        assert_eq!(page(&main, cx), Page::Cleanup);
+        press("escape", cx);
+        assert_eq!(page(&main, cx), expected);
+    }
+    // As configurações não fazem a limpeza esquecer de onde veio.
+    click("open-cleanup", cx);
+    press("ctrl-,", cx);
+    press("escape", cx);
+    assert_eq!(page(&main, cx), Page::Cleanup);
+    press("escape", cx);
+    assert_eq!(page(&main, cx), Page::Issues);
+}
+
+#[gpui_kit::test]
+fn nothing_is_read_while_cleaning(cx: &mut TestAppContext) {
+    let folders = folders();
+    let (main, cx) = with_a_list(&folders, cx);
+    click("open-cleanup", cx);
+    press("f5", cx);
+    assert_eq!(page(&main, cx), Page::Cleanup);
+    click("delete", cx);
+    // A pergunta fica com o teclado: nem F5 nem as configurações passam.
+    press("f5", cx);
+    press("ctrl-,", cx);
+    assert_eq!(page(&main, cx), Page::Cleanup);
+    // O primeiro Esc fecha a pergunta. O segundo sai da tela.
+    press("escape", cx);
+    assert_eq!(page(&main, cx), Page::Cleanup);
+    press("escape", cx);
+    assert_eq!(page(&main, cx), Page::Explore);
+    assert!(folders.data.path().join("fotos/mar").exists());
+}
+
+#[gpui_kit::test]
+fn after_deleting_the_screen_equals_a_new_reading(cx: &mut TestAppContext) {
+    let folders = folders();
+    let (main, cx) = with_a_list(&folders, cx);
+    click("open-cleanup", cx);
+    click("delete", cx);
+    click("understood", cx);
+    click("confirm-cleanup", cx);
+    assert!(!folders.data.path().join("fotos").exists());
+    assert!(folders.data.path().join("texto").exists());
+    let shown = |cx: &VisualTestContext| {
+        main.read_with(cx, |main, cx| {
+            let Content::Ready(tree) = main.session.read(cx).content() else {
+                panic!("nada aberto");
+            };
+            let root = tree.root();
+            (root.disk(), root.file_count(), root.dir_count())
+        })
+    };
+    let cleaned = shown(cx);
+    assert_eq!((cleaned.1, cleaned.2), (1, 0));
+    click("explore", cx);
+    assert_eq!(page(&main, cx), Page::Explore);
+    press("f5", cx);
+    assert_eq!(shown(cx), cleaned);
 }

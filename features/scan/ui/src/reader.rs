@@ -428,7 +428,11 @@ impl Reader {
                 }
                 let tree = Arc::new(scan.tree);
                 self.session.update(cx, |session, cx| {
-                    session.show_tree(run.reading, tree, cx);
+                    if scan.cancelled {
+                        session.show_cancelled(run.reading, tree, cx);
+                    } else {
+                        session.show_tree(run.reading, tree, cx);
+                    }
                 });
                 // O espaço livre pode ter mudado durante a leitura.
                 self.refresh_disks(cx);

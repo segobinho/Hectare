@@ -25,43 +25,41 @@ Se a pasta ainda não tem conteúdo, ela não existe.
 
 ## Por dentro de uma fatia
 
-A fatia de limpeza, quando estiver pronta, ficará assim:
+A fatia de limpeza é um bom exemplo:
 
 ```
 features/cleanup/
 ├── README.md                  o que faz, regras e decisões
 ├── docs/
-│   ├── telas.md               telas aprovadas na Etapa 8
+│   ├── telas.md               telas aprovadas
 │   └── caminhos-protegidos.md
 ├── logic/                     hectare-ops, sem interface
 │   ├── Cargo.toml
-│   ├── src/
-│   │   ├── lib.rs             só o que as outras partes podem usar
-│   │   ├── plan.rs            o que será apagado
-│   │   ├── plan/tests.rs      testes de plan.rs
-│   │   ├── protect.rs         pastas que não podem ser apagadas
-│   │   ├── protect/tests.rs   testes de protect.rs
-│   │   └── ...
-│   └── tests/
-│       └── delete_flow.rs     fluxo completo em pasta temporária
+│   └── src/
+│       ├── lib.rs             só o que as outras partes podem usar
+│       ├── plan.rs            o que será apagado
+│       ├── plan/tests.rs      testes de plan.rs
+│       ├── protect.rs         lugares que não podem ser apagados
+│       ├── protect/           regras de cada sistema e testes
+│       └── ...
 └── ui/                        hectare-ops-ui, com GPUI
     ├── Cargo.toml
     ├── locales/               textos em português e inglês
-    ├── src/
-    │   ├── lib.rs
-    │   ├── basket.rs          lista de limpeza
-    │   └── confirm.rs         confirmação
-    └── tests/
-        └── cleanup_screen.rs  cliques e teclado simulados
+    └── src/
+        ├── lib.rs
+        ├── cleaner.rs         em que ponto a limpeza está
+        ├── cleaner/tests.rs   cliques e teclado simulados
+        ├── confirm.rs         confirmação
+        └── ...
 ```
 
 **Como uma ação percorre a fatia:**
 
-1. Você seleciona arquivos. A seleção fica em `shared/session`.
-2. `basket.rs` mostra a lista e pede um plano à lógica.
+1. Você adiciona arquivos. A lista fica em `shared/session`.
+2. `cleaner.rs` mostra a lista e pede um plano à lógica.
 3. `plan.rs` monta o plano e `protect.rs` barra o que é protegido.
 4. `confirm.rs` mostra o resultado e espera a sua confirmação.
-5. A lógica confere cada arquivo de novo, envia à Lixeira e devolve o que deu certo e o que falhou.
+5. A lógica confere cada item de novo, apaga ou envia à Lixeira e devolve o que saiu e o que ficou.
 6. A tela atualiza a árvore em `shared/session`, e as outras telas mudam junto.
 
 ## Quem pode usar o quê

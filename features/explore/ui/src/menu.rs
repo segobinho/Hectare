@@ -11,7 +11,7 @@ use gpui_kit::{
     prelude::FluentBuilder as _,
 };
 use hectare_core::ItemPath;
-use hectare_session::Session;
+use hectare_session::{Listed, RevealItem, Session, ToggleCleanup, ToggleSelected};
 use rust_i18n::t;
 
 /// Copia o caminho completo de um item.
@@ -27,7 +27,11 @@ pub(crate) fn item_menu(
     session: &Entity<Session>,
     path: ItemPath,
     can_enter: bool,
+    cx: &App,
 ) -> PopupMenu {
+    let state = session.read(cx);
+    let can_clean = state.can_clean();
+    let listed = state.cleanup().status(&path);
     menu.when(can_enter, |menu| {
         let (session, folder) = (session.clone(), path.clone());
         menu.item(
@@ -48,10 +52,33 @@ pub(crate) fn item_menu(
         })
     })
     .item({
-        let session = session.clone();
+        let reveal = RevealItem(path.clone());
+        PopupMenuItem::new(t!("menu.reveal"))
+            .icon(Icon::new(IconName::ExternalLink))
+            .on_click(move |_, window, cx| {
+                window.dispatch_action(Box::new(reveal.clone()), cx);
+            })
+    })
+    .item({
+        let (session, path) = (session.clone(), path.clone());
         PopupMenuItem::new(t!("menu.copy_path"))
             .icon(Icon::new(IconName::Copy))
             .action(Box::new(CopyPath))
             .on_click(move |_, _, cx| copy_path(&session, &path, cx))
+    })
+    .item({
+        let label = if listed == Listed::No {
+            t!("menu.cleanup_add")
+        } else {
+            t!("menu.cleanup_remove")
+        };
+        PopupMenuItem::new(label)
+            .icon(Icon::new(IconName::Trash))
+            .action(Box::new(ToggleSelected))
+            // O que está dentro de uma pasta da lista só sai com ela.
+            .disabled(!can_clean || listed == Listed::Inside)
+            .on_click(move |_, window, cx| {
+                window.dispatch_action(Box::new(ToggleCleanup(path.clone())), cx);
+            })
     })
 }

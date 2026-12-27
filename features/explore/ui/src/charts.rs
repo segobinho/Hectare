@@ -502,7 +502,9 @@ impl Render for Charts {
                 let at = window.mouse_position();
                 let target = this.read_with(cx, |this, cx| this.target(at, cx));
                 match target {
-                    Ok(Some((path, can_enter))) => item_menu(menu, &menu_session, path, can_enter),
+                    Ok(Some((path, can_enter))) => {
+                        item_menu(menu, &menu_session, path, can_enter, cx)
+                    }
                     _ => menu,
                 }
             })

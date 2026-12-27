@@ -3,7 +3,7 @@
 #![allow(missing_docs, reason = "o `criterion` gera funções públicas")]
 
 use criterion::{BatchSize, Criterion, criterion_group, criterion_main};
-use hectare_core::{Batch, ByteSize, Direction, Item, SortKey, TreeBuilder, TreeError};
+use hectare_core::{Batch, ByteSize, Direction, EntryKind, Item, SortKey, TreeBuilder, TreeError};
 use hectare_testkit::large::LargeTree;
 
 const ITEMS: usize = 1_000_000;
@@ -67,6 +67,20 @@ fn measure(criterion: &mut Criterion) -> Result<(), TreeError> {
             TreeBuilder::finish,
             BatchSize::PerIteration,
         );
+    });
+    // Cem pastas espalhadas, como em uma limpeza grande.
+    let folders = tree
+        .children(tree.root().id())
+        .filter(|e| e.kind() == EntryKind::Dir);
+    let removed: Vec<_> = folders
+        .take(100)
+        .filter_map(|entry| tree.item_path(entry.id()))
+        .collect();
+    group.bench_function("tirar pastas", |bencher| {
+        bencher.iter_with_large_drop(|| tree.without(&removed));
+    });
+    group.bench_function("espaço que elas liberam", |bencher| {
+        bencher.iter(|| tree.freed_by(&tree.find_all(&removed)));
     });
     group.finish();
 

@@ -68,6 +68,14 @@
     "pt-BR": "Voltar",
     "en": "Back"
   },
+  "cleanup.title": {
+    "pt-BR": "Limpeza",
+    "en": "Cleanup"
+  },
+  "cleanup.back": {
+    "pt-BR": "Voltar",
+    "en": "Back"
+  },
   "section.look": {
     "pt-BR": "Aparência",
     "en": "Appearance"

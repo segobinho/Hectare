@@ -23,6 +23,7 @@ mod outline;
 mod pages;
 mod path;
 mod preview;
+mod removal;
 mod size;
 mod sort;
 mod store;

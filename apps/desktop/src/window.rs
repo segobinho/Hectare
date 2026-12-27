@@ -16,19 +16,23 @@ use hectare_analyze_ui::{AnalyzeTab, Analyzer, ShowInExplorer};
 use hectare_core::ItemPath;
 use hectare_design::{
     ActiveDesign as _, Design, Part, Space, TextSize,
-    components::{TabState, Tone, button, notice_band, tab},
+    components::{TabState, Tone, button, footer, notice_band, tab},
     watch_themes,
 };
 use hectare_explore_ui::{
     Explorer, PreferencesChanged, SearchFolder, chart_controls, selection_bar,
 };
+use hectare_ops_ui::{Cleaner, CleanerEvent, cleanup_buttons};
 use hectare_scan_ui::{
     Home, IssuesPage, Reader, ReaderEvent, progress_band, reading_hint, reading_notice,
 };
-use hectare_session::{Content, Session};
+use hectare_session::{
+    AddToCleanup, Content, OpenCleanup, RevealItem, Session, ToggleCleanup, ToggleSelected,
+};
 use rust_i18n::t;
 
 mod bar;
+mod cleanup;
 #[cfg(test)]
 mod tests;
 
@@ -41,7 +45,7 @@ actions!(
         CancelReading,
         /// Abre as configurações.
         OpenSettings,
-        /// Sai das configurações.
+        /// Sai das configurações ou da limpeza.
         GoBack,
         /// Abre a busca, com o cursor no nome.
         OpenSearch,
@@ -66,6 +70,7 @@ pub fn bind_keys(cx: &mut App) {
     ]);
     hectare_explore_ui::bind_keys(cx);
     hectare_analyze_ui::bind_keys(cx);
+    hectare_ops_ui::bind_keys(cx);
 }
 
 /// Telas da janela.
@@ -76,6 +81,7 @@ enum Page {
     /// Uma das telas do [`Analyzer`].
     Analyze,
     Issues,
+    Cleanup,
     Settings,
 }
 
@@ -84,12 +90,15 @@ pub struct Main {
     page: Page,
     /// Para onde voltar ao sair das configurações.
     previous: Page,
+    /// Para onde voltar ao sair da limpeza.
+    before_cleanup: Page,
     session: Entity<Session>,
     reader: Entity<Reader>,
     home: Entity<Home>,
     explorer: Entity<Explorer>,
     analyzer: Entity<Analyzer>,
     issues: Entity<IssuesPage>,
+    cleaner: Entity<Cleaner>,
     settings: Entity<SettingsPage>,
     focus: FocusHandle,
     store: Store,
@@ -107,6 +116,9 @@ impl Main {
         let explore = store.preferences().explore;
         let explorer = cx.new(|cx| Explorer::new(session.clone(), explore, window, cx));
         let analyzer = cx.new(|cx| Analyzer::new(session.clone(), window, cx));
+        // As preferências do próprio programa também não podem ser apagadas.
+        let own = Vec::from_iter(store.folder());
+        let cleaner = cx.new(|cx| Cleaner::new(session.clone(), own, window, cx));
         let subscriptions = vec![
             cx.subscribe_in(&reader, window, |this, _, event, window, cx| match event {
                 ReaderEvent::Started => this.show(Page::Explore, window, cx),
@@ -126,6 +138,11 @@ impl Main {
                     this.show(Page::Explore, window, cx);
                 },
             ),
+            cx.observe(&cleaner, |_, _, cx| cx.notify()),
+            cx.subscribe_in(&cleaner, window, |this, _, event, window, cx| match event {
+                CleanerEvent::Explore => this.show(Page::Explore, window, cx),
+                CleanerEvent::Cleaned => this.reader.update(cx, Reader::refresh_disks),
+            }),
             // Os botões do gráfico ficam na linha das abas.
             cx.subscribe(&explorer, |this, _, _: &PreferencesChanged, cx| {
                 this.save(cx);
@@ -142,10 +159,12 @@ impl Main {
         let this = Self {
             page: Page::Home,
             previous: Page::Home,
+            before_cleanup: Page::Explore,
             home: cx.new(|cx| Home::new(reader.clone(), cx)),
             explorer,
             analyzer,
             issues: cx.new(|cx| IssuesPage::new(reader.clone(), cx)),
+            cleaner,
             settings: cx.new(|cx| SettingsPage::new(reader.clone(), themes.clone(), cx)),
             session,
             reader,
@@ -175,6 +194,7 @@ impl Main {
         let focus = match page {
             Page::Explore => self.explorer.focus_handle(cx),
             Page::Analyze => self.analyzer.focus_handle(cx),
+            Page::Cleanup => self.cleaner.focus_handle(cx),
             Page::Home | Page::Issues | Page::Settings => self.focus.clone(),
         };
         window.focus(&focus, cx);
@@ -190,7 +210,9 @@ impl Main {
             return;
         }
         match self.page {
-            Page::Explore | Page::Analyze | Page::Issues => self.show(Page::Home, window, cx),
+            Page::Explore | Page::Analyze | Page::Issues | Page::Cleanup => {
+                self.show(Page::Home, window, cx);
+            }
             Page::Settings => self.previous = Page::Home,
             Page::Home => {}
         }
@@ -223,7 +245,7 @@ impl Main {
                 self.search_in(folder, window, cx);
             }
             Page::Analyze | Page::Issues => self.analyze(AnalyzeTab::Search, window, cx),
-            Page::Home | Page::Settings => {}
+            Page::Home | Page::Cleanup | Page::Settings => {}
         }
     }
 
@@ -236,9 +258,18 @@ impl Main {
     }
 
     fn go_back(&mut self, window: &mut Window, cx: &mut Context<'_, Self>) {
-        if self.page == Page::Settings {
-            self.show(self.previous, window, cx);
+        match self.page {
+            Page::Settings => self.show(self.previous, window, cx),
+            Page::Cleanup if self.cleaner.read(cx).can_leave() => {
+                self.show(self.before_cleanup, window, cx);
+            }
+            _ => {}
         }
+    }
+
+    /// Uma das telas com abas, sobre o lugar aberto.
+    const fn is_place_page(&self) -> bool {
+        matches!(self.page, Page::Explore | Page::Analyze | Page::Issues)
     }
 
     fn save(&mut self, cx: &mut Context<'_, Self>) {
@@ -260,7 +291,9 @@ impl Main {
     }
 
     fn read_again(&self, cx: &mut Context<'_, Self>) {
-        if !self.reader.read(cx).is_reading() {
+        // Uma leitura agora trocaria a árvore no meio da limpeza.
+        let is_cleaning = self.page == Page::Cleanup || self.cleaner.read(cx).is_busy();
+        if !self.reader.read(cx).is_reading() && !is_cleaning {
             self.reader.update(cx, Reader::read_again);
         }
     }
@@ -347,6 +380,7 @@ impl Main {
             Page::Explore => self.explorer.clone().into_any_element(),
             Page::Analyze => self.analyzer.clone().into_any_element(),
             Page::Issues => self.issues.clone().into_any_element(),
+            Page::Cleanup => self.cleaner.clone().into_any_element(),
             Page::Settings => self.settings.clone().into_any_element(),
         }
     }
@@ -355,11 +389,13 @@ impl Main {
 impl Render for Main {
     fn render(&mut self, _: &mut Window, cx: &mut Context<'_, Self>) -> impl IntoElement {
         let bar = self.bar(cx);
-        let is_open = matches!(self.page, Page::Explore | Page::Analyze | Page::Issues);
+        let is_open = self.is_place_page();
         let tabs = is_open.then(|| self.tabs(cx));
         let band = is_open.then(|| progress_band(&self.reader, &self.session, cx));
         let notice = (self.page != Page::Settings).then(|| reading_notice(&self.reader, cx));
         let damage = self.damage_notice(cx);
+        let refused = (self.page != Page::Settings)
+            .then(|| self.cleaner.update(cx, |cleaner, cx| cleaner.notice(cx)));
         let footer = match self.page {
             Page::Explore => Some(selection_bar(
                 &self.session,
@@ -367,8 +403,13 @@ impl Render for Main {
                 cx,
             )),
             Page::Analyze => Some(self.analyzer.read(cx).footer(cx)),
-            Page::Home | Page::Issues | Page::Settings => None,
+            Page::Issues => Some(footer(cx).justify_end()),
+            Page::Home | Page::Cleanup | Page::Settings => None,
         };
+        let footer = footer.map(|footer| {
+            let selected = self.selected(cx);
+            footer.children(cleanup_buttons(&self.session, selected, cx))
+        });
         let design = cx.design();
         v_flex()
             .size_full()
@@ -387,12 +428,27 @@ impl Render for Main {
             .on_action(cx.listener(|this, SearchFolder(folder), window, cx| {
                 this.search_in(folder.clone(), window, cx);
             }))
+            .on_action(cx.listener(|this, _: &OpenCleanup, window, cx| {
+                this.open_cleanup(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &ToggleSelected, _, cx| {
+                this.toggle_cleanup(this.selected(cx), cx);
+            }))
+            .on_action(cx.listener(|this, ToggleCleanup(item), _, cx| {
+                this.toggle_cleanup(Some(item.clone()), cx);
+            }))
+            .on_action(cx.listener(|this, AddToCleanup(items), _, cx| {
+                this.cleaner
+                    .update(cx, |cleaner, cx| cleaner.add(items, cx));
+            }))
+            .on_action(cx.listener(|this, RevealItem(item), _, cx| this.reveal(item, cx)))
             .on_action(cx.listener(|this, _: &GoBack, window, cx| this.go_back(window, cx)))
             .child(bar)
             .children(tabs)
             .children(band.flatten())
             .children(damage)
             .children(notice.flatten())
+            .children(refused.flatten())
             .child(div().flex_1().min_h_0().w_full().child(self.page()))
             .children(footer)
     }

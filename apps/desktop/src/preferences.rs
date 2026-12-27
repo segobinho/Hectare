@@ -82,6 +82,11 @@ impl Store {
         self.damage.as_ref()
     }
 
+    /// Pasta das preferências.
+    pub fn folder(&self) -> Option<PathBuf> {
+        self.folder.clone()
+    }
+
     /// Pasta em que a pessoa coloca os próprios temas.
     pub fn themes_folder(&self) -> Option<PathBuf> {
         Some(self.folder.as_ref()?.join(THEMES))

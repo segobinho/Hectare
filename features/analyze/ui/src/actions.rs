@@ -1,6 +1,7 @@
 //! Atalhos de teclado das telas de análise.
 
 use gpui_kit::{App, KeyBinding, actions};
+use hectare_session::ToggleSelected;
 
 actions!(
     analyze,
@@ -34,5 +35,6 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("escape", ClearName, Some("SearchPage > DataTable")),
         KeyBinding::new("enter", ShowSelected, list),
         KeyBinding::new(copy, CopyPath, list),
+        KeyBinding::new("delete", ToggleSelected, list),
     ]);
 }

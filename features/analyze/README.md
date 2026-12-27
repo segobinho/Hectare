@@ -49,6 +49,7 @@ As telas aprovadas estão em `docs/telas.md`.
 | Esc | limpa o nome |
 | Enter ou dois cliques | mostra o arquivo em Explorar |
 | Ctrl+C | copia o caminho |
+| Delete | põe na lista de limpeza, ou tira |
 
 ## Exportação
 

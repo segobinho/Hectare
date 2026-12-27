@@ -13,11 +13,14 @@ use gpui_kit::{
     Window,
     assets::IconName,
     component::{
+        Disableable as _,
+        button::Button,
         h_flex,
         input::{Input, InputEvent, InputState},
         v_flex,
     },
     div,
+    prelude::FluentBuilder as _,
 };
 use hectare_analyze::{Filter, Hit, search};
 use hectare_core::{ByteSize, ItemPath, Timestamp, Tree};
@@ -25,9 +28,13 @@ use hectare_design::{
     ActiveDesign as _, Design, Part, Space, TextSize,
     components::{button, empty_state, footer, footer_text},
 };
-use hectare_session::Session;
+use hectare_session::{AddToCleanup, Session};
 use rust_i18n::t;
 use std::{path::PathBuf, sync::Arc};
+
+/// Quantos resultados vão de uma vez para a lista de limpeza. Uma lista maior
+/// ninguém confere.
+const MOST_TO_CLEAN: usize = 10_000;
 
 /// Resultado em tela, com a árvore a que ele pertence.
 pub(crate) struct Results {
@@ -215,7 +222,36 @@ impl SearchPage {
             size = language.size(results.total),
             total = language.size(results.tree.root().disk())
         );
-        footer(cx).child(footer_text(Some(title.into()), detail, cx))
+        footer(cx)
+            .child(footer_text(Some(title.into()), detail, cx))
+            .children(self.add_all(results, cx))
+    }
+
+    /// Arquivo selecionado na lista.
+    pub(crate) fn selected(&self, cx: &App) -> Option<ItemPath> {
+        self.list.read(cx).selected(cx)
+    }
+
+    /// Botão que leva todos os resultados para a lista de limpeza.
+    fn add_all(&self, results: &Results, cx: &App) -> Option<Button> {
+        // Sem filtro, seriam todos os arquivos do lugar.
+        if results.hits.is_empty() || self.filter.is_empty() || !self.session.read(cx).can_clean() {
+            return None;
+        }
+        let is_too_many = results.hits.len() > MOST_TO_CLEAN;
+        let (tree, hits) = (results.tree.clone(), results.hits.clone());
+        let add = button("add-all", t!("footer.add_all"), cx)
+            .flex_shrink_0()
+            .disabled(is_too_many)
+            .when(is_too_many, |button| {
+                let most = cx.design().look.language.count(MOST_TO_CLEAN as u64);
+                button.tooltip(t!("footer.too_many", count = most))
+            })
+            .on_click(move |_, window, cx| {
+                let files = hits.iter().filter_map(|hit| tree.item_path(hit.id));
+                window.dispatch_action(Box::new(AddToCleanup(files.collect())), cx);
+            });
+        Some(add)
     }
 
     fn bar(&self, cx: &mut Context<'_, Self>) -> Div {

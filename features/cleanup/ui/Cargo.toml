@@ -1,0 +1,24 @@
+[package]
+name = "hectare-ops-ui"
+description = "Tela de limpeza do Hectare: lista, confirmação, andamento e resultado."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[dependencies]
+gpui-kit.workspace = true
+hectare-core.workspace = true
+hectare-design.workspace = true
+hectare-ops.workspace = true
+hectare-session.workspace = true
+rust-i18n.workspace = true
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

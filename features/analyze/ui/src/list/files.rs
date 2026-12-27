@@ -22,7 +22,7 @@ use hectare_design::{
     ActiveDesign as _, Space,
     components::{cell_paddings, meter, path_text, sample},
 };
-use hectare_session::Session;
+use hectare_session::{Listed, RevealItem, Session, ToggleCleanup, ToggleSelected};
 use rust_i18n::t;
 use std::sync::Arc;
 
@@ -229,13 +229,16 @@ impl TableDelegate for Files {
         row: usize,
         menu: PopupMenu,
         _: &mut Window,
-        _: &mut Context<'_, TableState<Self>>,
+        cx: &mut Context<'_, TableState<Self>>,
     ) -> PopupMenu {
         let Some(path) = self.path(row) else {
             return menu;
         };
         let (show, copy) = (self.list.clone(), self.list.clone());
-        let shown = path.clone();
+        let (shown, copied) = (path.clone(), path.clone());
+        let session = self.session.read(cx);
+        let can_clean = session.can_clean();
+        let listed = session.cleanup().status(&path);
         menu.item(
             PopupMenuItem::new(t!("menu.show"))
                 .icon(Icon::new(IconName::CornerDownRight))
@@ -245,14 +248,37 @@ impl TableDelegate for Files {
                     let _ = show.update(cx, |list, cx| list.open(Some(shown.clone()), cx));
                 }),
         )
+        .item({
+            let reveal = RevealItem(path.clone());
+            PopupMenuItem::new(t!("menu.reveal"))
+                .icon(Icon::new(IconName::ExternalLink))
+                .on_click(move |_, window, cx| {
+                    window.dispatch_action(Box::new(reveal.clone()), cx);
+                })
+        })
         .item(
             PopupMenuItem::new(t!("menu.copy_path"))
                 .icon(Icon::new(IconName::Copy))
                 .action(Box::new(CopyPath))
                 .on_click(move |_, _, cx| {
-                    let _ = copy.update(cx, |list, cx| list.copy(&path, cx));
+                    let _ = copy.update(cx, |list, cx| list.copy(&copied, cx));
                 }),
         )
+        .item({
+            let label = if listed == Listed::No {
+                t!("menu.cleanup_add")
+            } else {
+                t!("menu.cleanup_remove")
+            };
+            PopupMenuItem::new(label)
+                .icon(Icon::new(IconName::Trash))
+                .action(Box::new(ToggleSelected))
+                // O que está dentro de uma pasta da lista só sai com ela.
+                .disabled(!can_clean || listed == Listed::Inside)
+                .on_click(move |_, window, cx| {
+                    window.dispatch_action(Box::new(ToggleCleanup(path.clone())), cx);
+                })
+        })
     }
 
     fn render_empty(

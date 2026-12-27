@@ -267,12 +267,12 @@ impl TableDelegate for Files {
         row: usize,
         menu: PopupMenu,
         _: &mut Window,
-        _: &mut Context<'_, TableState<Self>>,
+        cx: &mut Context<'_, TableState<Self>>,
     ) -> PopupMenu {
         let Some(path) = self.rows.path(row) else {
             return menu;
         };
-        item_menu(menu, &self.session, path, self.folder_at(row).is_some())
+        item_menu(menu, &self.session, path, self.folder_at(row).is_some(), cx)
     }
 
     fn render_empty(

@@ -9,7 +9,7 @@ use gpui_kit::{
     ParentElement as _, Render, Styled as _, Subscription, Window, assets::IconName, div,
 };
 use hectare_analyze::{Found, largest};
-use hectare_core::{ByteSize, Tree};
+use hectare_core::{ByteSize, ItemPath, Tree};
 use hectare_design::{
     ActiveDesign as _,
     components::{empty_state, footer, footer_text},
@@ -84,6 +84,11 @@ impl LargestPage {
         self.list
             .update(cx, |list, cx| list.show(tree, found.hits.into(), cx));
         cx.notify();
+    }
+
+    /// Arquivo selecionado na lista.
+    pub(crate) fn selected(&self, cx: &App) -> Option<ItemPath> {
+        self.list.read(cx).selected(cx)
     }
 
     /// O arquivo selecionado ou, sem seleção, quanto a lista soma.

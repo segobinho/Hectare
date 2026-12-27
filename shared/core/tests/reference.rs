@@ -8,14 +8,14 @@
 mod common;
 
 use common::{Keys, build, deliver};
-use hectare_core::{NodeId, Tree, TreeError};
+use hectare_core::{ItemPath, NodeId, Tree, TreeError};
 use hectare_testkit::{
     compare::{check_rules, expected, totals},
     generator::{Change, Random, changes, model},
-    reference::{Content, Model, Path},
+    reference::{Content, Leaf, LeafKind, Model, Node, Path, Reading},
 };
-use proptest::prelude::*;
-use std::num::NonZeroUsize;
+use proptest::{collection::vec, prelude::*, sample::Index};
+use std::{collections::BTreeSet, num::NonZeroUsize};
 
 fn find(tree: &Tree, path: &Path) -> NodeId {
     let mut current = tree.root().id();
@@ -72,6 +72,22 @@ fn apply(tree: Tree, model: &mut Model, change: &Change, random: &mut Random) ->
     }
 }
 
+/// Dá o mesmo tipo e tamanho a todos os nomes de um arquivo, como em um disco real.
+fn with_equal_names(model: &Model) -> Model {
+    let mut equal = Model::new(Reading::Full);
+    for node in (1..).map_while(|index| model.get(index)) {
+        let mut node = node.clone();
+        if let Content::Leaf(leaf) = &mut node.content
+            && let Some(key) = leaf.key
+        {
+            leaf.kind = LeafKind::File;
+            leaf.disk = (key % 1000) as u64 + 1;
+        }
+        equal.push(node);
+    }
+    equal
+}
+
 proptest! {
     #[test]
     fn totals_match_the_reference(model in model(80), seed: u64) {
@@ -106,4 +122,55 @@ proptest! {
         }
         prop_assert_eq!(totals(&tree), totals(&build(&model, &mut random, Keys::Shared)));
     }
+
+    #[test]
+    fn the_space_freed_is_the_space_that_disappears(
+        model in model(60),
+        chosen in vec(any::<Index>(), 0..8),
+        seed: u64,
+    ) {
+        let model = with_equal_names(&model);
+        let tree = build(&model, &mut Random::new(seed), Keys::Shared);
+        let live: Vec<_> = model.live().filter(|&index| index != 0).collect();
+        prop_assume!(!live.is_empty());
+        let paths: Vec<_> = chosen.iter().map(|at| model.path(*at.get(&live))).collect();
+        let ids: Vec<_> = paths.iter().map(|path| find(&tree, path)).collect();
+        let items: Vec<_> = ids.iter().map(|&id| tree.item_path(id).unwrap()).collect();
+
+        let found: BTreeSet<_> = tree.find_all(&items).into_iter().collect();
+        prop_assert_eq!(found, ids.iter().copied().collect());
+        let after = tree.without(&items).unwrap();
+        check_rules(&after);
+        prop_assert!(ids.iter().all(|&id| after.get(id).is_none()));
+        let freed = tree.freed_by(&ids).bytes();
+        prop_assert_eq!(tree.root().disk().bytes() - freed, after.root().disk().bytes());
+    }
+}
+
+#[test]
+fn names_are_counted_and_the_root_never_leaves() {
+    let leaf = |key| {
+        Content::Leaf(Leaf {
+            kind: LeafKind::File,
+            disk: 5,
+            logical: 5,
+            modified: 0,
+            key,
+        })
+    };
+    let mut model = Model::new(Reading::Full);
+    for (name, key) in [(b"a", Some(7)), (b"b", Some(7)), (b"c", None)] {
+        model.push(Node::new(0, name.to_vec(), leaf(key)));
+    }
+    let tree = build(&model, &mut Random::new(1), Keys::Shared);
+    let ids: Vec<_> = tree
+        .children(tree.root().id())
+        .map(|item| item.id())
+        .collect();
+    let counts = tree.name_counts(&ids);
+    assert_eq!((counts.len(), counts.values().sum::<usize>()), (2, 4));
+    let root = [ItemPath::root()];
+    assert!(matches!(tree.without(&root), Err(TreeError::RootRemoval)));
+    let missing = [ItemPath::root().child(b"nada").child(b"x")];
+    assert_eq!(tree.find_all(&missing), []);
 }

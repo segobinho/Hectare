@@ -62,7 +62,7 @@ As imagens usam dados inventados. As telas aprovadas estão em `docs/telas.md`.
 | --- | --- |
 | → ← | próximo item e anterior na mesma pasta |
 | ↓ ↑ | maior item dentro da pasta e pasta que contém o item |
-| Enter, Backspace, Alt+↑, Ctrl+C, Esc | como na tabela |
+| Enter, Backspace, Alt+↑, Ctrl+C, Delete, Esc | como na tabela |
 
 ### Tabela
 
@@ -86,9 +86,10 @@ As imagens usam dados inventados. As telas aprovadas estão em `docs/telas.md`.
 | Enter | entra na pasta |
 | Backspace, Alt+↑ | volta para a pasta de cima |
 | Ctrl+C | copia o caminho |
+| Delete | põe na lista de limpeza, ou tira |
 | Esc | tira a seleção |
 
-"Buscar nesta pasta", no menu, é um pedido para a janela, porque a busca é de outra fatia.
+"Buscar nesta pasta", no menu, é um pedido para a janela, porque a busca é de outra fatia. O mesmo vale para a lista de limpeza e para "Mostrar na pasta".
 
 ## Decisões
 

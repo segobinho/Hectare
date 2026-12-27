@@ -139,3 +139,54 @@ fn full_path_starts_at_the_place(cx: &mut TestAppContext) {
         assert_eq!(session.full_path(&path(&["a", "b"])), Some(expected));
     });
 }
+
+#[gpui_kit::test]
+fn only_a_whole_reading_can_be_cleaned(cx: &mut TestAppContext) {
+    session(cx).update(cx, |session, cx| {
+        let reading = session.start(place("/um"), cx);
+        session.show_preview(reading, Arc::new(Preview::default()), cx);
+        assert!(!session.can_clean());
+        session.show_tree(reading, tree(), cx);
+        assert!(session.can_clean());
+        // Enquanto lê de novo, o resultado antigo fica na tela, mas já não vale.
+        let again = session.start(place("/um"), cx);
+        assert!(!session.can_clean());
+        session.show_cancelled(again, tree(), cx);
+        assert!(!session.can_clean());
+    });
+}
+
+#[gpui_kit::test]
+fn the_cleanup_list_follows_the_tree(cx: &mut TestAppContext) {
+    session(cx).update(cx, |session, cx| {
+        let reading = session.start(place("/um"), cx);
+        session.show_tree(reading, tree(), cx);
+        session.add_to_cleanup([path(&["a", "b"]), path(&["sumiu"])], cx);
+        let again = session.start(place("/um"), cx);
+        assert_eq!(session.cleanup().len(), 2);
+        session.show_tree(again, tree(), cx);
+        assert_eq!(session.cleanup().len(), 1);
+        session.start(place("/dois"), cx);
+        assert!(session.cleanup().is_empty());
+    });
+}
+
+#[gpui_kit::test]
+fn what_was_deleted_leaves_the_screen(cx: &mut TestAppContext) {
+    session(cx).update(cx, |session, cx| {
+        let reading = session.start(place("/um"), cx);
+        let old = tree();
+        session.show_tree(reading, old.clone(), cx);
+        session.enter(path(&["a"]), cx);
+        session.select(Some(path(&["a", "b"])), cx);
+        session.add_to_cleanup([path(&["a"])], cx);
+        let new = Arc::new(old.without(&[path(&["a"])]).unwrap());
+
+        session.show_cleaned(&tree(), new.clone(), cx);
+        assert_eq!(session.cleanup().len(), 1, "outra árvore está na tela");
+        session.show_cleaned(&old, new, cx);
+        assert!(session.cleanup().is_empty() && session.selected().is_none());
+        assert_eq!(session.folder(), &ItemPath::root());
+        assert!(session.can_clean());
+    });
+}

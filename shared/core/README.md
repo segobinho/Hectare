@@ -32,6 +32,7 @@ Modelo de dados do Hectare: a árvore de arquivos, com os totais de cada pasta. 
 | `tree.rs`, `sort.rs` | consulta e ordem |
 | `kind.rs`, `age.rs` | tipo pela extensão e faixa de idade |
 | `path.rs` | `ItemPath`, o endereço de um item que vale de uma leitura para outra |
+| `removal.rs` | quanto alguns itens liberam e a árvore sem eles |
 | `preview.rs` | `Preview`, um retrato da árvore ainda em construção |
 | `outline.rs` | resumo de uma pasta em vários níveis, para o gráfico durante a leitura |
 

@@ -1,12 +1,14 @@
 # hectare-session
 
-O que está aberto agora: o lugar, a árvore, a pasta atual, a seleção e a ordem. As telas de todas as fatias leem e mudam o mesmo estado, sem se conhecerem.
+O que está aberto agora: o lugar, a árvore, a pasta atual, a seleção, a ordem e a lista de limpeza. As telas de todas as fatias leem e mudam o mesmo estado, sem se conhecerem.
 
 ## Regras
 
 - Não lê disco. Quem lê entrega o resultado com o número da leitura.
 - Um resultado atrasado, de uma leitura já trocada por outra, é descartado.
 - Os itens são guardados pelo caminho, e não pelo número na árvore, que muda a cada leitura.
+- A lista de limpeza só guarda. Quem decide o que entra nela e quem apaga é a fatia de limpeza.
+- Nenhum item da lista fica dentro de outro, e trocar de lugar esvazia a lista.
 - A pasta atual sempre existe. Se ela sumir, a mais próxima que existe toma o lugar.
 
 ## Como funciona
@@ -15,6 +17,8 @@ O que está aberto agora: o lugar, a árvore, a pasta atual, a seleção e a ord
 2. `show_preview` mostra o que já foi lido, e `show_tree` mostra o resultado.
 3. `set_disk` informa o espaço, se o lugar for um disco inteiro.
 4. As telas observam a `Session` e se atualizam quando ela muda.
+
+`show_cancelled` mostra uma leitura que não foi até o fim, e então `can_clean` responde que não. Depois de uma limpeza, `show_cleaned` troca a árvore sem ler o disco.
 
 ## Decisões
 

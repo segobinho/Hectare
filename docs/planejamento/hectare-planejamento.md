@@ -508,7 +508,7 @@ Cada uma só entra na etapa que precisa dela, com a justificativa no plano da et
 | `rust-i18n` | idiomas | já vem com o `gpui-kit` |
 | `proptest`, `criterion`, `tempfile`, `cargo-fuzz` | testes | não vão para o programa final |
 
-`cargo-deny` verifica licenças e falhas conhecidas a cada mudança. **Código inseguro** (`unsafe`) só é aceito nos módulos `sys` de `hectare-scan`, com comentário explicando por que é correto. Os demais crates usam `#![forbid(unsafe_code)]`.
+`cargo-deny` verifica licenças e falhas conhecidas a cada mudança. **Código inseguro** (`unsafe`) só é aceito em dois arquivos, `calls.rs` do `hectare-scan` e `recycle.rs` do `hectare-ops`, com comentário explicando por que é correto. Os demais crates usam `#![forbid(unsafe_code)]`.
 
 ## Registro das decisões
 
@@ -884,8 +884,8 @@ Esta etapa é só de planejamento visual. Nenhuma tela do produto é programada 
 1. **Objetivo.** Liberar espaço sem apagar o que não devia.
 2. **Justificativa técnica.** É a função mais perigosa. Vem só depois que os dados mostrados já são confiáveis.
 3. **Funcionalidades.** Abrir local do arquivo, juntar itens em uma lista de limpeza, enviar à Lixeira, excluir de vez com confirmação, mostrar espaço a liberar e relatório de falhas.
-4. **Arquivos, módulos e crates.** `hectare-ops`: `plan.rs`, `protect.rs`, `verify.rs`, `trash.rs`, `delete.rs`, `reveal.rs`. `hectare-ops-ui`: `basket.rs`, `confirm.rs`, `report.rs`.
-5. **Dependências.** `trash`.
+4. **Arquivos, módulos e crates.** `hectare-ops`: `plan.rs`, `protect.rs`, `trash.rs`, `delete.rs`, `run.rs`. `hectare-ops-ui`: `cleaner.rs`, `confirm.rs`, `page.rs`, `report.rs`. A lista fica em `hectare-session`.
+5. **Dependências.** `dirs` e `winapi-util`. O `trash`, previsto antes, foi descartado: apaga de vez o que não cabe na Lixeira.
 6. **Estratégia de implementação.** Separar o plano (o que será feito) da execução. O plano é mostrado, conferido e só então executado.
 7. **Decisões arquiteturais.** O padrão é a Lixeira. Cada item é conferido de novo antes da ação. Links nunca levam ao destino. A Lixeira não conta como espaço liberado até ser esvaziada.
 8. **Testes.** Todos em pastas temporárias: arquivo trocado depois da varredura, link apontando para fora, arquivo em uso, sem permissão, caminhos protegidos escritos de formas diferentes e links físicos.
